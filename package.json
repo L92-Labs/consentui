@@ -17,7 +17,8 @@
   "scripts": {
     "build": "tsc && cp src/style.css dist/",
     "test": "npm run build && playwright test",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "demo": "npm run build && cp dist/index.js dist/style.css docs/"
   },
   "peerDependencies": {
     "react": ">=18"

@@ -1,5 +1,8 @@
 # ConsentUI
 
+
+[Try the interactive playground](https://l92-labs.github.io/consentui/) · [See it inside Acme](https://example-saas.loiu92.com/)
+
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, English and French. No runtime dependencies in the core. No telemetry.
 
 **Preview 0.1.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
@@ -84,3 +87,4 @@ npm test
 ```
 
 Tests use intercepted requests and provider doubles. No vendor credentials needed.
+Run `npm run demo` after SDK changes to refresh the static files in `docs/`. The playground runs entirely in the browser.

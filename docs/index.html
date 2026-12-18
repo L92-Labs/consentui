@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ConsentUI · Interactive demo</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="demo.css" />
+  <header>
+    <b
+      ><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="10" fill="#194737" />
+        <path
+          d="M22 9a9 9 0 1 0 2 12M12 15l4 4L26 8"
+          stroke="#cdff83"
+          fill="none"
+          stroke-width="2.8"
+          stroke-linecap="round"
+        /></svg
+      >ConsentUI</b
+    >
+    <nav>
+      <a href="https://example-saas.loiu92.com/">Acme demo ↗</a
+      ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a>
+    </nav>
+  </header>
+  <main>
+    <small>Interactive playground</small>
+    <h1>Consent in action.</h1>
+    <p>
+      Change your preferences, then try a test event. Everything stays in this
+      tab except your saved choices.
+    </p>
+    <section>
+      <div class="preview">
+        <div class="tools">
+          <label
+            >Language
+            <select id="lang">
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select></label
+          ><button id="theme">Dark mode</button>
+        </div>
+        <div id="stage"></div>
+      </div>
+      <div class="inspect">
+        <h2>Live permissions</h2>
+        <div class="row">Essential storage <span>Always on</span></div>
+        <div class="row">Analytics <span id="analytics"></span></div>
+        <div class="row">Session replay <span id="replay"></span></div>
+        <button id="send">Send test event →</button>
+        <output aria-live="polite">Ready for a test event.</output>
+        <button id="reset">Reset consent</button>
+      </div>
+    </section>
+    <details id="privacy">
+      <summary>How this demo uses your data</summary>
+      <p>
+        ConsentUI saves your choices in local storage on this origin for 180
+        days. Analytics counts test clicks in memory. Replay simulates
+        permission only. No recordings, third-party trackers or analytics
+        requests. Reset clears this demo’s choice.
+      </p>
+    </details>
+  </main>
+  <script type="module" src="demo.js"></script>
+</html>

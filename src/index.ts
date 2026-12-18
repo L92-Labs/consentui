@@ -38,7 +38,10 @@ const lifetime = 180 * 86400000;
 const denied = Object.freeze({ analytics: false, replay: false });
 
 /** Mount once per document. The host owns vendor initialization and teardown. */
-export function mountConsent(options: Options) {
+export function mountConsent(
+  options: Options,
+  container: HTMLElement = document.body,
+) {
   const key = options.storageKey ?? "consentui";
   const version = options.policyVersion;
   const lang = options.locale ?? "en";
@@ -173,7 +176,7 @@ export function mountConsent(options: Options) {
   const launcher = button(settings, () => open());
   dialog.append(heading, info, link, fields, actions);
   root.append(launcher, dialog);
-  document.body.append(root);
+  container.append(root);
   function sync(event: StorageEvent) {
     if (event.key === key || event.key === null) apply(read());
   }
