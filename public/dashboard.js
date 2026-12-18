@@ -1,3 +1,4 @@
+import { renderChecks } from "./monitor.js";
 import {
   mountConsent,
   translations,
@@ -13,6 +14,90 @@ let key = "",
   preview,
   records = [],
   sample = false;
+const recordHelp = $("recordHelp").textContent;
+let dirty = false,
+  requestId = 0,
+  snapshot;
+function guide() {
+  const data = snapshot;
+  const item = sample
+    ? current?.events?.length
+      ? [
+          "Sample · 2 of 2",
+          "Inspect the choice",
+          "Preview events stay in memory. Reload to clear them.",
+          "View sample records",
+          () => tab("audit"),
+        ]
+      : [
+          "Sample · 1 of 2",
+          "Try the visitor experience",
+          "Open the notice and save a choice. No live services or receipts are involved.",
+          "Preview notice",
+          async () => {
+            await tab("settings");
+            $("preview").click();
+          },
+        ]
+    : !current
+      ? [
+          "Setup · 1 of 3",
+          "Create a notice",
+          "Enter the site origin, explain who receives data and choose the purposes you use.",
+          "Start setup",
+          () => field("name").focus(),
+        ]
+      : !data?.latest
+        ? [
+            "Setup · 2 of 3",
+            "Connect your site",
+            "Install the snippet and save a choice. Return here to check for a signed receipt.",
+            "Install and verify",
+            () => tab("install"),
+          ]
+        : !data.granted || !data.denied
+          ? [
+              "Setup · 3 of 3",
+              "Test both consent paths",
+              "This revision received a signed choice. Test " +
+                (!data.granted ? "granting permission" : "rejecting all") +
+                " and check again.",
+              "Check receipts",
+              async () => {
+                await tab("install");
+                await refresh();
+              },
+            ]
+          : [
+              "Revision " + current.revision,
+              "Both choice types received",
+              "Signed opt-in and rejection records exist for this revision. Test your site for tracker leaks separately.",
+              "View monitoring",
+              () => tab("monitor"),
+            ];
+  for (const [i, id] of ["step", "guideTitle", "guideText", "next"].entries())
+    $(id).textContent = item[i];
+  $("next").onclick = run(item[4]);
+}
+async function refresh() {
+  const project = current;
+  if (!project || sample) return;
+  const seq = ++requestId;
+  const data = await api("projects/" + project.id + "/status");
+  if (current !== project || seq !== requestId) return;
+  if (data.revision !== project.revision)
+    throw Error("A newer revision exists. Reload to retrieve it.");
+  snapshot = data;
+  guide();
+  renderChecks(data, project);
+  $("verification").textContent = data.latest
+    ? "Signed receipt received " +
+      new Date(data.latest).toLocaleString() +
+      ". " +
+      (data.granted ? "Opt-in seen. " : "Awaiting opt-in. ") +
+      (data.denied ? "Rejection seen." : "Awaiting rejection.")
+    : "No signed receipt for this revision yet. Verify the origin and make a new choice.";
+}
 function status(s) {
   $("status").textContent = s;
 }
@@ -30,6 +115,7 @@ function run(fn) {
 }
 async function api(path, method = "GET", body) {
   const res = await fetch("/api/" + path, {
+    signal: AbortSignal.timeout(12000),
     method,
     headers: {
       Authorization: "Bearer " + key,
@@ -66,6 +152,44 @@ for (const p of purposes) {
   label.append(input, " " + p);
   $("purposes").append(label);
 }
+$("template").onchange = () => {
+  const templates = {
+    ga: [
+      "Google Analytics 4 measures page visits and traffic sources.",
+      ["analytics"],
+    ],
+    ph: [
+      "PostHog measures product usage and can record sessions with your separate permission.",
+      ["analytics", "replay"],
+    ],
+    both: [
+      "Google Analytics 4 and PostHog measure site visits and feature use.",
+      ["analytics"],
+    ],
+  };
+  const entry = templates[$("template").value];
+  if (!entry) return;
+  if (
+    field("vendors").value &&
+    !confirm("Replace your vendor disclosure and purposes?")
+  ) {
+    $("template").value = "";
+    return;
+  }
+  field("vendors").value = entry[0];
+  for (const p of purposes) field(p).checked = entry[1].includes(p);
+  dirty = true;
+};
+field("origin").onblur = () => {
+  try {
+    const url = new URL(field("origin").value);
+    if (
+      !field("privacyUrl").value &&
+      ["https:", "http:"].includes(url.protocol)
+    )
+      field("privacyUrl").placeholder = url.origin + "/privacy";
+  } catch {}
+};
 function config() {
   const c = { ...base };
   for (const k of Object.keys(c))
@@ -73,16 +197,62 @@ function config() {
   c.expiresInDays = Number(c.expiresInDays);
   c.purposes = purposes.filter((p) => field(p).checked);
   if (!c.purposes.length) throw Error("Select at least one purpose.");
-  c.rules = JSON.parse(c.rules);
+  try {
+    c.rules = JSON.parse(c.rules);
+  } catch {
+    throw Error(
+      "Regional overrides must contain valid JSON. Use Insert example for a starting point.",
+    );
+  }
   if (!Array.isArray(c.rules)) throw Error("Rules must be an array.");
+  for (const [i, r] of c.rules.entries()) {
+    if (
+      !Array.isArray(r?.regions) ||
+      !r.regions.length ||
+      r.regions.some(
+        (v) => typeof v !== "string" || !/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(v),
+      ) ||
+      !Array.isArray(r.purposes) ||
+      !r.purposes.length ||
+      r.purposes.some((p) => !purposes.includes(p)) ||
+      new Set(r.purposes).size !== r.purposes.length ||
+      !Number.isInteger(r.expiresInDays) ||
+      r.expiresInDays < 1 ||
+      r.expiresInDays > 3650
+    )
+      throw Error(
+        "Rule " +
+          (i + 1) +
+          " needs valid regions, unique purposes and a duration from 1 to 3650 days.",
+      );
+  }
   const url = new URL(c.origin);
   if (![url.origin, url.origin + "/"].includes(c.origin))
     throw Error("Enter a site origin without a path.");
+  if (
+    url.protocol !== "https:" &&
+    !["127.0.0.1", "localhost"].includes(url.hostname)
+  )
+    throw Error("Use HTTPS for public sites.");
   c.origin = url.origin;
   return c;
 }
 function edit(project) {
+  dirty = false;
   current = project;
+  $("templates").hidden = !!project;
+  $("template").value = "";
+  snapshot = null;
+  $("verification").textContent = "";
+  $("monitorState").textContent = "Checking…";
+  $("health").replaceChildren();
+  $("runs").replaceChildren();
+  $("command").textContent = "";
+  $("projectTitle").textContent = project?.config.name || "New project";
+  $("subtitle").textContent = project
+    ? project.config.origin + " · Revision " + project.revision
+    : "Start with the domain where your notice will appear.";
+  guide();
   preview?.destroy();
   status("");
   const c = project?.config || base;
@@ -96,7 +266,7 @@ function edit(project) {
     const b = document.createElement("button");
     b.textContent = item.config.name + " · v" + item.revision;
     b.classList.toggle("selected", item === project);
-    b.onclick = () => edit(item);
+    b.onclick = () => switchProject(item);
     $("projects").append(b);
   }
   $("save").textContent = sample
@@ -105,8 +275,19 @@ function edit(project) {
       ? "Publish revision"
       : "Create project";
   for (const b of $("tabs").children)
-    b.disabled = b.dataset.tab !== "settings" && (!project || sample);
+    b.disabled =
+      b.dataset.tab !== "settings" &&
+      (!project || (sample && b.dataset.tab !== "audit"));
   tab("settings");
+  if (project && !sample)
+    refresh().catch((e) => {
+      if (current === project) status(e.message);
+    });
+}
+function switchProject(project) {
+  if ($("save").disabled) return;
+  if (dirty && !confirm("Discard your unsaved changes?")) return;
+  edit(project);
 }
 function open() {
   $("app").hidden = false;
@@ -146,8 +327,26 @@ $("login").onsubmit = run(async () => {
 $("upgrade").onclick = run(async () => {
   location.href = (await api("billing", "POST")).url;
 });
-$("new").onclick = () => edit();
+$("new").onclick = () => switchProject();
+form.addEventListener("input", (e) => {
+  if (e.target.id !== "region") dirty = true;
+});
+window.addEventListener("beforeunload", (e) => {
+  if (dirty) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+$("verify").onclick = $("refresh").onclick = run(refresh);
+$("copyKey").onclick = run(async () => {
+  const project = current;
+  const { key } = await api("projects/" + project.id + "/monitor-key");
+  if (current !== project) return;
+  await navigator.clipboard.writeText(key);
+  status("Upload key copied. Store it as a CI secret.");
+});
 $("example").onclick = () => {
+  dirty = true;
   field("rules").value = JSON.stringify(
     [{ regions: ["US-CA"], purposes: ["analytics"], expiresInDays: 90 }],
     null,
@@ -165,17 +364,27 @@ $("preview").onclick = run(() => {
     storageKey: "preview",
     policyVersion: crypto.randomUUID(),
     onChange() {},
-    onDecision: (d) =>
+    onDecision: (d) => {
+      if (sample && current) {
+        current.events = [d, ...(current.events || [])].slice(0, 20);
+        guide();
+      }
       status(
         "Preview saved locally · " +
           (purposes.filter((p) => d.choice[p]).join(", ") ||
             "All optional purposes off"),
-      ),
+      );
+    },
   });
 });
 form.onsubmit = run(async () => {
   const c = config(),
     old = current;
+  if (old && JSON.stringify(c) === JSON.stringify({ ...base, ...old.config })) {
+    status("No changes to publish.");
+    dirty = false;
+    return;
+  }
   if (
     !sample &&
     old &&
@@ -206,11 +415,18 @@ form.onsubmit = run(async () => {
   }
 });
 async function tab(name) {
+  if (name !== "settings") {
+    preview?.destroy();
+    preview = null;
+  }
   status("");
   for (const b of $("tabs").children) {
     $(b.dataset.tab).hidden = b.dataset.tab !== name;
     b.classList.toggle("selected", b.dataset.tab === name);
+    b.setAttribute("aria-pressed", String(b.dataset.tab === name));
   }
+  if (name === "monitor") await refresh();
+  if (name === "install") $("siteName").textContent = current.config.origin;
   if (name === "install")
     $("code").textContent =
       `<link rel="stylesheet" href="${location.origin}/style.css">
@@ -224,7 +440,23 @@ async function tab(name) {
   if (name === "audit") {
     records = [];
     $("rows").replaceChildren();
-    await more();
+    for (const id of ["history", "export", "more"]) $(id).hidden = sample;
+    $("recordHelp").textContent = sample
+      ? "Preview only. These choices are unsigned and stay in this tab."
+      : recordHelp;
+    if (sample) {
+      if (!current?.events?.length)
+        $("rows").textContent = "Use Preview notice to make a sample choice.";
+      for (const event of current?.events || []) {
+        const entry = document.createElement("pre");
+        entry.textContent =
+          new Date(event.time).toLocaleString() +
+          " · " +
+          (purposes.filter((p) => event.choice[p]).join(", ") ||
+            "Rejected all");
+        $("rows").append(entry);
+      }
+    } else await more();
   }
 }
 for (const b of $("tabs").children) b.onclick = run(() => tab(b.dataset.tab));
@@ -234,13 +466,20 @@ $("copy").onclick = run(async () => {
 });
 async function more() {
   const project = current;
+  const offset = records.length;
   const batch = await api(
     "projects/" +
       project.id +
       "/receipts" +
       (records.length ? "?before=" + records.at(-1).seq : ""),
   );
-  if (project !== current) return;
+  if (
+    project !== current ||
+    records.length !== offset ||
+    sample ||
+    $("audit").hidden
+  )
+    return;
   records.push(...batch);
   $("more").hidden = batch.length < 100;
   if (!records.length) $("rows").textContent = "No receipts yet.";

@@ -1,4 +1,4 @@
-# ConsentUI 0.8 operator guide
+# ConsentUI 0.9 operator guide
 
 [Dashboard](https://consentui-beta.loiu92.workers.dev/) · [Builder](https://l92-labs.github.io/consentui/) · [Demo store](https://consent-demo.loiu92.com/)
 
@@ -10,6 +10,10 @@ Choose **Explore a sample project** for a local preview without credentials. A w
 2. Enable only applicable purposes. Preview the notice and regional overrides. Publishing a revision asks returning visitors again on their next load.
 3. Paste the Install snippet on the configured origin. Replace the logging callback with actual grant and withdrawal logic. Keep optional SDKs disabled until the callback enables them. If the client cannot load, no callback can protect independent tags.
 4. Test denial, acceptance, partial selection and withdrawal. Open Records to view a batch of 100 signed submissions. Load older records before exporting to include them. Export notice history separately.
+
+Choose a template for GA4, PostHog, or both to prefill the purposes and disclosure. Confirm the wording describes your own processing. Templates never start a tracker.
+
+**Install → Check for receipts** looks for server-signed submissions for the current revision among the most recent 100. The two choice types may come from different browsers or synthetic checks. This verifies receipt delivery only. Use a browser audit to test tracking behavior.
 
 ### Region handling
 
@@ -36,16 +40,16 @@ node --env-file=.env.local server/local.mjs
 Open http://127.0.0.1:8787 and use the workspace key from the private file. Keep the key stable. A different key provisions a separate workspace and does not revoke the prior key. SQLite defaults to `consentui.sqlite`. Set `DB_PATH` for another path.
 
 ```sh
-docker build -t consentui:0.8.0 .
+docker build -t consentui:0.9.0 .
 docker run --rm --env-file .env.local -p 127.0.0.1:8787:8787 \
-  -v consentui-data:/data consentui:0.8.0
+  -v consentui-data:/data consentui:0.9.0
 ```
 
 Before exposing the Node service, add TLS, rate limits, backups and access controls. Preserve the signing key. Changing it invalidates verification of older signatures. Workspace keys are stored as SHA-256 digests. To revoke one, remove its workspace row or replace its digest while preserving its ID. A workspace has one shared key and no user roles.
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the beta Wrangler configuration. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql`, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the beta Wrangler configuration. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
@@ -56,7 +60,7 @@ The script creates the key file exclusively. The SQL contains only a digest and 
 
 ## Receipts and limitations
 
-The connected client submits on deliberate saves, including rejection and withdrawal. Loading stored choices, reset, expiry and component teardown do not produce a new receipt. Browser choices remain local even if receipt delivery fails. The optional third argument to `connect` handles delivery errors. Subscribe to the `consentui:receipt` window event to retain an acknowledgment. There is no durable retry queue.
+The connected client submits on deliberate saves, including rejection and withdrawal. Loading stored choices, reset, expiry and component teardown do not produce a new receipt. Browser choices remain local even if receipt delivery fails. The optional third argument to `connect` handles delivery errors. Subscribe to the `consentui:receipt` window event to retain an acknowledgment. The connected client retries network failures and 5xx responses twice while the page remains active. The same decision ID returns the original receipt on retry. Conflicting submissions return 409. Delivery does not survive closing the page. Monitor delivery errors separately.
 
 The server signs the exact UTF-8 payload string with HMAC-SHA256. Records include server time, a random receipt ID, choices, GPC, policy version, project, locale and the SHA-256 digest of the project configuration. Match the digest and revision with exported history. Verification establishes payload integrity for the operator. Anyone can imitate a browser submission. An origin check does not authenticate a person. Anonymous receipts cannot reconstruct an individual visitor's complete history.
 
@@ -68,6 +72,10 @@ Authenticated endpoints require `Authorization: Bearer <workspace-key>`. Write r
 
 | Route | Method | Purpose |
 |---|---|---|
+| /api/health | GET | Public readiness for schema and signing, 503 when unavailable |
+| /api/projects/{id}/status | GET | Recent signatures, choice types and revision-specific browser history |
+| /api/projects/{id}/monitor-key | GET | Retrieve a revision-specific upload credential |
+| /api/monitor/{id} | POST | Submit a bounded summary using the upload credential |
 | /api/projects | GET, POST | List or create projects |
 | /api/projects/{id} | PUT | Publish complete configuration with current revision, 409 on conflict |
 | /api/projects/{id}/history | GET | Export immutable revision snapshots |
@@ -97,3 +105,31 @@ For MCP, launch `node /absolute/path/to/consentui/tools/mcp.mjs` over stdio. Set
 | get_violations | Findings from this process's last scan |
 | generate_policy | Suggested purposes from the last scan for human review |
 | test_region | Effective policy for the supplied region |
+
+## Monitoring
+
+The [scheduled workflow](https://github.com/L92-Labs/consentui/actions/workflows/monitor.yml) targets the Fold Press demo at 00:23, 06:23, 12:23 and 18:23 UTC. Execution can be delayed by the runner queue. A failed check fails the workflow. Use GitHub Actions notification settings for alerts. There is no separate email or pager integration. The dashboard flags a report as overdue after 12 hours.
+
+For another site, run an independent job in your own environment. A project does not automatically authorize remote navigation. Use a dedicated public test page that you operate. The runner opens four fresh sessions and exercises consent controls, including acceptance. This can trigger real tags and synthetic receipts.
+
+1. Install Node, dependencies and Chromium as described in the scanner section.
+2. In **Monitoring → Set up automated audits**, copy the project variables. Store the upload key as a masked CI secret. It allows submissions for that revision only. Never provide the workspace or signing key to the runner.
+3. Set the variables below in CI, then run the check manually. Use a schedule after it passes.
+
+```sh
+export CONSENTUI_BASE=https://consentui-beta.loiu92.workers.dev
+export CONSENTUI_SITE=https://your-site.example
+export CONSENTUI_PROJECT=your-project-id
+# Inject CONSENTUI_MONITOR_KEY from your CI secret store.
+npm run monitor
+```
+
+Omit both project and key for a local-only report. The runner checks service readiness, asset delivery, and the initial, rejected, accepted and withdrawn states. It returns a nonzero exit code on review, incomplete checks, service failure or rejected upload. The job artifact retains a sanitized report for 14 days. The project stores at most 30 browser summaries across revisions and displays only the current revision. Summaries exclude cookie names, storage keys, arbitrary hosts and page paths. They reflect what the runner reported. Monitor keys cannot read projects or receipts.
+
+### Incident and upgrade checklist
+
+- **Review** — Inspect the specific scenario, reproduce in a clean browser, and check network and storage. A signature match may be benign. Unknown or proxied trackers still require manual review.
+- **Unavailable or overdue** — Check the latest run, the origin, browser dependencies and the upload key. Every published revision invalidates the previous upload key. Replace it in CI and rerun. A successful browser check does not prove API uptime.
+- **Signature errors** — Preserve evidence, compare the signing key against a secure backup and inspect changes before trusting affected records. Do not regenerate the key as a first response.
+- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-09.sql` before deploying the 0.9 Worker. The migration adds an index for receipt deduplication and a bounded audit table. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 0.8 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
+- **Production boundary** — The beta still uses a shared bearer key per workspace. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.

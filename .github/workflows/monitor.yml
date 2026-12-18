@@ -1,0 +1,39 @@
+name: Consent monitoring
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: consent-monitor
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium --only-shell
+      - name: Probe service and exercise consent controls
+        env:
+          CONSENTUI_SITE: https://consent-demo.loiu92.com/
+          CONSENTUI_PROJECT: ${{ vars.CONSENTUI_PROJECT }}
+          CONSENTUI_MONITOR_KEY: ${{ secrets.CONSENTUI_MONITOR_KEY }}
+        run: |
+          set -o pipefail
+          node tools/monitor.mjs | tee monitor.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: consent-check
+          path: monitor.json
+          retention-days: 14

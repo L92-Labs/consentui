@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -26,7 +26,8 @@
     "audit:site": "node tools/audit.mjs",
     "mcp": "node tools/mcp.mjs",
     "start": "node server/local.mjs",
-    "platform": "npm run demo && cp dist/index.js dist/style.css public/"
+    "platform": "npm run demo && cp dist/index.js dist/style.css public/",
+    "monitor": "node tools/monitor.mjs"
   },
   "peerDependencies": {
     "react": ">=18"

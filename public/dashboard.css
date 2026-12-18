@@ -207,3 +207,207 @@ pre {
     padding: 20px 0;
   }
 }
+[hidden] {
+  display: none !important;
+}
+#welcome {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.36fr 1fr;
+  max-width: none;
+  gap: 7%;
+  margin: clamp(54px, 14vh, 175px) auto;
+}
+#welcome h1 {
+  font-size: clamp(48px, 6.1vw, 80px);
+}
+#welcome #login p,
+.hint,
+#welcome .hint {
+  font-size: 14px;
+  margin-top: 6px;
+}
+#welcome .hint {
+  max-width: 360px;
+}
+#login {
+  padding: clamp(20px, 3vw, 42px);
+  margin: 0;
+  box-shadow: 0 12px 45px #173e3209;
+}
+#login p {
+  margin-bottom: 26px;
+}
+#sample {
+  margin-top: 14px;
+  background: #e0f7bb;
+  border-color: #bed993;
+  padding: 12px 20px;
+}
+#sample span {
+  margin-left: 14px;
+}
+h2,
+h3 {
+  margin: 0 0 12px;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+#projectTitle {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+#subtitle {
+  color: #52665b;
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+#guide {
+  background: #e6f1df;
+  border: 1px solid #cedfc3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 26px;
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+#guide h2 {
+  font-size: 20px;
+  margin: 5px 0;
+}
+#guide p {
+  margin: 0;
+  font-size: 14px;
+  max-width: 690px;
+}
+#guide button {
+  flex-shrink: 0;
+}
+#tabs .selected {
+  background: #e6f1df;
+  color: #173e32;
+}
+.card,
+.pair > *,
+aside,
+fieldset,
+details,
+.top > * {
+  min-width: 0;
+}
+#settings .hint {
+  margin-top: -10px;
+  margin-bottom: 18px;
+}
+#install li {
+  padding: 4px 0;
+}
+.card {
+  overflow-wrap: anywhere;
+}
+#health {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.metric {
+  background: #f3f6f1;
+  border-radius: 12px;
+  padding: 15px;
+}
+.metric b {
+  display: block;
+  font-size: 18px;
+  margin-top: 6px;
+}
+#runs summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#runs summary::before {
+  content: "＋";
+}
+#runs details[open] summary::before {
+  content: "−";
+}
+.badge {
+  background: #dcf5db;
+  color: #175a39;
+  border-radius: 24px;
+  font-size: 13px;
+  padding: 4px 12px;
+}
+.badge.warn {
+  background: #fff0cc;
+  color: #76410e;
+}
+#runs p {
+  margin: 8px 0;
+}
+#runs details {
+  margin-bottom: 9px;
+}
+#setup {
+  margin-top: 24px;
+}
+#setup a {
+  margin-left: 10px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #347451;
+  outline-offset: 3px;
+}
+@media (max-width: 840px) {
+  #welcome {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin: 40px auto;
+  }
+  .layout {
+    grid-template-columns: 100%;
+    gap: 16px;
+  }
+  #guide {
+    align-items: start;
+    flex-direction: column;
+    padding: 18px;
+  }
+  #welcome h1 {
+    font-size: clamp(40px, 10vw, 64px);
+  }
+  #projectTitle {
+    font-size: 34px;
+  }
+  #tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  #tabs button {
+    padding: 8px;
+  }
+  header {
+    padding: 16px 0;
+  }
+  .pair {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  #tabs button {
+    font-size: 14px;
+  }
+  #install button,
+  #audit button {
+    margin: 4px 0;
+  }
+}

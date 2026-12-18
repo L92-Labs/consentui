@@ -212,3 +212,183 @@ test("two workspaces on the same database cannot access each other's projects", 
     servers.forEach((s) => s.close());
   }
 });
+
+test("guided sample keeps preview events local and fits a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  const calls = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/")) calls.push(r.url());
+  });
+  await page.goto(base);
+  await page.click("#sample");
+  await page.click("#next");
+  await page.getByRole("button", { name: "Reject all" }).click();
+  await page.click("#next");
+  await expect(page.locator("#rows")).toContainText("Rejected all");
+  expect(calls).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
+
+test("ready probe, decision deduplication, project monitoring and revision isolation", async ({
+  request,
+  page,
+}) => {
+  const { monitor } = await import("../tools/monitor.mjs");
+  const url = base + "/api/projects";
+  expect(await (await request.get(base + "/api/health")).json()).toMatchObject({
+    status: "ready",
+  });
+  const origin = "https://shop.example";
+  const config = {
+    name: "Monitor test",
+    origin,
+    privacyUrl: origin + "/privacy",
+    vendors: "Example",
+    locale: "en",
+    position: "left",
+    theme: "auto",
+    purposes: ["analytics"],
+    expiresInDays: 90,
+  };
+  const { id } = await (
+    await request.post(url, { headers: auth, data: config })
+  ).json();
+  const pub = base + "/api/public/" + id;
+  const policy = await (await request.get(pub, { headers: { origin } })).json();
+  const data = {
+    decisionId: crypto.randomUUID(),
+    policyVersion: policy.policyVersion,
+    choice: {
+      analytics: true,
+      replay: false,
+      marketing: false,
+      preferences: false,
+    },
+    gpc: false,
+  };
+  const post = (d) => request.post(pub, { headers: { origin }, data: d });
+  const first = await post(data);
+  expect(first.status()).toBe(201);
+  const retry = await post(data);
+  expect(retry.status()).toBe(200);
+  expect(await retry.json()).toEqual(await first.json());
+  expect((await post({ ...data, gpc: true })).status()).toBe(409);
+  const path = url + "/" + id;
+  const read = async (action) =>
+    (await request.get(path + "/" + action, { headers: auth })).json();
+  expect(await read("receipts")).toHaveLength(1);
+  const { key } = await read("monitor-key");
+  const env = {
+    CONSENTUI_SITE: origin,
+    CONSENTUI_BASE: base,
+    CONSENTUI_PROJECT: id,
+    CONSENTUI_MONITOR_KEY: key,
+  };
+  const fixture = async () => ({
+    results: ["initial", "reject", "accept", "withdraw"].map((scenario) => ({
+      scenario,
+      complete: true,
+      matches: scenario === "reject" ? ["Google Analytics"] : [],
+      cookies: ["private-value"],
+    })),
+  });
+  const result = await monitor(env, fixture);
+  expect(result.checks).toEqual({
+    service: true,
+    assets: true,
+    browser: false,
+    upload: true,
+  });
+  expect(result.ok).toBe(false);
+  const status = await read("status");
+  expect(status.audits[0].state).toBe("review");
+  expect(JSON.stringify(status)).not.toContain("private-value");
+  expect(status.granted).toBe(true);
+  expect(status.denied).toBe(false);
+  expect(
+    (
+      await request.get(path + "/receipts", {
+        headers: { authorization: "Bearer " + key },
+      })
+    ).status(),
+  ).toBe(401);
+  await page.goto(base);
+  await page.fill("#token", token);
+  await page.click("#login button");
+  await page.getByRole("button", { name: "Monitoring" }).click();
+  await expect(page.locator("#health")).toContainText("Needs review");
+  await expect(page.locator("#runs")).toContainText("Google Analytics");
+  expect(
+    (
+      await request.put(path, {
+        headers: auth,
+        data: { ...config, revision: 1 },
+      })
+    ).status(),
+  ).toBe(200);
+  expect((await monitor(env, fixture)).checks.upload).toBe(false);
+  expect(await read("status")).toMatchObject({
+    latest: null,
+    audits: [],
+    revision: 2,
+  });
+});
+
+test("interrupted receipt delivery retries with a stable ID", async ({
+  page,
+  request,
+}) => {
+  const origin = "http://127.0.0.1:" + site.address().port;
+  const { id } = await (
+    await request.post(base + "/api/projects", {
+      headers: auth,
+      data: {
+        origin,
+        name: "Retry",
+        privacyUrl: origin + "/privacy",
+        vendors: "Local",
+        theme: "light",
+        position: "left",
+        locale: "en",
+        expiresInDays: 30,
+        purposes: ["analytics"],
+      },
+    })
+  ).json();
+  snippet =
+    '<script type="module">import {connect} from "' +
+    base +
+    '/client.js";window.addEventListener("consentui:receipt",()=>window.delivered=true);await connect("' +
+    id +
+    '",()=>{})</script>';
+  const attempts = [];
+  await page.route(base + "/api/public/" + id, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts.push(route.request().postDataJSON().decisionId);
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      status: attempts.length === 1 ? 503 : response.status(),
+    });
+  });
+  await page.goto(origin);
+  await page.getByRole("button", { name: "Accept all" }).click();
+  await page.waitForFunction(() => window.delivered === true, null, {
+    timeout: 8000,
+  });
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toBe(attempts[1]);
+  expect(
+    await (
+      await request.get(base + "/api/projects/" + id + "/receipts", {
+        headers: auth,
+      })
+    ).json(),
+  ).toHaveLength(1);
+});

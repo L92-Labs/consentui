@@ -15,13 +15,23 @@
   </header>
   <main>
     <section id="welcome">
-      <small>PRIVATE BETA · 0.8</small>
-      <h1>One place for<br />privacy choices.</h1>
-      <p>
-        Publish notices, test regional rules and review signed consent records
-        across your sites.
-      </p>
+      <div class="intro">
+        <small>CONSENTUI CLOUD · BETA 0.9</small>
+        <h1>One place for<br />privacy choices.</h1>
+        <p>
+          Publish notices, test regional rules and review signed consent records
+          across your sites.
+        </p>
+        <button id="sample">
+          Explore a sample project <span aria-hidden="true">↗</span>
+        </button>
+        <p class="hint">
+          No key needed. Try a banner and see how choices are recorded.
+        </p>
+      </div>
       <form id="login">
+        <h2>Open your workspace</h2>
+        <p>Use the private key provided by your workspace owner.</p>
         <label
           >Workspace key<input
             id="token"
@@ -32,16 +42,24 @@
         /></label>
         <button class="primary">Open workspace →</button>
       </form>
-      <button id="sample">Explore a sample project</button>
     </section>
     <p role="status" id="status"></p>
     <div id="app" hidden>
       <div class="top">
         <div>
           <small id="plan">WORKSPACE</small>
-          <h1>Projects</h1>
+          <h1 id="projectTitle">Projects</h1>
+          <div id="subtitle"></div>
         </div>
         <button id="upgrade" hidden>Try Pro in sandbox ↗</button>
+      </div>
+      <div id="guide">
+        <div>
+          <small id="step"></small>
+          <h2 id="guideTitle"></h2>
+          <p id="guideText"></p>
+        </div>
+        <button id="next"></button>
       </div>
       <div class="layout">
         <aside>
@@ -52,9 +70,25 @@
           <nav id="tabs">
             <button data-tab="settings" class="selected">Notice</button
             ><button data-tab="install">Install</button
-            ><button data-tab="audit">Records</button>
+            ><button data-tab="audit">Records</button
+            ><button data-tab="monitor">Monitoring</button>
           </nav>
           <form id="settings">
+            <h2>Site details</h2>
+            <div id="templates">
+              <label
+                >Start with a template<select id="template">
+                  <option value="">Choose your own settings</option>
+                  <option value="ga">Google Analytics 4</option>
+                  <option value="ph">PostHog with session replay</option>
+                  <option value="both">GA4 and PostHog analytics</option>
+                </select></label
+              >
+              <p class="hint">
+                Templates fill in the disclosure and purposes. Review the text
+                and connect your services during installation.
+              </p>
+            </div>
             <div class="pair">
               <label
                 >Project name<input
@@ -80,6 +114,10 @@
                 maxlength="800"
               ></textarea>
             </label>
+            <p class="hint">
+              Describe who receives data and why. Only enable services that you
+              use.
+            </p>
             <fieldset>
               <legend>Optional purposes</legend>
               <div id="purposes"></div>
@@ -132,16 +170,55 @@
           </form>
           <div id="install" hidden>
             <h2>Installation</h2>
+            <ol>
+              <li>
+                Paste this snippet into the HTML on
+                <strong id="siteName"></strong>.
+              </li>
+              <li>Connect each service to the matching permission.</li>
+              <li>
+                In a private window, grant a choice, then open privacy settings
+                and reject all.
+              </li>
+            </ol>
             <p>
               Keep optional services off until granted. Replace the callback
               with your own start and stop logic.
             </p>
             <pre id="code"></pre>
             <button id="copy">Copy snippet</button>
+            <button id="verify">Check for receipts</button>
+            <p id="verification" role="status"></p>
+          </div>
+          <div id="monitor" hidden>
+            <div class="buttons">
+              <h2>Monitoring</h2>
+              <button id="refresh">Refresh</button>
+            </div>
+            <p id="monitorState" role="status"></p>
+            <div id="health"></div>
+            <h3>Browser checks</h3>
+            <div id="runs"></div>
+            <details id="setup">
+              <summary>Set up automated audits</summary>
+              <p>
+                Run the scanner from your own CI runner on a site you control.
+                Install dependencies and Chromium first. Store the upload key in
+                your CI secret manager as <code>CONSENTUI_MONITOR_KEY</code>.
+                This key can only submit reports for this revision. Replace it
+                after publishing changes.
+              </p>
+              <pre id="command"></pre>
+              <button id="copyKey">Copy upload key</button>
+              <a
+                href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md#monitoring"
+                >Setup guide ↗</a
+              >
+            </details>
           </div>
           <div id="audit" hidden>
             <h2>Consent records</h2>
-            <p>
+            <p id="recordHelp">
               Anonymous submissions, newest first. Signatures verify stored
               content. They do not verify visitor identity.
             </p>

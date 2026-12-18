@@ -17,6 +17,7 @@ export function local(env = process.env) {
     );
   const sqlite = new DatabaseSync(env.DB_PATH || "consentui.sqlite");
   sqlite.exec(readFileSync(new URL("schema.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("upgrade-09.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());
@@ -79,6 +80,9 @@ export function local(env = process.env) {
               name.split(".").pop()
             ] + "; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "no-cache, no-transform",
+          "Content-Security-Policy":
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
           "Referrer-Policy": "no-referrer",
           "X-Content-Type-Options": "nosniff",
         })

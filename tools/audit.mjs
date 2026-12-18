@@ -17,7 +17,9 @@ export async function audit(target) {
     url.password
   )
     throw Error("Use a public page URL without credentials");
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: "C.UTF-8" },
+  });
   try {
     const results = [];
     for (const scenario of ["initial", "reject", "accept", "withdraw"]) {
@@ -46,10 +48,19 @@ export async function audit(target) {
           complete = false;
         }
       }
+      try {
+        await page
+          .locator(".consentui dialog[open]")
+          .waitFor({ state: "visible", timeout: 6000 });
+      } catch {
+        complete = false;
+      }
       if (scenario === "withdraw") {
         await press(".cu-actions button:nth-child(2)");
         await page.waitForTimeout(750);
         await press("> button");
+        if (!(await page.locator(".consentui input:enabled:checked").count()))
+          complete = false;
         hosts.clear();
       }
       if (scenario !== "initial")
@@ -59,6 +70,19 @@ export async function audit(target) {
             ")",
         );
       await page.waitForTimeout(1000);
+      if (scenario !== "initial") {
+        if (!(await page.locator(".consentui > button").isVisible()))
+          complete = false;
+        await press("> button");
+        const correct = await page
+          .locator(".consentui input:enabled")
+          .evaluateAll(
+            (inputs, accept) =>
+              inputs.length > 0 && inputs.every((el) => el.checked === accept),
+            scenario === "accept",
+          );
+        if (!correct) complete = false;
+      }
       const storage = await page.evaluate(() => [
         ...Object.keys(localStorage),
         ...Object.keys(sessionStorage),

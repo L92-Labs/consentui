@@ -1,5 +1,6 @@
 import { purposes, translations, resolvePolicy } from "../public/index.js";
 import { billing } from "./billing.mjs";
+import { summary } from "./monitor.mjs";
 const bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) =>
   Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join(
@@ -124,6 +125,46 @@ export async function api(req, env) {
       method = req.method,
       path = url.pathname;
     const db = (q, ...args) => env.DB.prepare(q).bind(...args);
+    if (path === "/api/health" && method === "GET") {
+      try {
+        check(env.SIGNING_KEY?.length >= 32, 503);
+        await sign("readiness", env.SIGNING_KEY);
+        const ready = await db(
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits')",
+          "table",
+        ).first();
+        check(ready?.n === 9, 503);
+        return reply({ status: "ready", version: "0.9.0" });
+      } catch {
+        return reply({ status: "unavailable" }, 503);
+      }
+    }
+    const monitor = path.match(/^\/api\/monitor\/([a-f0-9-]{36})$/);
+    if (monitor && method === "POST") {
+      const id = monitor[1];
+      const project = await db(
+        "SELECT revision,config FROM projects WHERE id=?",
+        id,
+      ).first();
+      check(project && env.SIGNING_KEY?.length >= 32, 401);
+      const expected = await sign(
+        "audit/" + id + "/" + project.revision,
+        env.SIGNING_KEY,
+      );
+      check(req.headers.get("authorization") === "Bearer " + expected, 401);
+      const input = await body(req);
+      check(input.origin === JSON.parse(project.config).origin, 403);
+      const report = summary(input);
+      check(report, 400);
+      await db(
+        "INSERT INTO audits(project,revision,created,report) VALUES(?,?,?,?)",
+        id,
+        project.revision,
+        Date.now(),
+        JSON.stringify(report),
+      ).run();
+      return reply(report, 201);
+    }
     const pub = path.match(/^\/api\/public\/([a-f0-9-]{36})$/);
     if (pub) {
       const id = pub[1];
@@ -181,8 +222,16 @@ export async function api(req, env) {
         c.locale === "auto" ? Object.keys(translations) : [c.locale],
       );
       const noticeHash = await digest(row.config);
+      const decisionId = d.decisionId ?? crypto.randomUUID();
+      check(
+        typeof decisionId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+            decisionId,
+          ),
+        400,
+      );
       const payload = JSON.stringify({
-        id: crypto.randomUUID(),
+        id: decisionId,
         project: id,
         revision: row.revision,
         policyVersion,
@@ -193,13 +242,31 @@ export async function api(req, env) {
         gpc: d.gpc,
       });
       const signature = await sign(payload, env.SIGNING_KEY);
-      await db(
-        "INSERT INTO receipts(project,payload,signature,created) VALUES(?,?,?,?)",
+      const inserted = await db(
+        "INSERT OR IGNORE INTO receipts(project,payload,signature,created) SELECT ?,?,?,? FROM projects WHERE id=? AND revision=? RETURNING seq",
         id,
         payload,
         signature,
         created,
-      ).run();
+        id,
+        row.revision,
+      ).first();
+      if (!inserted) {
+        const previous = await db(
+          "SELECT payload,signature FROM receipts WHERE project=? AND json_extract(payload,'$.id')=?",
+          id,
+          decisionId,
+        ).first();
+        check(previous, 409);
+        const saved = JSON.parse(previous.payload);
+        check(
+          JSON.stringify({ ...saved, created }) === payload &&
+            (await sign(previous.payload, env.SIGNING_KEY)) ===
+              previous.signature,
+          409,
+        );
+        return reply(previous);
+      }
       return reply({ payload, signature }, 201);
     }
     const token = req.headers
@@ -245,7 +312,7 @@ export async function api(req, env) {
       return reply({ id, revision: 1, config: c }, 201);
     }
     const match = path.match(
-      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history))?$/,
+      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key))?$/,
     );
     check(match, 404);
     const [, id, action] = match;
@@ -255,6 +322,47 @@ export async function api(req, env) {
       owner,
     ).first();
     check(project, 404);
+    if (action === "monitor-key" && method === "GET") {
+      check(env.SIGNING_KEY?.length >= 32, 503);
+      return reply({
+        key: await sign(
+          "audit/" + id + "/" + project.revision,
+          env.SIGNING_KEY,
+        ),
+      });
+    }
+    if (action === "status" && method === "GET") {
+      const { results } = await db(
+        "SELECT payload,signature FROM receipts WHERE project=? ORDER BY seq DESC LIMIT 100",
+        id,
+      ).all();
+      const verified = await Promise.all(
+        results.map(async (row) => {
+          if ((await sign(row.payload, env.SIGNING_KEY)) !== row.signature)
+            return null;
+          return JSON.parse(row.payload);
+        }),
+      );
+      const recent = verified.filter(
+        (d) => d?.revision === project.revision && d.project === id,
+      );
+      const { results: audits } = await db(
+        "SELECT created, report FROM audits WHERE project=? AND revision=? ORDER BY seq DESC LIMIT 30",
+        id,
+        project.revision,
+      ).all();
+      return reply({
+        revision: project.revision,
+        latest: recent[0]?.created ?? null,
+        invalid: verified.filter((v) => !v).length,
+        granted: recent.some((d) => Object.values(d.choice).some(Boolean)),
+        denied: recent.some((d) => !Object.values(d.choice).some(Boolean)),
+        audits: audits.map((a) => ({
+          created: a.created,
+          ...JSON.parse(a.report),
+        })),
+      });
+    }
     if (!action && method === "PUT") {
       const d = await body(req),
         c = config(d);
