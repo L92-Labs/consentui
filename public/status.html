@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>ConsentUI · Service status</title
+  ><link rel="stylesheet" href="/dashboard.css" />
+  <header><b>ConsentUI</b><a href="/">Dashboard</a></header>
+  <main>
+    <h1>Service status</h1>
+    <section>
+      <h2 id="state" role="status">Checking API and storage…</h2>
+      <p id="checked"></p>
+      <button id="retry">Check again</button>
+    </section>
+    <p>
+      Readiness checks the database schema and receipt signer. The scheduled
+      demo check exercises the public consent flow separately.
+    </p>
+    <a
+      href="https://github.com/L92-Labs/consentui/actions/workflows/monitor.yml"
+      >Monitoring history ↗</a
+    >
+  </main>
+  <script type="module" src="/status.js"></script>
+</html>

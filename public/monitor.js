@@ -8,18 +8,25 @@ function node(tag, text, cls) {
 export function renderChecks(data, project) {
   const date = (t) => new Date(t).toLocaleString();
   const latest = data.audits[0];
-  const added = data.audits.map((report, index) => {
+  const changes = data.audits.map((report, index) => {
     const previous = data.audits
       .slice(index + 1)
       .find(
         (run) =>
+          (run.coverage?.pages ?? 1) === (report.coverage?.pages ?? 1) &&
+          Boolean(run.coverage?.inventory) === Boolean(report.coverage?.inventory) &&
+          (!run.coverage || run.coverage.inventory || run.coverage.banners === run.coverage.pages) &&
           run.checks.length && run.checks.every((check) => check.complete),
       );
-    if (!previous) return [];
+    if (!previous) return { added: [], removed: [] };
     const vendors = new Set(previous.checks.flatMap((check) => check.matches));
-    return [...new Set(report.checks.flatMap((check) => check.matches))].filter(
-      (name) => !vendors.has(name),
-    );
+    const current = new Set(report.checks.flatMap((check) => check.matches));
+    const complete = report.checks.length && report.checks.every((check) => check.complete) &&
+      (!report.coverage || report.coverage.inventory || report.coverage.banners === report.coverage.pages);
+    return {
+      added: [...current].filter((name) => !vendors.has(name)),
+      removed: complete ? [...vendors].filter((name) => !current.has(name)) : [],
+    };
   });
   const stale = latest && Date.now() - latest.created > 12 * 3600000;
   get("monitorState").textContent = data.invalid
@@ -36,7 +43,7 @@ export function renderChecks(data, project) {
         ? stale
           ? "Overdue"
           : latest.state === "pass"
-            ? added[0].length
+            ? changes[0].added.length
               ? "New vendor detected"
               : "Passed"
             : latest.state === "review"
@@ -69,20 +76,21 @@ export function renderChecks(data, project) {
       ),
     );
   for (const [index, report] of data.audits.entries()) {
+    const { added, removed } = changes[index];
     const row = node("details", ""),
       head = node("summary", date(report.created));
     head.append(
       node(
         "span",
         report.state === "pass"
-          ? added[index].length
+          ? added.length
             ? "New vendor"
             : "Passed"
           : report.state === "review"
             ? "Review"
             : "Unavailable",
         "badge" +
-          (report.state === "pass" && !added[index].length ? "" : " warn"),
+          (report.state === "pass" && !added.length ? "" : " warn"),
       ),
     );
     row.append(head);
@@ -90,13 +98,23 @@ export function renderChecks(data, project) {
       row.append(
         node("p", "Outside vendor baseline · " + report.newVendors.join(", ")),
       );
-    if (added[index].length)
+    if (added.length)
       row.append(
         node(
           "p",
-          "New since previous complete scan · " + added[index].join(", "),
+          "New since previous complete scan · " + added.join(", "),
         ),
       );
+    if (removed.length)
+      row.append(node("p", "Absent since previous complete scan · " + removed.join(", ")));
+    if (report.coverage) {
+      const { pages, scanned, banners, proxyPages, inventory } = report.coverage;
+      row.append(node("p", (inventory ? "Inventory" : "Consent audit") +
+        " · " + scanned + "/" + pages + " pages scanned · " + banners + " with banner"));
+      if (proxyPages)
+        row.append(node("p", "Possible first-party tracker proxy on " + proxyPages +
+          (proxyPages === 1 ? " page" : " pages")));
+    }
     if (!report.checks.length)
       row.append(
         node("p", "The runner could not finish the scan. Review its logs."),

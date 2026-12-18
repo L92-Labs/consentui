@@ -1,9 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { audit } from "../tools/audit.mjs";
 import { monitor } from "../tools/monitor.mjs";
 import { scenarios, summary } from "../server/monitor.mjs";
+import { diffScans, monitorEvidence } from "../tools/scan-evidence.mjs";
 
 const checks = () =>
   scenarios.map((scenario) => ({ scenario, complete: true, matches: [] }));
@@ -230,4 +232,84 @@ test("Accept all covers only purposes actually offered", () => {
   ).toEqual(["Meta Pixel", "Microsoft Clarity"]);
   accept.granted = ["unknown"];
   expect(summary({ results })).toBeNull();
+});
+
+test("inventory follows bounded same-origin paths and retains only names and fixed proxy labels", async () => {
+  let crossOriginRequests = 0;
+  const other = createServer((_req, res) => {
+    crossOriginRequests++;
+    res.end("outside");
+  });
+  await new Promise((resolve) => other.listen(0, "127.0.0.1", resolve));
+  const site = createServer((req, res) => {
+    if (req.url === "/redirect") {
+      res.writeHead(302, { Location: `http://127.0.0.1:${other.address().port}/outside` });
+      res.end();
+      return;
+    }
+    res.setHeader("Content-Type", "text/html");
+    if (req.url === "/") {
+      res.end(`<a href="/products?private-query=1">Products</a>
+        <a href="http://127.0.0.1:${other.address().port}/outside">Outside</a>
+        <a href="/excluded">Beyond page limit</a>`);
+    } else if (req.url === "/products") {
+      res.end(`<script>
+        localStorage.setItem("_ga_fixture", "private-storage-value");
+        fetch("/g/collect?private-query=1", { method: "POST", body: "private-payload" });
+      </script>`);
+    } else res.end();
+  });
+  await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${site.address().port}`;
+  try {
+    const report = await audit(origin, {
+      paths: ["/redirect"], discover: true, maxPages: 3, inventory: true, observationMs: 250,
+    });
+    expect(report.pages.map(({ path }) => path)).toEqual(["/", "/redirect", "/products"]);
+    expect(report.pages[1].state).toBe("unavailable");
+    expect(crossOriginRequests).toBe(0);
+    expect(report.pages[2]).toMatchObject({
+      banner: false,
+      results: [{ scenario: "initial", matches: ["Google Analytics"], proxyIndicators: ["Google Analytics collection"] }],
+    });
+    expect(report.remediation.map(({ code }) => code)).toEqual(expect.arrayContaining([
+      "install_banner", "check_page", "gate_vendor", "review_proxy",
+    ]));
+    expect(JSON.stringify(report)).not.toContain("private-");
+    const sanitized = summary(monitorEvidence(report));
+    expect(sanitized.coverage).toEqual({ pages: 3, scanned: 2, banners: 0, proxyPages: 1, inventory: true });
+    expect(JSON.stringify(sanitized)).not.toMatch(/products|_ga_fixture|Google Analytics collection/);
+    expect(diffScans({ ...report, pages: report.pages.slice(0, 1) }, report)).toMatchObject({
+      coverageComparable: false, vendors: { added: ["Google Analytics"], removed: [] },
+    });
+    await expect(audit(origin, { paths: ["//example.com/path"] })).rejects.toThrow("origin-relative");
+  } finally {
+    await new Promise((resolve) => site.close(resolve));
+    await new Promise((resolve) => other.close(resolve));
+  }
+});
+
+test("monitor signs failure events and formats Slack and Discord data", async () => {
+  const env = {
+    CONSENTUI_SITE: "https://site.example/private?secret=value",
+    CONSENTUI_ALERT_WEBHOOK: "https://alerts.example/secret",
+    CONSENTUI_ALERT_SECRET: "fixture-signing-key-32-bytes-123456",
+    CONSENTUI_SLACK_WEBHOOK: "https://hooks.slack.com/services/fixture",
+    CONSENTUI_DISCORD_WEBHOOK: "https://discord.com/api/webhooks/fixture",
+  };
+  const calls = new Map();
+  const result = await monitor(env, async () => ({ unavailable: true }), async (url, init) => {
+    if (init.method === "POST") calls.set(url.host, init);
+    return new Response(null, { status: init.method === "POST" ? 204 : 503 });
+  });
+  expect(result).toMatchObject({ notification: "sent", notifications: { slack: "sent", discord: "sent" } });
+  const event = calls.get("alerts.example");
+  const timestamp = event.headers["X-ConsentUI-Timestamp"];
+  expect(timestamp).toMatch(/^\d+$/);
+  const signature = createHmac("sha256", env.CONSENTUI_ALERT_SECRET)
+    .update(timestamp + "." + event.body).digest("hex");
+  expect(event.headers["X-ConsentUI-Signature"]).toBe("sha256=" + signature);
+  expect(JSON.parse(calls.get("hooks.slack.com").body).text).toContain("ConsentUI");
+  expect(JSON.parse(calls.get("discord.com").body).allowed_mentions).toEqual({ parse: [] });
+  expect(JSON.stringify([...calls])).not.toContain("secret");
 });

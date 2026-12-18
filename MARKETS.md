@@ -1,6 +1,6 @@
-# Regional notices in ConsentUI 1.1
+# Regional notices in ConsentUI 1.2
 
-The 13 templates cover 41 country and subdivision codes. France has a separate template within the EEA. Canada includes additional provincial overrides. The United States entry covers California only.
+The 29 templates cover 75 country and subdivision codes. France has a separate template within the EEA. Canada includes additional provincial overrides. California has a dedicated template. Another 19 US states share an editable baseline.
 
 **Scope** — These are technical starting points for an opt-in banner. They do not certify compliance or decide whether a law applies. Review each deployment with local counsel and native speakers. A visitor's network location can be inaccurate. A publisher may have obligations outside the visitor's location.
 
@@ -32,4 +32,25 @@ The Worker reads Cloudflare country and subdivision metadata. Node defaults to t
 
 Exact subdivision wins, then country, then default. Unknown or malformed codes fall back to the base notice. Duplicate codes retain the first rule on save. A changed rule index or revision invalidates an existing connected decision. Receipts contain an effective policy version, language, GPC status and configuration digest. Although the raw location is omitted, policy versions and languages can suggest a region.
 
-GPC blocks the marketing purpose across regions. California displays an additional sale and sharing opt-out in notices with marketing enabled. The control turns off marketing and leaves existing unrelated choices unchanged. Map every relevant data flow, including any signals sent by analytics vendors. Implement any required permanent footer link, rights requests, identity propagation, transfer consents and downstream suppression outside the banner. Independent scripts and server-side forwarding cannot be controlled by browser preferences alone.
+GPC blocks the marketing purpose across regions. US subdivisions display an additional sale and sharing opt-out in notices with marketing enabled. The control turns off marketing and leaves existing unrelated choices unchanged. Map every relevant data flow, including any signals sent by analytics vendors. Implement any required permanent footer link, rights requests, identity propagation, transfer consents and downstream suppression outside the banner. Independent scripts and server-side forwarding cannot be controlled by browser preferences alone.
+
+## Catalogue 2026.12
+
+These review prompts help route notices. No automatic exemptions. US subdivisions display a sale and sharing opt-out when marketing is enabled. The US group shares one baseline. Split it for state-specific language. Browser fallback can be English. Verify translations, ages, rights, effective dates and actual processing before publishing.
+
+- [Australia](https://www.oaic.gov.au/privacy/australian-privacy-principles)
+- [New Zealand](https://www.privacy.org.nz/resources-and-learning/knowledge-base/view/376/)
+- [India](https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf)
+- [China](https://wb.flk.npc.gov.cn/flfg/PDF/f67af9f12e1b4c83a998cf5a876ce0e4.pdf)
+- [Hong Kong](https://www.pcpd.org.hk/english/resources_centre/publications/files/guidance_ethical_e.pdf)
+- [Thailand](https://gppc.pdpc.or.th/)
+- [Indonesia](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022)
+- [Malaysia](https://www.pdp.gov.my/en/akta/pdp-act-2010-en/)
+- [Philippines](https://privacy.gov.ph/data-privacy-act/)
+- [Vietnam](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/luat39.signed.pdf)
+- [South Africa](https://inforegulator.org.za/acts/)
+- [Switzerland](https://www.edoeb.admin.ch/en/faq-data-protection)
+- [Türkiye](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law)
+- [UAE](https://u.ae/en/about-the-uae/digital-uae/data/data-protection-laws)
+- [Mexico](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf)
+- [US states](https://www.iapp.org/resources/article/us-state-privacy-legislation-tracker)

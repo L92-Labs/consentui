@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
-import { api } from "./api.mjs";
+import { api, bodyLimit } from "./api.mjs";
 
 export function local(env = process.env) {
   const admin = env.WORKSPACE_KEY;
@@ -21,10 +21,22 @@ export function local(env = process.env) {
   sqlite.exec(readFileSync(new URL("upgrade-09.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-10.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-11.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("upgrade-12.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());
   const DB = {
+    batch(statements) {
+      sqlite.exec("BEGIN IMMEDIATE");
+      try {
+        const results = statements.map((statement) => statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
     prepare(q) {
       const stmt = sqlite.prepare(q);
       return {
@@ -39,7 +51,12 @@ export function local(env = process.env) {
     },
   };
   const purge = () => {
-    for (const table of ["sessions", "challenges", "workspace_members"])
+    for (const table of [
+      "sessions",
+      "challenges",
+      "workspace_members",
+      "gateway_sessions",
+    ])
       sqlite
         .prepare("DELETE FROM " + table + " WHERE expires<=?")
         .run(Date.now());
@@ -51,10 +68,11 @@ export function local(env = process.env) {
     try {
       const url = new URL(req.url, "http://localhost");
       if (url.pathname.startsWith("/api/")) {
+        const max = bodyLimit(url.pathname, req.method);
         let size = 0;
         const chunks = [];
         for await (const chunk of req) {
-          if ((size += chunk.length) > 16384) {
+          if ((size += chunk.length) > max) {
             res.writeHead(413).end();
             return;
           }

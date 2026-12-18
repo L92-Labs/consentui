@@ -1,34 +1,62 @@
 # Browser scanning
 
-Build the SDK and install Chromium, then run the scanner against a site you operate.
+Use ConsentUI on sites you operate or have approval to test. Install Playwright and its Chromium browser in the project that runs the scanner.
 
 ```sh
-npm ci
-npm run build
+npm install -D https://github.com/L92-Labs/consentui/releases/download/v1.2.0/consentui-1.2.0.tgz playwright
 npx playwright install chromium --only-shell
-npm run audit:site -- https://www.example.com/
+npx consentui scan https://www.example.com/
 ```
 
-The scanner opens a fresh browser context for each choice. It checks before consent, after rejection, after acceptance and after withdrawal. If the banner offers analytics, it also saves an analytics-only choice and checks that the detected vendors have an analytics purpose. Review is required for missing controls, known vendors detected outside the selected purposes, or vendors outside a configured baseline.
+From this source repository, run `npm ci` and `npm run build`. Run the CLI with `node tools/cli.mjs` or use the existing `npm run audit:site -- https://www.example.com/` command.
 
-The default observation window is 3,000 ms per choice. `CONSENTUI_OBSERVATION_MS` accepts 250–15,000 ms. The scanner samples cookies and storage early and at the end of each window and records the known vendors first detected after the early sample in `delayedMatches`. Withdrawal waits through the acceptance window before revoking consent. Set `CONSENTUI_ANALYTICS_ONLY=false` to run the four original scenarios.
+## Scan coverage
 
-The local JSON report includes cookie and storage names, request hostnames, and suggestions for cookie declarations and vendor purposes. Review the suggested purpose and add the reason and retention period from your own deployment. Unmatched cookies are marked `review`. Detection uses known hostnames and key prefixes, so treat results as evidence from the scanned page and observation window.
+The scanner starts at the supplied URL. Add up to four explicit paths from the same origin with repeated `--path` flags. Enable `--discover` to follow same-origin links encountered on scanned pages. Set `--max-pages` to bound coverage. The maximum is five pages per run. The scanner removes query strings and fragments from discovered links and blocks cross-origin redirects for top-level scan pages. Chromium can load page resources from third parties to observe vendor activity.
+
+```sh
+npx consentui scan https://www.example.com/ \
+  --path /checkout --discover --max-pages 3 --output audit.json
+npx consentui scan https://www.example.com/ \
+  --path /checkout --discover --max-pages 3 --compare audit.json
+```
+
+The scanner opens a fresh browser context for each choice. It checks before consent, after rejection, after acceptance, and after withdrawal. If the banner offers analytics, it also checks an analytics-only choice. Run `--inventory` before installation to inventory tracking without interacting with consent controls. The initial observation also runs on pages without a banner during a full audit.
+
+The default observation window is 3,000 ms per choice. `CONSENTUI_OBSERVATION_MS` accepts 250–15,000 ms. The scanner samples cookies and storage early and at the end of each observation window. The report lists known vendors first detected after the early sample under `delayedMatches`. Withdrawal waits through the acceptance window before revoking consent. Set `CONSENTUI_ANALYTICS_ONLY=false` to run the four original scenarios. The browser scan has a six-minute deadline.
+
+The local JSON report includes page paths, cookie and storage names, request hostnames, and proposed cookie declarations and remediation. The scanner does not record cookie values, storage values, or network payloads. It labels recognizable same-origin endpoints such as `/g/collect` as possible proxies. Review the endpoint in your own code before attributing it to a vendor. Review cookie purposes, reasons, and retention periods using your deployment details. Unmatched cookies are marked `review`.
+
+The comparison reports added evidence and limits removals to scans with comparable, complete coverage. The command exits with status 1 when the report needs review. Use `--output` to write a new file and keep a report from the previous scan for comparison.
+
+## Developer CLI and MCP
+
+`consentui init --project UUID --output consent.html` generates the hosted embed in a new file. It detects common frameworks and provides placement guidance. For a custom hosted instance, set `--base HTTPS_URL`. `consentui doctor` checks the local framework, common integration file, Chromium availability, and project deploy script. `consentui deploy` previews the project's `npm run deploy` command. Pass `--yes` to execute that project script.
+
+Use `consentui scan URL --suggest` to pass catalog vendor names, aggregate coverage, and remediation codes to a suggestion program you configure. Set `CONSENTUI_SUGGEST_PROGRAM` to the program's absolute path. It receives a JSON line on standard input and returns up to 8 KiB of text on standard output for manual review. Configure model selection and credentials in the program. The CLI supplies `PATH`, `HOME`, and `LANG` to the program and runs it only when you supply `--suggest`.
+
+`npm run mcp` starts the standard input/output MCP server. Set `CONSENTUI_SITE` in its process environment before using the browser tools. Tools include `scan_site`, `inventory_site`, `audit_consent`, `get_violations`, `get_remediation`, and `diff_scans`. The diff compares the last two scans in the session. Site and path configuration comes from the operator environment.
 
 ## Scheduled monitoring
 
-Set `CONSENTUI_SITE` to the target page and `CONSENTUI_BASE` to the service URL. Export `CONSENTUI_PROJECT` and `CONSENTUI_MONITOR_KEY` to publish results to a project revision. Run `npm run monitor` locally or use the Consent monitoring workflow. Scheduled reports retain catalog vendor names and scenario outcomes. Dashboard history compares detections with the previous complete scan for the same revision.
+Set `CONSENTUI_SITE` to the target page and `CONSENTUI_BASE` to the service URL. Export `CONSENTUI_PROJECT` and `CONSENTUI_MONITOR_KEY` to publish results to a project revision. Run `npm run monitor` locally or use the Consent monitoring workflow. Scheduled reports retain catalog vendor names, scenario outcomes, and aggregate page coverage. Dashboard history compares detections on the same revision with a previous complete scan of the same page count and mode.
 
-To fail a scheduled run when it finds a vendor outside an approved baseline, set `CONSENTUI_KNOWN_VENDORS` to a JSON array of exact catalog names, such as `["Google Analytics", "PostHog"]`. Use `[]` to flag every recognized vendor. The same setting works for the local scanner. Leave the variable unset to omit the baseline comparison.
+Set `CONSENTUI_SCAN_PATHS` to a JSON array of origin-relative paths such as `["/pricing","/checkout"]`. Set `CONSENTUI_DISCOVER=true` to enable link discovery and `CONSENTUI_MAX_PAGES` to cap pages. The same settings work with the CLI and MCP.
 
-Set the `CONSENTUI_ALERT_WEBHOOK` secret to an operator-controlled HTTPS endpoint to receive failed-run notifications. The runner sends a JSON `POST` with the event name `consentui.monitor.failed`, the failed check names, the scan state, and the count of new vendors. Requests time out after eight seconds and redirects fail. The report records the delivery result as `sent` or `failed`.
+Set `CONSENTUI_KNOWN_VENDORS` to a JSON array of catalog names such as `["Google Analytics","PostHog"]` to fail runs when the scanner recognizes a vendor outside the baseline. Use `[]` to flag every recognized vendor. Leave the variable unset to omit the baseline comparison.
+
+Set `CONSENTUI_ALERT_WEBHOOK` to an operator-controlled HTTPS endpoint to receive failed-run notifications. The JSON event includes the failed check names, scan state, and count of new vendors. For signed delivery, set `CONSENTUI_ALERT_SECRET` to a secret of at least 32 characters. The runner sends `X-ConsentUI-Timestamp` as Unix seconds and `X-ConsentUI-Signature` as `sha256=<lowercase hex HMAC>`. Compute HMAC-SHA256 using the shared secret over the exact timestamp header, a period, and the raw request body. Reject timestamps outside a short replay window and compare signatures in constant time. Existing generic webhook configurations without a signing secret receive unsigned events.
+
+Set `CONSENTUI_SLACK_WEBHOOK` and `CONSENTUI_DISCORD_WEBHOOK` for direct failure alerts. Keep all alert URLs and signing keys in secrets. Webhook requests time out after eight seconds and reject redirects. The report records each delivery as `sent` or `failed`.
 
 ## Managed schedules
 
-The hosted demo runs every six hours. For other approved public sites, the operator can use the **Managed site checks** workflow. Obtain permission, verify site control and review the HTTPS target before enrollment. Operators control the list. Dashboard visitors cannot assign arbitrary targets to a cloud browser.
+The hosted demo runs every six hours. For other approved public sites, the operator can use the **Managed site checks** workflow. Obtain permission, verify site control, and review the HTTPS target before enrollment. Operators control enrollment and scan paths.
 
-1. In a trusted deployment repository create one GitHub environment per site. Restrict deployments to main. Public repository Actions logs are visible, so use a private deployment repository if the checks or vendor findings are sensitive.
-2. In that environment set variables `MANAGED_SITE` (full HTTPS URL), `MANAGED_PROJECT` (project ID) and optional `MANAGED_KNOWN_VENDORS`. Set the environment secret `MANAGED_MONITOR_KEY` and optionally `MANAGED_ALERT_WEBHOOK`. Never use an owner or member credential. Replace the upload key after each publication.
-3. Set repository variable `CONSENTUI_ENVIRONMENTS` to a JSON list of those environment names, for example `["store","docs"]`. Run the workflow manually once. Confirm each result under Monitoring. Remove an environment from the list before retiring it. The workflow is disabled when this variable is unset.
+1. Create one GitHub environment per site in a trusted deployment repository. Restrict deployments to main. Public repository Actions logs are visible. Use a private deployment repository if the checks or vendor findings are sensitive.
+2. Set environment variables `MANAGED_SITE`, `MANAGED_PROJECT`, and optionally `MANAGED_KNOWN_VENDORS`, `MANAGED_SCAN_PATHS`, `MANAGED_DISCOVER`, and `MANAGED_MAX_PAGES`. Set `MANAGED_MONITOR_KEY` as an environment secret and replace it after each publication. Use `MANAGED_ALERT_WEBHOOK`, `MANAGED_ALERT_SECRET`, `MANAGED_SLACK_WEBHOOK`, and `MANAGED_DISCORD_WEBHOOK` secrets for alerts.
+3. Set repository variable `CONSENTUI_ENVIRONMENTS` to a JSON list of approved environment names such as `["store","docs"]`. Run the workflow manually once. Confirm each result under Monitoring. Remove an environment from the list before retiring it. The workflow is disabled when the variable is unset.
 
-The webhook uses a structured event. Connect an operator-controlled relay to format Slack or email alerts. The scanner observes a limited time window on one configured page per run. Use additional approved paths to test other routes.
+On self-hosted runners with local mail transport, set CONSENTUI_EMAIL_TO to a single mailbox. Failure alerts use /usr/sbin/sendmail -i -t. The result indicates local handoff only. GitHub-hosted runners should use a webhook relay or GitHub Actions notifications.
+
+Consent scenarios use synthetic choices. Accept and withdrawal tick age and transfer boxes when offered. Use a staging project to isolate synthetic receipts.

@@ -477,3 +477,91 @@ summary:focus-visible {
 #versionsList button {
   display: block;
 }
+.serviceRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  gap: 8px;
+  align-items: center;
+}
+#purposes > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: grab;
+}
+#purposes button {
+  padding: 4px 9px;
+}
+#insights meter {
+  width: 36%;
+}
+.screen {
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  margin: auto;
+  max-width: 100%;
+  height: min(65dvh, 700px);
+  transform: translateZ(0);
+  background: #84998935;
+  outline: 1px dashed #658977;
+  pointer-events: none;
+}
+.screen[data-width="375"] {
+  width: 375px;
+}
+.screen[data-width="768"] {
+  width: 768px;
+}
+.screen[data-width="1024"] {
+  width: 1024px;
+}
+.screen .consentui dialog,
+.screen .consentui > button {
+  pointer-events: auto;
+  max-width: calc(100% - 2rem);
+  max-height: calc(100% - 2rem);
+}
+body.night {
+  color-scheme: dark;
+  background: #101c18;
+  color: #eefff4;
+}
+.night
+  :is(
+    section,
+    aside,
+    details,
+    fieldset,
+    pre,
+    input,
+    textarea,
+    select,
+    button,
+    .card,
+    #guide,
+    #welcome,
+    #status,
+    .hint,
+    #overviewRows > div,
+    #projects button
+  ) {
+  background: #192e26;
+  color: #e1f7ed;
+  border-color: #436956;
+}
+.night :is(p, small, summary, h1, h2, h3, label, .hint) {
+  color: #ceeddd;
+}
+.night :is(button.selected, button:hover, button.primary, #save) {
+  background: #c8eeac;
+  color: #132f26;
+}
+@media (max-width: 560px) {
+  .serviceRow {
+    grid-template-columns: 1fr;
+  }
+  .serviceRow input {
+    margin-bottom: 6px;
+  }
+}

@@ -84,7 +84,7 @@ test("signup, session isolation, replay, sign-out, recovery and revocation", asy
     }))
       await page.locator("[name=" + name + "]").fill(value);
     await page.click("#save");
-    await expect(page.locator("#code")).toContainText("connect(");
+    await expect(page.locator("#code")).toContainText("consent.js");
     expect(await (await projects(env.WORKSPACE_KEY)).json()).toHaveLength(0);
     expect(await (await projects(recovery)).json()).toHaveLength(1);
     await page.click("#logout");

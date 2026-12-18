@@ -1,0 +1,15 @@
+{
+  "name": "@consentui/angular",
+  "version": "1.2.0",
+  "type": "module",
+  "exports": "./index.js",
+  "files": [
+    "index.js",
+    "loader.js"
+  ],
+  "peerDependencies": {
+    "@angular/core": ">=16",
+    "rxjs": ">=7",
+    "@angular/common": ">=16"
+  }
+}

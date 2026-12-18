@@ -64,7 +64,7 @@ test("private projects, origin binding, version history and signed receipts", as
   }))
     await page.locator("[name=" + name + "]").fill(value);
   await page.click("#save");
-  await expect(page.locator("#code")).toContainText("connect(");
+  await expect(page.locator("#code")).toContainText("consent.js");
   const projects = await (await request.get(url, { headers: auth })).json();
   const { id, config } = projects.find((p) => p.config.name === "Shop");
   const pub = base + "/api/public/" + id;

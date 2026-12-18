@@ -2,12 +2,12 @@
 
 Run `npm run setup -- --project PROJECT_ID` to print a connected HTML snippet. Add `--base https://your-consentui-host` for a different deployment or `--output consentui-snippet.html` to create a new file. Existing files are never overwritten. Without `--project`, an interactive terminal prompts for it. Load optional integrations only when the callback grants their purposes, and stop them when consent is withdrawn.
 
-Recipes for React, Next.js, Astro and HTML are in `examples/frameworks/`. Replace the project ID and service URL with your own. The service must expose `client.js`, `index.js` and `style.css`.
+Recipes for React, Next.js, Astro and HTML are in `examples/frameworks/`. Replace the project ID and service URL with your own. The universal loader needs consent.js, client.js, tags.js, index.js, center.js and style.css. [Setup and permission details](V1.2.md).
 
 Use the composite action in a workflow after checkout:
 
 ```yaml
-- uses: L92-Labs/consentui@v1.1.0
+- uses: L92-Labs/consentui@v1.2.0
   with:
     site: https://example.com
     project: ${{ vars.CONSENTUI_PROJECT }}

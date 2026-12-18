@@ -1,6 +1,8 @@
 import { audit, scanOptions } from "./audit.mjs";
 import { summary } from "../server/monitor.mjs";
 import { pathToFileURL } from "node:url";
+import { createHmac } from "node:crypto";
+import { monitorEvidence } from "./scan-evidence.mjs";
 
 export async function monitor(env, scan = audit, request = fetch) {
   const site = new URL(env.CONSENTUI_SITE);
@@ -40,6 +42,12 @@ export async function monitor(env, scan = audit, request = fetch) {
     const assets = await Promise.all(
       [
         "/client.js",
+        "/consent.js",
+        "/center.js",
+        "/studio.js",
+        "/enterprise.js",
+        "/import.js",
+        "/status.js",
         "/index.js",
         "/style.css",
         "/dashboard.js",
@@ -78,9 +86,10 @@ export async function monitor(env, scan = audit, request = fetch) {
   } catch {
     checks.accounts = false;
   }
-  let sanitized;
+  let evidence, sanitized;
   try {
-    sanitized = summary(await scan(site.href, scanOptions(env)));
+    evidence = monitorEvidence(await scan(site.href, scanOptions(env)));
+    sanitized = summary(evidence);
   } catch {
     // The runner may encounter initialization, navigation or browser errors.
   }
@@ -89,9 +98,11 @@ export async function monitor(env, scan = audit, request = fetch) {
   if (project) {
     try {
       const report =
-        sanitized.state === "unavailable"
+        !sanitized.coverage && sanitized.state === "unavailable"
           ? { unavailable: true }
-          : { results: sanitized.checks, newVendors: sanitized.newVendors };
+          : evidence.pageReports
+            ? evidence
+            : { results: sanitized.checks, newVendors: sanitized.newVendors };
       const res = await call("/api/monitor/" + project, {
         method: "POST",
         headers: {
@@ -107,34 +118,104 @@ export async function monitor(env, scan = audit, request = fetch) {
   }
   const failed = Object.keys(checks).filter((check) => !checks[check]);
   const result = { checks, report: sanitized, ok: failed.length === 0 };
-  if (failed.length && env.CONSENTUI_ALERT_WEBHOOK) {
-    result.notification = (await notifyFailure(
-      env.CONSENTUI_ALERT_WEBHOOK,
-      request,
-      {
-        event: "consentui.monitor.failed",
-        failed,
-        state: sanitized.state,
-        newVendorCount: sanitized.newVendors?.length ?? 0,
-      },
-    ))
-      ? "sent"
-      : "failed";
+  if (!failed.length) return result;
+  const payload = {
+    event: "consentui.monitor.failed",
+    failed,
+    state: sanitized.state,
+    newVendorCount: sanitized.newVendors?.length ?? 0,
+  };
+  const message =
+    "ConsentUI monitor needs attention. Failed checks: " +
+    failed.join(", ") +
+    ". Scan: " +
+    payload.state +
+    ".";
+  if (env.CONSENTUI_EMAIL_TO) {
+    const { spawn } = await import("node:child_process");
+    const to = env.CONSENTUI_EMAIL_TO;
+    const sent =
+      /^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(to) &&
+      (await new Promise((resolve) => {
+        const child = spawn("/usr/sbin/sendmail", ["-i", "-t"], {
+          stdio: ["pipe", "ignore", "ignore"],
+          timeout: 8000,
+          env: { PATH: "/usr/bin:/bin" },
+        });
+        child.once("error", () => resolve(false));
+        child.stdin.on("error", () => resolve(false));
+        child.once("close", (code) => resolve(code === 0));
+        child.stdin.end(
+          "To: " +
+            to +
+            "\nSubject: ConsentUI monitor failed\n\n" +
+            message +
+            "\n",
+        );
+      }));
+    (result.notifications ??= {}).email = sent ? "sent" : "failed";
   }
+  const deliveries = [
+    [
+      "webhook",
+      env.CONSENTUI_ALERT_WEBHOOK,
+      payload,
+      env.CONSENTUI_ALERT_SECRET,
+    ],
+    ["slack", env.CONSENTUI_SLACK_WEBHOOK, { text: message }],
+    [
+      "discord",
+      env.CONSENTUI_DISCORD_WEBHOOK,
+      { content: message, allowed_mentions: { parse: [] } },
+    ],
+  ];
+  await Promise.all(
+    deliveries.map(async ([channel, url, body, secret]) => {
+      if (!url) return;
+      const status = (await notifyFailure(url, request, body, channel, secret))
+        ? "sent"
+        : "failed";
+      if (channel === "webhook") result.notification = status;
+      else (result.notifications ??= {})[channel] = status;
+    }),
+  );
   return result;
 }
 
-async function notifyFailure(endpoint, request, payload) {
+async function notifyFailure(endpoint, request, payload, channel, secret) {
   try {
     const url = new URL(endpoint);
     if (url.protocol !== "https:" || url.username || url.password || url.hash)
       return false;
+    if (
+      channel === "slack" &&
+      (!["hooks.slack.com", "hooks.slack-gov.com"].includes(url.host) ||
+        !url.pathname.startsWith("/services/"))
+    )
+      return false;
+    if (
+      channel === "discord" &&
+      (!["discord.com", "discordapp.com"].includes(url.host) ||
+        !url.pathname.startsWith("/api/webhooks/"))
+    )
+      return false;
+    const headers = { "Content-Type": "application/json" };
+    const body = JSON.stringify(payload);
+    if (secret) {
+      if (secret.length < 32) return false;
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const digest = createHmac("sha256", secret)
+        .update(timestamp + "." + body)
+        .digest("hex");
+      headers["X-ConsentUI-Timestamp"] = timestamp;
+      headers["X-ConsentUI-Signature"] = "sha256=" + digest;
+    }
     const res = await request(url, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(8000),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers,
+      body,
     });
     return res.ok;
   } catch {

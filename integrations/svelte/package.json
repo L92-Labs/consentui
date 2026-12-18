@@ -1,0 +1,13 @@
+{
+  "name": "@consentui/svelte",
+  "version": "1.2.0",
+  "type": "module",
+  "exports": "./index.js",
+  "files": [
+    "index.js",
+    "loader.js"
+  ],
+  "peerDependencies": {
+    "svelte": ">=4"
+  }
+}

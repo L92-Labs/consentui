@@ -85,7 +85,9 @@ export function consentTags(config = {}, reload = () => location.reload()) {
     };
     send("default", false);
     function add(name, needs, src, setup) {
-        if (started.has(name) || !needs.every((p) => current[p]))
+        if (permissions?.[name] === false ||
+            started.has(name) ||
+            !needs.every((p) => current[p]))
             return;
         started.add(name);
         groups.push(needs);
@@ -98,15 +100,26 @@ export function consentTags(config = {}, reload = () => location.reload()) {
         document.head.append(script);
     }
     let current;
-    return (choice) => {
+    let previous;
+    let permissions;
+    return (choice, grants) => {
+        previous = permissions;
+        permissions = grants;
         if (leaving)
             return;
         current = choice;
         const { ga4, posthog, gtm, meta, clarity, plausible } = config;
         if (ga4)
-            Object.assign(window, { ["ga-disable-" + ga4]: !choice.analytics });
-        send("update", choice.analytics);
-        const withdraw = groups.some((group) => group.some((p) => !choice[p]));
+            Object.assign(window, {
+                ["ga-disable-" + ga4]: !choice.analytics || grants?.ga4 === false,
+            });
+        send("update", choice.analytics &&
+            (!ga4 || grants?.ga4 !== false) &&
+            (!gtm || grants?.gtm !== false));
+        const withdraw = (groups.length > 0 &&
+            Object.keys(previous ?? {}).some((k) => previous?.[k] && grants?.[k] === false)) ||
+            [...started].some((k) => grants?.[k] === false) ||
+            groups.some((group) => group.some((p) => !choice[p]));
         if (withdraw) {
             leaving = true;
             try {
@@ -122,14 +135,15 @@ export function consentTags(config = {}, reload = () => location.reload()) {
                     });
                 if (started.has("posthog")) {
                     w.posthog?.stopSessionRecording?.();
-                    if (!choice.analytics)
+                    if (!choice.analytics || grants?.posthog === false)
                         w.posthog?.opt_out_capturing?.();
                 }
-                if (!choice.analytics && ga4)
+                if ((!choice.analytics || grants?.ga4 === false) && ga4)
                     clearCookies(/^(_ga($|_)|_gid$|_gat)/);
-                if (!choice.marketing && meta)
+                if ((!choice.marketing || grants?.meta === false) && meta)
                     clearCookies(/^_fb[pc]$/);
-                if ((!choice.replay || !choice.analytics) && clarity)
+                if ((!choice.replay || !choice.analytics || grants?.clarity === false) &&
+                    clarity)
                     clearCookies(/^_cl(ck|sk)$/);
             }
             finally {
@@ -221,7 +235,8 @@ export function consentTags(config = {}, reload = () => location.reload()) {
                     stub._i.length = 0;
                 });
             });
-            if (config.posthogReplay &&
+            if (started.has("posthog") &&
+                config.posthogReplay &&
                 choice.analytics &&
                 choice.replay &&
                 !started.has("recording")) {
@@ -230,6 +245,19 @@ export function consentTags(config = {}, reload = () => location.reload()) {
                 w.posthog?.startSessionRecording?.();
             }
         }
-        groups.push(...activateScripts(choice));
+        // Purpose-only snippets cannot express individual vendor exclusions.
+        // Fail closed if a separate vendor choice disallows the same purpose.
+        const safe = { ...choice };
+        for (const [id, allowed] of Object.entries(grants ?? {})) {
+            if (allowed)
+                continue;
+            if (id === "meta")
+                safe.marketing = false;
+            else {
+                safe.analytics = false;
+                safe.replay = false;
+            }
+        }
+        groups.push(...activateScripts(safe));
     };
 }

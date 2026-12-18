@@ -18,3 +18,22 @@ jobs:
       - run: cmp dist/index.js public/index.js && cmp dist/style.css public/style.css
       - run: cmp dist/tags.js public/tags.js
       - run: npm pack --dry-run
+      - name: Verify packaged CLI without optional browser dependencies
+        run: |
+          package=$(npm pack --silent --ignore-scripts)
+          archive="$PWD/$package"
+          cd "$(mktemp -d)"
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund "$archive"
+          node_modules/.bin/consentui doctor
+          node_modules/.bin/consentui init --project 11111111-1111-1111-1111-111111111111 | grep consent.js
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache-dependency-path: terraform/go.sum
+      - run: go test ./...
+        working-directory: terraform

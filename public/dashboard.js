@@ -1,3 +1,5 @@
+import { inventory } from "./import.js";
+import { studio, report } from "./studio.js";
 import { governance } from "./governance.js";
 import { editor, overview } from "./editor.js";
 import { versions } from "./versions.js";
@@ -10,6 +12,7 @@ import {
   translations,
   purposes,
   resolvePolicy,
+  resolveLocale,
 } from "./index.js";
 const $ = (id) => document.getElementById(id);
 const form = $("settings"),
@@ -20,6 +23,12 @@ let key = "",
   preview,
   records = [],
   sample = false;
+let workspace = "";
+$("night").onclick = () => {
+  $("night").textContent = document.body.classList.toggle("night")
+    ? "Light mode"
+    : "Dark mode";
+};
 const recordHelp = $("recordHelp").textContent;
 let dirty = false,
   requestId = 0,
@@ -94,6 +103,7 @@ async function refresh() {
   if (data.revision !== project.revision)
     throw Error("A newer revision exists. Reload to retrieve it.");
   snapshot = data;
+  report(data.insights);
   guide();
   renderChecks(data, project);
   $("verification").textContent = data.latest
@@ -124,6 +134,7 @@ async function api(path, method = "GET", body) {
     signal: AbortSignal.timeout(12000),
     method,
     headers: {
+      ...(workspace ? { "X-ConsentUI-Workspace": workspace } : {}),
       Authorization: "Bearer " + key,
       "Content-Type": "application/json",
     },
@@ -182,6 +193,7 @@ for (const p of purposes) {
   label.append(input, " " + p);
   $("purposes").append(label);
 }
+const extra = studio(() => (dirty = true));
 $("template").onchange = () => {
   const templates = {
     ga: [
@@ -227,7 +239,7 @@ function config() {
   c.expiresInDays = Number(c.expiresInDays);
   c.retentionDays = Number(c.retentionDays);
   c.brand = design.read();
-  c.purposes = purposes.filter((p) => field(p).checked);
+  Object.assign(c, extra.read());
   if (!c.purposes.length) throw Error("Select at least one purpose.");
   try {
     c.rules = JSON.parse(c.rules);
@@ -277,6 +289,7 @@ function populate(source) {
       field(k).value = k === "rules" ? JSON.stringify(c.rules, null, 2) : c[k];
   for (const p of purposes) field(p).checked = c.purposes.includes(p);
   design.reset(c);
+  extra.reset(c);
 }
 function edit(project) {
   dirty = false;
@@ -286,6 +299,7 @@ function edit(project) {
   $("suggestions").hidden = true;
   $("template").value = "";
   snapshot = null;
+  report(null);
   $("verification").textContent = "";
   $("monitorState").textContent = "Checking…";
   $("health").replaceChildren();
@@ -348,6 +362,10 @@ $("logout").onclick = run(async () => {
   $("logout").hidden = true;
   const revoke = key.startsWith("cu_") ? api("auth/logout", "POST", {}) : null;
   key = "";
+  workspace = "";
+  try {
+    sessionStorage.removeItem("consentui-workspace");
+  } catch {}
   try {
     await revoke;
   } catch {
@@ -404,7 +422,41 @@ async function enter(token) {
   key = token;
   projects = await api("projects");
   $("token").value = "";
-  const access = await governance({ api, run, status, key });
+  const access = await governance({
+    api,
+    run,
+    status,
+    key,
+    workspace,
+    switchWorkspace: async (id) => {
+      if (dirty && !confirm("Discard your unsaved changes?")) return;
+      const old = workspace;
+      workspace = id || "";
+      $("app").hidden = true;
+      projects = [];
+      records = [];
+      current = null;
+      requestId++;
+      for (const id of [
+        "overviewRows",
+        "rows",
+        "code",
+        "governance",
+        "providerIds",
+        "projects",
+      ])
+        $(id).replaceChildren();
+      delete $("providerIds").dataset.project;
+      $("overview").open = false;
+      try {
+        await enter(token);
+      } catch (error) {
+        workspace = old;
+        await enter(token);
+        throw error;
+      }
+    },
+  });
   role = access.role;
   $("accessPanel").hidden = $("overview").hidden = false;
   $("overview").ontoggle = run(async () => {
@@ -510,24 +562,41 @@ $("preview").onclick = run(() => {
   if (!form.reportValidity()) return;
   const c = config();
   preview?.destroy();
-  preview = mountConsent({
-    ...c,
-    ...resolvePolicy(c, $("region").value),
-    storageKey: "preview",
-    policyVersion: crypto.randomUUID(),
-    onChange() {},
-    onDecision: (d) => {
-      if (sample && current) {
-        current.events = [d, ...(current.events || [])].slice(0, 20);
-        guide();
-      }
-      status(
-        "Preview saved locally · " +
-          (purposes.filter((p) => d.choice[p]).join(", ") ||
-            "All optional purposes off"),
-      );
+  const container = document.createElement("div");
+  document.body.append(container);
+  if ($("viewport").value) {
+    container.className = "screen";
+    container.dataset.width = $("viewport").value;
+  }
+  const policy = resolvePolicy(c, $("region").value);
+  preview = mountConsent(
+    {
+      ...c,
+      ...policy,
+      volatile: true,
+      messages: c.copy?.[resolveLocale(policy.locale || c.locale)],
+      storageKey: "preview",
+      policyVersion: crypto.randomUUID(),
+      onChange() {},
+      onDecision: (d) => {
+        if (sample && current) {
+          current.events = [d, ...(current.events || [])].slice(0, 20);
+          guide();
+        }
+        status(
+          "Preview saved locally · " +
+            (purposes.filter((p) => d.choice[p]).join(", ") ||
+              "All optional purposes off"),
+        );
+      },
     },
-  });
+    container,
+  );
+  const destroy = preview.destroy;
+  preview.destroy = () => {
+    destroy();
+    container.remove();
+  };
 });
 form.onsubmit = run(async () => {
   if (role === "viewer") throw Error("Viewer access is read-only.");
@@ -663,7 +732,11 @@ $("scanner").onchange = run(async () => {
   $("suggestions").hidden = true;
   if (!file || file.size > 1024 * 1024)
     throw Error("Choose a scanner JSON file up to 1 MB.");
-  const { origin, suggestions } = JSON.parse(await file.text());
+  const { origin, suggestions } = inventory(
+    JSON.parse(await file.text()),
+    field("origin").value.trim(),
+    vendors,
+  );
   const url = new URL(origin);
   if (
     url.origin !== origin ||

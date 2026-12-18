@@ -11,8 +11,8 @@ test("setup prints a connected snippet and refuses invalid input", () => {
     ["tools/init.mjs", "--project", project],
     { encoding: "utf8" },
   );
-  expect(result).toContain('connect("' + project + '"');
-  expect(result).toContain("/client.js");
+  expect(result).toContain('data-project="' + project + '"');
+  expect(result).toContain("/consent.js");
   expect(
     spawnSync("node", ["tools/init.mjs", "--project", "</script>"]).status,
   ).not.toBe(0);

@@ -1,3 +1,9 @@
+import { notice, evidence, insights } from "./notice.mjs";
+import {
+  enterprise,
+  enterpriseAccess,
+  gatewayExchange,
+} from "./enterprise.mjs";
 import { govern } from "./governance.mjs";
 import { account } from "./auth.mjs";
 import {
@@ -66,16 +72,20 @@ function days(d) {
   return d;
 }
 function config(d) {
+  check(d && typeof d === "object" && !Array.isArray(d));
   const origin = site(d.origin).origin;
   check(origin === d.origin);
   const rules = d.rules ?? [];
   check(Array.isArray(rules) && rules.length <= 80);
+  const extras = notice(d, check, site, text);
+  const locales = ["auto", ...Object.keys(translations)];
   const seen = new Set();
   if (d.brand) check(validBrand(d.brand));
   const retentionDays = days(d.retentionDays ?? 180);
   check(retentionDays <= 365);
 
   return {
+    ...extras,
     name: text(d.name, 80),
     environment: one(d.environment ?? "production", ["production", "staging"]),
     retentionDays,
@@ -93,7 +103,7 @@ function config(d) {
     origin,
     privacyUrl: site(d.privacyUrl).href,
     vendors: text(d.vendors, 800),
-    locale: one(d.locale, ["auto", ...Object.keys(translations)]),
+    locale: one(d.locale, locales),
     position: one(d.position, ["left", "right", "center"]),
     theme: one(d.theme, ["auto", "light", "dark"]),
     purposes: list(d.purposes),
@@ -115,9 +125,7 @@ function config(d) {
           return true;
         });
         return {
-          ...(r.locale !== undefined
-            ? { locale: one(r.locale, ["auto", ...Object.keys(translations)]) }
-            : {}),
+          ...(r.locale !== undefined ? { locale: one(r.locale, locales) } : {}),
           ...(r.vendors !== undefined ? { vendors: text(r.vendors, 800) } : {}),
           ...(r.privacyUrl !== undefined
             ? { privacyUrl: site(r.privacyUrl).href }
@@ -130,12 +138,22 @@ function config(d) {
       .filter((r) => r.regions.length),
   };
 }
+export function bodyLimit(path, method) {
+  if (path === "/api/workspace/restore" && method === "POST") return 2097152;
+  if (
+    /^\/api\/projects(?:\/[a-f0-9-]{36}(?:\/draft)?)?$/.test(path) &&
+    ["POST", "PUT"].includes(method)
+  )
+    return 65536;
+  return 16384;
+}
 async function body(req) {
+  const limit = bodyLimit(new URL(req.url).pathname, req.method);
   check(
     req.headers.get("content-type")?.split(";")[0] === "application/json",
     415,
   );
-  check(Number(req.headers.get("content-length")) <= 16384, 413);
+  check(Number(req.headers.get("content-length")) <= limit, 413);
   const reader = req.body?.getReader();
   check(reader);
   let raw = "",
@@ -145,7 +163,7 @@ async function body(req) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.length;
-    check(size <= 16384, 413);
+    check(size <= limit, 413);
     raw += decoder.decode(value, { stream: true });
   }
   try {
@@ -155,6 +173,36 @@ async function body(req) {
   check(false);
 }
 export async function api(req, env) {
+  let pending;
+  const result = await handle(req, env, async (identity, path) => {
+    if (!["POST", "PUT", "DELETE"].includes(req.method)) return;
+    // Keep arbitrary URLs, query strings, credentials and request bodies out of the log.
+    if (
+      !/^\/api\/(?:billing(?:\/portal)?|projects(?:\/[a-f0-9-]{36}(?:\/(?:draft|controls|duplicate|inherit|proposal|approve))?)?|workspace(?:\/(?:members|grants)(?:\/[a-f0-9-]{36})?|\/organization|\/restore|\/recovery(?:\/prepare)?)?)$/.test(
+        path,
+      )
+    )
+      return;
+    pending = await env.DB.prepare(
+      "INSERT INTO admin_events(owner,actor,action,created) SELECT id,?,?,? FROM workspaces WHERE id=? RETURNING seq",
+    )
+      .bind(identity.actor, req.method + " " + path, Date.now(), identity.id)
+      .first();
+    check(pending, 401);
+  });
+  if (pending) {
+    // Preserve the actual result of committed writes if the outcome update is interrupted.
+    try {
+      await env.DB.prepare("UPDATE admin_events SET status=? WHERE seq=?")
+        .bind(result.status, pending.seq)
+        .run();
+    } catch {
+      console.error("ConsentUI audit outcome pending", pending.seq);
+    }
+  }
+  return result;
+}
+async function handle(req, env, identify) {
   const headers = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -170,11 +218,11 @@ export async function api(req, env) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish')",
           "table",
         ).first();
-        check(ready?.n === 26, 503);
-        return reply({ status: "ready", version: "1.1.0" });
+        check(ready?.n === 34, 503);
+        return reply({ status: "ready", version: "1.2.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -294,6 +342,10 @@ export async function api(req, env) {
         locale,
         noticeHash,
         choice,
+        ...evidence(c, d, choice, check),
+        ...(c.reportCountry === true && /^[A-Z]{2}(?:-|$)/.test(region)
+          ? { market: region.slice(0, 2) }
+          : {}),
         gpc: d.gpc || gpcSignal,
       });
       const signature = await sign(payload, env.SIGNING_KEY);
@@ -324,6 +376,16 @@ export async function api(req, env) {
       }
       return reply({ payload, signature }, 201);
     }
+    if (path === "/api/auth/gateway")
+      return await gatewayExchange({
+        db,
+        env,
+        req,
+        body,
+        digest,
+        check,
+        reply,
+      });
     const token = req.headers
       .get("authorization")
       ?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
@@ -332,7 +394,7 @@ export async function api(req, env) {
     check(token, 401);
     let workspace = token.startsWith("cu_")
       ? await db(
-          "SELECT p.owner AS id FROM sessions s JOIN passkeys p ON p.id=s.credential JOIN workspaces w ON w.id=p.owner WHERE token_hash=? AND expires>? AND origin=?",
+          "SELECT p.owner AS id,p.id AS credential FROM sessions s JOIN passkeys p ON p.id=s.credential JOIN workspaces w ON w.id=p.owner WHERE token_hash=? AND expires>? AND origin=?",
           await digest(token),
           Date.now(),
           env.PUBLIC_URL || "",
@@ -341,6 +403,25 @@ export async function api(req, env) {
           "SELECT id FROM workspaces WHERE key_hash=?",
           await digest(token),
         ).first();
+    const context = {
+      db,
+      env,
+      req,
+      path,
+      method,
+      body,
+      token,
+      digest,
+      check,
+      reply,
+      config,
+    };
+    const personal = workspace;
+    const actor = await enterpriseAccess(context, personal);
+    if (actor) workspace = actor;
+    if (workspace) await identify(workspace, path);
+    const enterpriseReply = await enterprise(context, workspace, personal);
+    if (enterpriseReply) return enterpriseReply;
     const access = await govern({
       db,
       env,
@@ -493,6 +574,7 @@ export async function api(req, env) {
       ).all();
       return reply({
         revision: project.revision,
+        insights: insights(recent),
         latest: recent[0]?.created ?? null,
         invalid: verified.filter((v) => !v).length,
         granted: recent.some((d) => Object.values(d.choice).some(Boolean)),
@@ -508,7 +590,7 @@ export async function api(req, env) {
         c = config(d);
       check(d.revision === project.revision, 409);
       const updated = await db(
-        "UPDATE projects SET revision=revision+1,config=? WHERE id=? AND revision=? RETURNING revision",
+        "UPDATE projects SET revision=revision+1,config=? WHERE id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM project_controls WHERE project=projects.id AND approvals=1) RETURNING revision",
         JSON.stringify(c),
         id,
         d.revision,

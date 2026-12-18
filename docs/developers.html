@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>ConsentUI · Developers</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      max-width: 820px;
+      margin: 5vh auto;
+      padding: 0 5%;
+      font: 16px/1.6 system-ui;
+      color: #183c31;
+      background: #f6f8f3;
+    }
+    a {
+      color: inherit;
+    }
+    h1 {
+      font-size: clamp(36px, 7vw, 60px);
+      letter-spacing: -0.05em;
+      line-height: 1.12;
+    }
+    section {
+      background: white;
+      border: 1px solid #cddbd3;
+      padding: 1.5rem;
+      border-radius: 18px;
+      margin-block: 2rem;
+    }
+    input,
+    textarea,
+    button {
+      display: block;
+      padding: 12px;
+      border: 1px solid #9db2a8;
+      border-radius: 8px;
+      font: inherit;
+      margin: 8px 0 16px;
+    }
+    input,
+    textarea {
+      width: 100%;
+    }
+    button {
+      background: #163d32;
+      color: white;
+      cursor: pointer;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    table {
+      width: 100%;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    td,
+    th {
+      border-bottom: 1px solid #dbe2dc;
+      padding: 6px;
+    }
+  </style>
+  <a href="./">← ConsentUI</a>
+  <h1>Developer tools</h1>
+  <a href="openapi.json">OpenAPI reference</a>
+  ·
+  <a href="https://github.com/L92-Labs/consentui/tree/main/integrations"
+    >Integrations</a
+  >
+  ·
+  <a href="https://github.com/L92-Labs/consentui/tree/main/terraform"
+    >Terraform</a
+  >
+  ·
+  <a href="https://consentui-beta.loiu92.workers.dev/status.html"
+    >Service status</a
+  >
+  <section>
+    <h2>Webhook playground</h2>
+    <p>
+      Generate sample headers in this browser. Use a disposable test secret.
+      Nothing is sent.
+    </p>
+    <label
+      >Test secret<input id="key" type="password" autocomplete="off"
+    /></label>
+    <label
+      >Exact request body<textarea id="body" rows="4">
+{"event":"consentui.monitor.failed","reason":"incomplete"}</textarea>
+    </label>
+    <button id="sign">Generate signature</button>
+    <pre id="result" role="status"></pre>
+    <p>
+      Verify HMAC-SHA256 over the timestamp, a dot and the exact body bytes.
+      Reject stale messages and compare signatures in constant time.
+    </p>
+  </section>
+  <section>
+    <h2>Hosting options under consideration</h2>
+    <p>Planning only. No checkout or billing. MIT self-hosting remains free.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Edition</th>
+          <th>Sites</th>
+          <th>Scanning</th>
+          <th>Monthly</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Self-hosted</td>
+          <td>Unlimited</td>
+          <td>Self-managed</td>
+          <td>$0</td>
+        </tr>
+        <tr>
+          <td>Free</td>
+          <td>1</td>
+          <td>Monthly</td>
+          <td>$0</td>
+        </tr>
+        <tr>
+          <td>Pro</td>
+          <td>10</td>
+          <td>Daily</td>
+          <td>$9</td>
+        </tr>
+        <tr>
+          <td>Business</td>
+          <td>50</td>
+          <td>Every 6 hours</td>
+          <td>$29</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Pro and Business would include managed alerts and backups. Business would
+      add priority support.
+    </p>
+  </section>
+  <script type="module" src="developers.js"></script>
+</html>

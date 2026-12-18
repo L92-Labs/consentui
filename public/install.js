@@ -54,13 +54,9 @@ export function install(project) {
       }
       validateTags(config);
       $("code").textContent =
-        `<link rel="stylesheet" href="${location.origin}/style.css">
-<script type="module">
-  import { connect } from "${location.origin}/client.js";
-  import { consentTags } from "${location.origin}/tags.js";
-  const onChange = consentTags(${JSON.stringify(config, null, 2)});
-  const consent = await connect("${project.id}", onChange);
-</script>`;
+        `<script defer src="${location.origin}/consent.js" data-project="${project.id}"${Object.keys(config).length ? ' data-tags="' + encodeURIComponent(JSON.stringify(config)) + '"' : ""}></script>`;
+      $("sitePreview").href =
+        project.config.origin + "/#consentui-preview=" + project.id;
       $("copy").disabled = false;
     } catch (e) {
       $("code").textContent = e.message;

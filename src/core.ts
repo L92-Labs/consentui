@@ -6,20 +6,37 @@ export const purposes = [
 ] as const;
 export type Purpose = (typeof purposes)[number];
 export type Choice = Readonly<Record<Purpose, boolean>>;
-export type Decision = {
+export type Service = {
+  id: string;
+  purpose: Purpose;
+  basis: string;
+  destination?: string;
+};
+export type Permissions = {
+  permissions?: Record<string, boolean>;
+  transfers?: Record<string, boolean>;
+  ageConfirmed?: boolean;
+};
+export type Decision = Permissions & {
   choice: Choice;
   policyVersion: string;
   time: number;
   gpc: boolean;
 };
 export type ConsentOptions = {
+  services?: readonly Service[];
+  minimumAge?: number;
+  volatile?: boolean;
   gpcSignal?: boolean;
   policyVersion: string;
   storageKey?: string;
   purposes?: readonly Purpose[];
   expiresInDays?: number;
   onDecision?: (decision: Decision) => void;
-  onChange: (choice: Choice) => void;
+  onChange: (
+    choice: Choice,
+    permissions?: Readonly<Record<string, boolean>>,
+  ) => void;
 };
 const denied: Choice = Object.freeze({
   analytics: false,
@@ -49,6 +66,30 @@ export function createConsent(options: ConsentOptions) {
     throw new Error("expiresInDays must be between 1 and 3650");
   const lifetime = days * 86400000;
   const scope = purposes.filter((p) => enabled.includes(p)).join(",");
+  const services = options.services ?? [];
+  const guard =
+    services.length || options.minimumAge
+      ? JSON.stringify([services, options.minimumAge])
+      : undefined;
+  let grants: Permissions = {};
+  function restrict(choice: Choice, input: Permissions = {}) {
+    const out: Permissions = {};
+    if (options.minimumAge) out.ageConfirmed = input.ageConfirmed === true;
+    if (services.length) {
+      out.permissions = {};
+      out.transfers = {};
+      for (const s of services) {
+        const allowed =
+          choice[s.purpose] &&
+          (s.id !== "clarity" || choice.replay) &&
+          input.permissions?.[s.id] === true &&
+          (!s.destination || input.transfers?.[s.id] === true);
+        out.permissions[s.id] = allowed;
+        if (s.destination) out.transfers[s.id] = allowed;
+      }
+    }
+    return out;
+  }
   const gpc = () =>
     options.gpcSignal === true ||
     (navigator as Navigator & { globalPrivacyControl?: boolean })
@@ -64,11 +105,12 @@ export function createConsent(options: ConsentOptions) {
       next[p] = input[p] === true && !(p === "marketing" && gpc());
     return Object.freeze(next);
   }
-  function apply(choice: Choice, time?: number) {
+  function apply(choice: Choice, time?: number, extra?: Permissions) {
     if (disposed) return;
     clearTimeout(timer);
     decided = time !== undefined;
     current = choice;
+    grants = restrict(choice, extra);
     if (time !== undefined) {
       const expires = time + lifetime;
       const check = () => {
@@ -81,10 +123,11 @@ export function createConsent(options: ConsentOptions) {
     try {
       listeners.forEach((fn) => fn());
     } finally {
-      options.onChange(current);
+      options.onChange(current, grants.permissions);
     }
   }
   function refresh() {
+    if (options.volatile) return apply(denied);
     let saved;
     try {
       saved = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -94,21 +137,27 @@ export function createConsent(options: ConsentOptions) {
     if (
       saved?.version === version &&
       saved.scope === scope &&
+      saved.guard === guard &&
       Number.isSafeInteger(saved.time) &&
       saved.time <= Date.now() &&
       saved.time + lifetime > Date.now() &&
       purposes.every((p) => typeof saved[p] === "boolean")
     ) {
-      const choice = normalize(saved);
-      if (saved.marketing && !choice.marketing) persist(choice, saved.time);
-      apply(choice, saved.time);
+      const choice =
+        options.minimumAge && saved.ageConfirmed !== true
+          ? denied
+          : normalize(saved);
+      if (saved.marketing && !choice.marketing)
+        persist(choice, saved.time, restrict(choice, saved));
+      apply(choice, saved.time, saved);
     } else apply(denied);
   }
-  function persist(choice: Choice, time: number) {
+  function persist(choice: Choice, time: number, extra: Permissions) {
+    if (options.volatile) return;
     try {
       localStorage.setItem(
         key,
-        JSON.stringify({ version, scope, time, ...choice }),
+        JSON.stringify({ version, scope, time, guard, ...extra, ...choice }),
       );
     } catch {
       try {
@@ -118,15 +167,20 @@ export function createConsent(options: ConsentOptions) {
       }
     }
   }
-  function save(input: Partial<Choice>) {
+  function save(input: Partial<Choice>, details: Permissions = {}) {
     if (disposed) return;
-    const choice = normalize(input);
+    const choice =
+      options.minimumAge && details.ageConfirmed !== true
+        ? denied
+        : normalize(input);
+    const extra = restrict(choice, details);
     const time = Date.now();
-    persist(choice, time);
+    persist(choice, time, extra);
     try {
-      apply(choice, time);
+      apply(choice, time, extra);
     } finally {
       options.onDecision?.({
+        ...extra,
         choice,
         policyVersion: version,
         time,
@@ -147,18 +201,23 @@ export function createConsent(options: ConsentOptions) {
     purposes: Object.freeze(enabled),
     isMarketingLocked: gpc,
     hasChoice: () => decided,
+    getPermissions: () => structuredClone(grants),
     getChoice: () => current,
     save,
     acceptAll: () =>
-      save({
-        analytics: true,
-        replay: true,
-        preferences: true,
-        marketing: true,
-      }),
+      save(
+        {
+          analytics: true,
+          replay: true,
+          preferences: true,
+          marketing: true,
+        },
+        { permissions: Object.fromEntries(services.map((s) => [s.id, true])) },
+      ),
     rejectAll: () => save(denied),
     reset() {
       if (disposed) return;
+      if (options.volatile) return apply(denied);
       try {
         localStorage.removeItem(key);
       } catch {
@@ -189,19 +248,25 @@ export function createConsent(options: ConsentOptions) {
 export function integrations(
   providers: {
     purpose: keyof Choice;
+    vendor?: string;
     start: (signal: AbortSignal) => void;
   }[],
 ) {
   const active = new Map<(typeof providers)[number], AbortController>();
-  return (choice: Choice) => {
+  return (choice: Choice, grants?: Readonly<Record<string, boolean>>) => {
+    const allowed = (provider: (typeof providers)[number]) =>
+      choice[provider.purpose] &&
+      (provider.vendor
+        ? grants?.[provider.vendor] !== false
+        : !Object.values(grants ?? {}).includes(false));
     for (const [provider, controller] of active) {
-      if (!choice[provider.purpose]) {
+      if (!allowed(provider)) {
         active.delete(provider);
         controller.abort();
       }
     }
     for (const provider of providers) {
-      if (choice[provider.purpose] && !active.has(provider)) {
+      if (allowed(provider) && !active.has(provider)) {
         const controller = new AbortController();
         active.set(provider, controller);
         try {

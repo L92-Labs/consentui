@@ -1,11 +1,15 @@
 import { vendors, purposes as allowed } from "../public/index.js";
-export const scenarios = ["initial", "reject", "accept", "withdraw"];
 
+export const scenarios = ["initial", "reject", "accept", "withdraw"];
 export const analyticsOnly = "analytics-only";
+export const maxScanPages = 5;
 const purposes = new Map(vendors.map(({ name, purpose }) => [name, purpose]));
+const unique = (values) => [...new Set(values)];
 
 function knownNames(names) {
-  return Array.isArray(names) && names.every((name) => purposes.has(name));
+  return Array.isArray(names) &&
+    names.length <= purposes.size &&
+    names.every((name) => purposes.has(name));
 }
 
 export function violationsFor(scenario, matches, granted) {
@@ -20,19 +24,19 @@ export function violationsFor(scenario, matches, granted) {
     return matches.filter((name) => purposes.get(name) !== "analytics");
   return matches;
 }
-// Never persist URLs, cookies, arbitrary error text or storage keys from the runner.
-export function summary(input) {
-  if (input?.unavailable === true) return { state: "unavailable", checks: [] };
-  if (!Array.isArray(input?.results)) return null;
-  const expected =
-    input.results.length === scenarios.length + 1
+
+function summarizeChecks(results, initialOnly = false) {
+  if (!Array.isArray(results)) return null;
+  const expected = initialOnly
+    ? ["initial"]
+    : results.length === scenarios.length + 1
       ? [...scenarios, analyticsOnly]
       : scenarios;
-  if (input.results.length !== expected.length) return null;
+  if (results.length !== expected.length) return null;
 
   const checks = [];
   for (const scenario of expected) {
-    const r = input.results.find((row) => row?.scenario === scenario);
+    const r = results.find((row) => row?.scenario === scenario);
     if (
       typeof r?.complete !== "boolean" ||
       !knownNames(r.matches) ||
@@ -46,18 +50,79 @@ export function summary(input) {
           !r.delayedMatches.every((name) => r.matches.includes(name))))
     )
       return null;
-    const matches = [...new Set(r.matches)];
+    const matches = unique(r.matches);
     checks.push({
       scenario,
       complete: r.complete,
       matches,
-      ...(r.granted && { granted: r.granted }),
+      ...(r.granted && { granted: unique(r.granted) }),
       violations: violationsFor(scenario, matches, r.granted),
-      ...(r.delayedMatches && {
-        delayedMatches: [...new Set(r.delayedMatches)],
-      }),
+      ...(r.delayedMatches && { delayedMatches: unique(r.delayedMatches) }),
     });
   }
+  return checks;
+}
+
+function summarizePages(inputs, inventory) {
+  if (
+    !Array.isArray(inputs) ||
+    inputs.length === 0 ||
+    inputs.length > maxScanPages ||
+    typeof inventory !== "boolean"
+  )
+    return null;
+
+  const pages = [];
+  for (const input of inputs) {
+    if (input?.unavailable === true) {
+      pages.push(null);
+      continue;
+    }
+    if (typeof input?.banner !== "boolean" || typeof input.proxy !== "boolean")
+      return null;
+    const checks = summarizeChecks(input.results, inventory || !input.banner);
+    if (!checks) return null;
+    pages.push({ banner: input.banner, proxy: input.proxy, checks });
+  }
+
+  const available = pages.filter(Boolean);
+  const coverage = {
+    pages: pages.length,
+    scanned: available.length,
+    banners: available.filter((page) => page.banner).length,
+    proxyPages: available.filter((page) => page.proxy).length,
+    inventory,
+  };
+
+  const planned = unique(available.flatMap((page) => page.checks.map((c) => c.scenario)));
+  const checks = planned.map((scenario) => {
+    const applicable = available.filter(
+      (page) => scenario !== analyticsOnly || page.checks.some((c) => c.scenario === scenario),
+    );
+    const rows = applicable.map((page) => page.checks.find((c) => c.scenario === scenario));
+    const observed = rows.filter(Boolean);
+    return {
+      scenario,
+      complete:
+        available.length === pages.length &&
+        rows.every((row) => row?.complete),
+      matches: unique(observed.flatMap((row) => row.matches)),
+      violations: unique(observed.flatMap((row) => row.violations)),
+      delayedMatches: unique(observed.flatMap((row) => row.delayedMatches ?? [])),
+    };
+  });
+  return { checks, coverage };
+}
+
+// Retain catalog names and aggregate counts. Drop raw browser evidence.
+export function summary(input) {
+  if (input?.unavailable === true) return { state: "unavailable", checks: [] };
+  const pageSummary = input?.pageReports === undefined
+    ? null
+    : summarizePages(input.pageReports, input.inventory);
+  if (input?.pageReports !== undefined && !pageSummary) return null;
+  const checks = pageSummary?.checks ?? summarizeChecks(input?.results);
+  if (!checks) return null;
 
   const newVendors = input.newVendors;
   if (
@@ -68,12 +133,17 @@ export function summary(input) {
       ))
   )
     return null;
+
+  const coverage = pageSummary?.coverage;
   const review =
     newVendors?.length ||
-    checks.some((c) => !c.complete || c.violations.length);
+    checks.some((c) => !c.complete || c.violations.length) ||
+    coverage?.proxyPages ||
+    (coverage && !coverage.inventory && coverage.banners < coverage.scanned);
   return {
-    state: review ? "review" : "pass",
+    state: !checks.length ? "unavailable" : review ? "review" : "pass",
     checks,
-    ...(newVendors && { newVendors: [...new Set(newVendors)] }),
+    ...(newVendors && { newVendors: unique(newVendors) }),
+    ...(coverage && { coverage }),
   };
 }

@@ -32,16 +32,9 @@ export async function govern({
   reply,
   workspace,
 }) {
-  let actor = workspace && { id: workspace.id, role: "owner" };
-  if (!actor && /^[a-f0-9]{64}$/.test(token)) {
-    actor = await db(
-      "SELECT w.id, m.role FROM workspace_members m JOIN workspaces w ON w.id=m.owner WHERE m.key_hash=? AND m.expires>?",
-      await digest(token),
-      Date.now(),
-    ).first();
-  }
+  const actor = workspace;
   if (!actor) return null;
-  const { id, role } = actor;
+  const { id, role = "owner" } = actor;
   if (path === "/api/workspace" && method === "GET") return reply({ role });
   if (role !== "owner") {
     check(memberAllowed(role, path, method), 403);

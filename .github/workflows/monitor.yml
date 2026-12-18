@@ -31,6 +31,12 @@ jobs:
           CONSENTUI_MONITOR_KEY: ${{ secrets.CONSENTUI_MONITOR_KEY }}
           CONSENTUI_KNOWN_VENDORS: ${{ vars.CONSENTUI_KNOWN_VENDORS }}
           CONSENTUI_ALERT_WEBHOOK: ${{ secrets.CONSENTUI_ALERT_WEBHOOK }}
+          CONSENTUI_SCAN_PATHS: ${{ vars.CONSENTUI_SCAN_PATHS }}
+          CONSENTUI_MAX_PAGES: ${{ vars.CONSENTUI_MAX_PAGES }}
+          CONSENTUI_DISCOVER: ${{ vars.CONSENTUI_DISCOVER }}
+          CONSENTUI_ALERT_SECRET: ${{ secrets.CONSENTUI_ALERT_SECRET }}
+          CONSENTUI_SLACK_WEBHOOK: ${{ secrets.CONSENTUI_SLACK_WEBHOOK }}
+          CONSENTUI_DISCORD_WEBHOOK: ${{ secrets.CONSENTUI_DISCORD_WEBHOOK }}
         run: |
           set -o pipefail
           node tools/monitor.mjs | tee monitor.json

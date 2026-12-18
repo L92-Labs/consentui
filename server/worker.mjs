@@ -24,7 +24,12 @@ export default {
     return api(req, env);
   },
   async scheduled(event, env) {
-    for (const table of ["sessions", "challenges", "workspace_members"])
+    for (const table of [
+      "sessions",
+      "challenges",
+      "workspace_members",
+      "gateway_sessions",
+    ])
       await env.DB.prepare("DELETE FROM " + table + " WHERE expires<=?")
         .bind(event.scheduledTime)
         .run();

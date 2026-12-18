@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -8,7 +8,14 @@
   "files": [
     "dist/*.js",
     "dist/*.css",
-    "dist/*.d.ts"
+    "dist/*.d.ts",
+    "tools/cli.mjs",
+    "tools/init.mjs",
+    "tools/audit.mjs",
+    "tools/scan-evidence.mjs",
+    "tools/mcp.mjs",
+    "server/monitor.mjs",
+    "public/index.js"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -32,10 +39,14 @@
     "setup": "node tools/init.mjs"
   },
   "peerDependencies": {
-    "react": ">=18"
+    "react": ">=18",
+    "playwright": ">=1.55"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "playwright": {
       "optional": true
     }
   },
@@ -47,5 +58,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3"
+  },
+  "bin": {
+    "consentui": "./tools/cli.mjs"
   }
 }

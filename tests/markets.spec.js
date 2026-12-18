@@ -41,7 +41,7 @@ const config = {
 };
 test("all market presets resolve exact, country and unknown locations", () => {
   const codes = markets.flatMap((m) => m.regions);
-  expect(new Set(codes).size).toBe(41);
+  expect(new Set(codes).size).toBe(75);
   for (const market of markets)
     for (const code of market.regions) {
       expect(marketFor(code.toLowerCase())).toBe(market);
@@ -54,7 +54,7 @@ test("all market presets resolve exact, country and unknown locations", () => {
   expect(resolvePolicy(config, "CA-QC").locale).toBe("fr");
   expect(resolvePolicy(config, "CA-ON").locale).toBe("auto");
   expect(resolvePolicy(config, "US-CA").saleOptOut).toBe(true);
-  for (const code of ["", "XX", "US-TX", "CA-QC-FOO", "TW!"])
+  for (const code of ["", "XX", "US-ZZ", "CA-QC-FOO", "TW!"])
     expect(resolvePolicy(config, code).ruleId).toBeUndefined();
 });
 test("regional disclosures, GPC, signed evidence and stale-region rejection", async ({

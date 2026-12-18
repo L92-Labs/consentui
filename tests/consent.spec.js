@@ -21,6 +21,7 @@ const bundle = buildSync({
     const root = createRoot(document.getElementById('root'))
     root.render(React.createElement(ConsentUI, {
       vendors:'PostHog, Google Analytics', privacyUrl:'/privacy',
+      ...(location.search==='?guard'?{minimumAge:18,volatile:true,services:[{id:'ga4',purpose:'analytics',basis:'consent',destination:'US'}]}:{}),
       policyVersion: 'v1', locale: location.search === '?fr' ? 'fr' : 'en', onChange
     }))
     window.dispose = () => root.unmount()
@@ -189,8 +190,26 @@ test("restoring a cached page rechecks permissions", async ({ page }) => {
   await button(page, "Accept all").click();
   await page.evaluate(() => {
     localStorage.removeItem("consentui");
-    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
   });
   await expect(button(page, "Reject all")).toBeVisible();
-  expect(await calls(page)).toEqual(["ga4", "posthog", "replay", "-ga4", "-posthog", "-replay"]);
+  expect(await calls(page)).toEqual([
+    "ga4",
+    "posthog",
+    "replay",
+    "-ga4",
+    "-posthog",
+    "-replay",
+  ]);
+});
+test("React retains service guards and volatile mode", async ({ page }) => {
+  await page.goto(origin + "?guard");
+  await button(page, "Accept all").click();
+  await expect(page.locator('[name="ageConfirmed"]')).toBeVisible();
+  await expect(page.locator('[name="transfer-ga4"]')).not.toBeChecked();
+  await button(page, "Save choices").click();
+  expect(await calls(page)).toEqual([]);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });

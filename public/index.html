@@ -8,9 +8,11 @@
   <header>
     <b><i>✓</i> ConsentUI</b>
     <nav>
-      <a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a>
+      <a href="/status.html">Status</a
+      ><a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a>
       <a href="https://l92-labs.github.io/consentui/">Playground ↗</a
       ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a
+      ><button id="night" type="button">Dark mode</button
       ><button id="logout" hidden>Sign out</button>
     </nav>
   </header>
@@ -143,7 +145,8 @@
             </p>
             <div id="templates">
               <label
-                >Import local scanner report<input
+                >Import scanner report or Cookiebot/OneTrust cookie JSON (enter
+                origin first)<input
                   id="scanner"
                   type="file"
                   accept=".json,application/json"
@@ -332,7 +335,12 @@
               <div id="versionsList"></div>
             </details>
             <div class="buttons">
-              <button id="preview" type="button">Preview notice</button
+              <select id="viewport" aria-label="Preview width">
+                <option value="">Full preview</option>
+                <option value="375">Mobile</option>
+                <option value="768">Tablet</option>
+                <option value="1024">Desktop</option></select
+              ><button id="preview" type="button">Preview notice</button
               ><button class="primary" id="save">Publish notice</button>
             </div>
           </form>
@@ -385,6 +393,15 @@
               >
               before installing this snippet.
             </p>
+            <p>
+              Remove existing direct tracker scripts. Place this snippet once on
+              each page. For a permanent privacy center, also add
+              <code>&lt;section data-consentui-center&gt;&lt;/section&gt;</code>
+              on your privacy page.
+            </p>
+            <a id="sitePreview" target="_blank" rel="noopener"
+              >Preview installed notice on site ↗</a
+            >
             <pre id="code"></pre>
             <button id="copy">Copy snippet</button>
             <button id="verify">Check for receipts</button>
@@ -395,6 +412,7 @@
               <h2>Monitoring</h2>
               <button id="refresh">Refresh</button>
             </div>
+            <div id="insights"></div>
             <p id="monitorState" role="status"></p>
             <div id="health"></div>
             <h3>Browser checks</h3>

@@ -1,4 +1,4 @@
-# ConsentUI 1.1 operator guide
+# ConsentUI 1.2 operator guide
 
 [Dashboard](https://consentui-beta.loiu92.workers.dev/) · [Builder](https://l92-labs.github.io/consentui/) · [Demo store](https://consent-demo.loiu92.com/)
 
@@ -51,16 +51,16 @@ node --env-file=.env.local server/local.mjs
 Open http://127.0.0.1:8787 and use the workspace key from the private file. Keep the key stable. A different key provisions a separate workspace and does not revoke the prior key. SQLite defaults to `consentui.sqlite`. Set `DB_PATH` for another path.
 
 ```sh
-docker build -t consentui:1.1.0 .
+docker build -t consentui:1.2.0 .
 docker run --rm --env-file .env.local -p 127.0.0.1:8787:8787 \
-  -v consentui-data:/data consentui:1.1.0
+  -v consentui-data:/data consentui:1.2.0
 ```
 
 Before exposing the Node service, add TLS, rate limits, backups and access controls. Preserve the signing key. Changing it invalidates verification of older signatures. Workspace keys are stored as SHA-256 digests. To revoke one, replace its digest while preserving its ID and revoke passkeys. Deleting a workspace also removes projects, drafts, history, receipts and sessions. Older orphaned projects are quarantined from public endpoints. Review them before any manual cleanup. See [owner, editor and viewer permissions](GOVERNANCE.md).
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql` and `server/upgrade-11.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql` and `server/upgrade-12.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
@@ -166,5 +166,9 @@ Set `CONSENTUI_EXPECT_SIGNUP=true` to require public onboarding. Omit both proje
 - **Review** — Inspect the specific scenario, reproduce in a clean browser, and check network and storage. A signature match may be benign. Unknown or proxied trackers still require manual review.
 - **Unavailable or overdue** — Check the latest run, the origin, browser dependencies and the upload key. Every published revision invalidates the previous upload key. Replace it in CI and rerun. A successful browser check does not prove API uptime.
 - **Signature errors** — Preserve evidence, compare the signing key against a secure backup and inspect changes before trusting affected records. Do not regenerate the key as a first response.
-- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-11.sql` to 1.0 before deploying the 1.1 Worker. Earlier installations must first apply missing migrations in order. The migration adds team access, drafts and cleanup triggers. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 1.0 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
+- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-12.sql` to 1.1 before deploying the 1.2 Worker. Earlier installations must first apply missing migrations in order. The migration adds account grants, project controls, audit and cleanup triggers. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 1.1 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
 - **Production boundary** — Each workspace has one full-access recovery key and can have multiple passkeys. Issue revocable seven-day credentials for viewers or editors. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.
+
+## Deployment location and residency
+
+Choose the location when provisioning the database and backups. For strict separation, operate a separate installation, database, signing key and monitoring environment per approved location. Serve the snippet from that installation with `consentui init --base https://your-installation.example --project UUID`. The browser uses the script origin for API calls. Avoid the shared beta and default proxy upstream when separation is needed. Review edge routing, logs, subprocessors, mail and backups independently. A market override changes the notice only. Existing records stay in their original database.

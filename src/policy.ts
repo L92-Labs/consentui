@@ -36,7 +36,7 @@ export function resolvePolicy(policy: Policy, region = "") {
           ...(rule.privacyUrl ? { privacyUrl: rule.privacyUrl } : {}),
         }
       : {}),
-    ...(code === "US-CA" ? { saleOptOut: true } : {}),
+    ...(code.startsWith("US-") ? { saleOptOut: true } : {}),
     purposes: selected.purposes,
     expiresInDays: selected.expiresInDays ?? policy.expiresInDays ?? 180,
   };
@@ -124,5 +124,11 @@ export function googleConsent(
     });
   }
   emit("default");
-  return (choice: Choice) => emit("update", choice);
+  return (choice: Choice, grants?: Readonly<Record<string, boolean>>) =>
+    emit("update", {
+      ...choice,
+      analytics:
+        choice.analytics && grants?.ga4 !== false && grants?.gtm !== false,
+      marketing: choice.marketing && grants?.gtm !== false,
+    });
 }

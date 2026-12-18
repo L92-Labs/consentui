@@ -1,7 +1,27 @@
-import { chromium } from "playwright";
 import { vendors } from "../dist/index.js";
 import { pathToFileURL } from "node:url";
-import { analyticsOnly, scenarios, violationsFor } from "../server/monitor.mjs";
+import {
+  analyticsOnly,
+  maxScanPages,
+  scenarios,
+  summary,
+  violationsFor,
+} from "../server/monitor.mjs";
+import { monitorEvidence, remediation, unique } from "./scan-evidence.mjs";
+
+const pathSignatures = [
+  [/^\/g\/collect\/?$/i, "Google Analytics collection"],
+  [/^\/gtag\/js\/?$/i, "Google tag loader"],
+  [
+    /^\/posthog\/(?:capture|batch|decide|flags|e|i\/v0\/e)\/?$/i,
+    "PostHog-like proxy",
+  ],
+  [
+    /^\/_vercel\/(?:insights|speed-insights)\/(?:view|event|script\.js|vitals)\/?$/i,
+    "Vercel Analytics endpoint",
+  ],
+  [/^\/api\/(?:plausible|analytics)\/event\/?$/i, "Analytics event endpoint"],
+];
 
 export function identify(host) {
   return vendors.find((v) =>
@@ -19,62 +39,312 @@ export function requestVendor(u) {
   return vendor;
 }
 
-function union(...lists) {
-  return [...new Set(lists.flat())];
-}
-
 function fromKey(key) {
   return vendors.find((vendor) =>
     vendor.cookies.some((prefix) => key.startsWith(prefix)),
   );
 }
 
-async function inspect(page, context, seenHosts, observed) {
+async function inspect(page, context, seenHosts, observed, indicators) {
   const storage = await page.evaluate(() => [
     ...Object.keys(localStorage),
     ...Object.keys(sessionStorage),
   ]);
   const cookies = (await context.cookies()).map(({ name }) => name);
   const hosts = [...seenHosts];
-  const matches = union(
+  const matches = unique(
     [...observed],
     [...cookies, ...storage].map((key) => fromKey(key)?.name),
   ).filter(Boolean);
-  return { hosts, storage, cookies, matches };
+  return { hosts, storage, cookies, matches, proxyIndicators: [...indicators] };
+}
+
+function jsonArray(raw, name) {
+  if (!raw) return undefined;
+  try {
+    const value = JSON.parse(raw);
+    if (Array.isArray(value)) return value;
+  } catch {
+    // Report the setting name without echoing operator input.
+  }
+  throw Error(name + " must be a JSON array");
 }
 
 export function scanOptions(env) {
-  let knownVendors;
-  if (env.CONSENTUI_KNOWN_VENDORS) {
-    try {
-      knownVendors = JSON.parse(env.CONSENTUI_KNOWN_VENDORS);
-    } catch {
-      throw Error("Known vendors must be a JSON array of catalog vendor names");
-    }
-  }
   return {
     observationMs: env.CONSENTUI_OBSERVATION_MS
       ? Number(env.CONSENTUI_OBSERVATION_MS)
       : undefined,
     analyticsOnly: env.CONSENTUI_ANALYTICS_ONLY !== "false",
-    knownVendors,
+    knownVendors: jsonArray(env.CONSENTUI_KNOWN_VENDORS, "Known vendors"),
+    paths: jsonArray(env.CONSENTUI_SCAN_PATHS, "Scan paths"),
+    maxPages: env.CONSENTUI_MAX_PAGES
+      ? Number(env.CONSENTUI_MAX_PAGES)
+      : undefined,
+    discover: env.CONSENTUI_DISCOVER === "true",
+    inventory: env.CONSENTUI_INVENTORY === "true",
   };
 }
 
-// Local operator supplies the URL. Neither HTTP nor MCP callers can select targets.
-export async function audit(target, options = {}) {
-  const url = new URL(target);
+function targetPages(target, paths, discover, maxPages) {
+  let url;
+  try {
+    url = new URL(target);
+  } catch {
+    throw Error("Use an HTTP or HTTPS page URL without credentials");
+  }
   if (
     !["https:", "http:"].includes(url.protocol) ||
     url.username ||
     url.password
   )
-    throw Error("Use a public page URL without credentials");
+    throw Error("Use an HTTP or HTTPS page URL without credentials");
+
+  url.hash = "";
+  if (!Array.isArray(paths) || paths.length >= maxScanPages)
+    throw Error("Provide up to four same-origin scan paths");
+  if (
+    paths.some(
+      (path) =>
+        typeof path !== "string" ||
+        path.length > 1024 ||
+        !/^\/(?!\/)[^?#\\\x00-\x20]*$/.test(path) ||
+        new URL(path, url.origin).origin !== url.origin,
+    )
+  )
+    throw Error("Scan paths must be origin-relative without query or fragment");
+  const queue = [url, ...paths.map((path) => new URL(path, url.origin))];
+  const distinct = queue.filter(
+    (page, index) =>
+      queue.findIndex((candidate) => candidate.pathname === page.pathname) ===
+      index,
+  );
+  const limit = maxPages ?? (discover ? maxScanPages : distinct.length);
+  if (
+    !Number.isInteger(limit) ||
+    limit < distinct.length ||
+    limit > maxScanPages
+  )
+    throw Error(
+      "Maximum pages must cover the configured paths and be between 1 and 5",
+    );
+  return { url, queue: distinct, limit };
+}
+
+// Chromium pauses every HTTP document navigation, including redirect hops.
+async function guardNavigation(page, context, origin) {
+  const client = await context.newCDPSession(page);
+  const { frameTree } = await client.send("Page.getFrameTree");
+  let blocked = false;
+  client.on("Fetch.requestPaused", ({ requestId, request, frameId }) => {
+    const deny =
+      frameId === frameTree.frame.id &&
+      (new URL(request.url).origin !== origin || request.method !== "GET");
+    blocked ||= deny;
+    const params = deny
+      ? { requestId, errorReason: "BlockedByClient" }
+      : { requestId };
+    void client
+      .send(deny ? "Fetch.failRequest" : "Fetch.continueRequest", params)
+      .catch(() => {});
+  });
+  await client.send("Fetch.enable", {
+    patterns: [{ resourceType: "Document" }],
+  });
+  return () => blocked || new URL(page.url()).origin !== origin;
+}
+
+async function scenarioResult(
+  browser,
+  url,
+  scenario,
+  observationMs,
+  inventory,
+  discover,
+) {
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    acceptDownloads: false,
+  });
+  try {
+    const page = await context.newPage();
+    const leftOrigin = await guardNavigation(page, context, url.origin);
+    context.on("page", (popup) => {
+      void popup.close().catch(() => {});
+    });
+    const hosts = new Set(),
+      observed = new Set(),
+      indicators = new Set();
+    let complete = true;
+    page.on("request", (request) => {
+      const u = new URL(request.url());
+      if (!["https:", "http:"].includes(u.protocol)) return;
+      if (u.origin !== url.origin || identify(u.hostname)) {
+        if (hosts.size < 250) hosts.add(u.hostname);
+        const name = requestVendor(u);
+        if (name) observed.add(name);
+      } else if (!request.isNavigationRequest()) {
+        for (const [pattern, label] of pathSignatures)
+          if (pattern.test(u.pathname)) indicators.add(label);
+      }
+    });
+    const res = await page.goto(url.href, {
+      waitUntil: "domcontentloaded",
+      timeout: 15000,
+    });
+    if (!res?.ok() || leftOrigin())
+      throw Error("Page failed to load or left configured origin");
+
+    async function press(selector) {
+      try {
+        await page.locator(".consentui " + selector).click({ timeout: 3000 });
+      } catch {
+        complete = false;
+      }
+    }
+
+    const action = (position) =>
+      ".cu-actions button:nth-child(" + position + ")";
+    async function accept() {
+      await press(action(2));
+      if (await page.locator(".consentui .cu-fields:visible").count()) {
+        for (const box of await page
+          .locator(
+            '.consentui input:enabled:is([name^="transfer-"],[name="ageConfirmed"])',
+          )
+          .all())
+          await box.check({ timeout: 3000 });
+        await press(action(4));
+      }
+    }
+    const inputs = page.locator(".consentui .cu-fields input:enabled");
+    const analytics = page.locator(
+      '.consentui .cu-fields input[name="analytics"]:enabled',
+    );
+    const bannerDialog = page.locator(".consentui dialog[open]");
+    const bannerReady =
+      scenario === "initial" && !inventory
+        ? bannerDialog.waitFor({ state: "visible", timeout: 6000 }).then(
+            () => true,
+            () => false,
+          )
+        : null;
+    let banner = false;
+    if (!inventory && scenario !== "initial") {
+      try {
+        await bannerDialog.waitFor({ state: "visible", timeout: 6000 });
+        banner = true;
+      } catch {
+        complete = false;
+      }
+      if (scenario === analyticsOnly && !(await analytics.count())) return null;
+      if (banner && scenario === "withdraw") {
+        await accept();
+        await page.waitForTimeout(observationMs);
+        await press("> button");
+        if (!(await page.locator(".consentui input:enabled:checked").count()))
+          complete = false;
+        hosts.clear();
+        observed.clear();
+        indicators.clear();
+      }
+      if (banner && scenario === analyticsOnly) {
+        await press(action(3));
+        const others = page.locator(
+          '.consentui .cu-fields input:enabled:checked:not([name="analytics"])',
+        );
+        try {
+          await analytics.check({ timeout: 3000 });
+          const age = page.locator('.consentui input[name="ageConfirmed"]');
+          if (await age.count()) await age.check({ timeout: 3000 });
+          for (let count = await others.count(); count > 0; count--)
+            await others.first().uncheck({ timeout: 3000 });
+          await press(action(4));
+        } catch {
+          complete = false;
+        }
+      } else if (banner) {
+        if (scenario === "accept") await accept();
+        else await press(action(1));
+      }
+    }
+
+    const checkpointMs = Math.min(500, Math.floor(observationMs / 2));
+    await page.waitForTimeout(checkpointMs);
+    const early = await inspect(page, context, hosts, observed, indicators);
+    await page.waitForTimeout(observationMs - checkpointMs);
+    if (scenario === "initial")
+      banner = bannerReady ? await bannerReady : await bannerDialog.isVisible();
+    const late = await inspect(page, context, hosts, observed, indicators);
+    if (leftOrigin())
+      throw Error("Page left configured origin during observation");
+    if (banner && scenario !== "initial") {
+      if (!(await page.locator(".consentui > button").isVisible()))
+        complete = false;
+      await press("> button");
+      const correct = await inputs.evaluateAll(
+        (fields, choice) =>
+          fields.length > 0 &&
+          (choice !== "analytics-only" ||
+            fields.some((field) => field.name === "analytics")) &&
+          fields.every(
+            (field) =>
+              field.checked ===
+              (choice === "accept" ||
+                (choice === "analytics-only" && field.name === "analytics")),
+          ),
+        scenario,
+      );
+      if (!correct) complete = false;
+    }
+    const granted =
+      scenario === "accept"
+        ? await inputs.evaluateAll((fields) =>
+            fields.filter((f) => f.checked).map((f) => f.name),
+          )
+        : undefined;
+    const matches = unique(early.matches, late.matches);
+    const result = {
+      scenario,
+      complete,
+      hosts: unique(early.hosts, late.hosts),
+      cookies: unique(early.cookies, late.cookies),
+      storage: unique(early.storage, late.storage),
+      matches,
+      proxyIndicators: unique(early.proxyIndicators, late.proxyIndicators),
+      delayedMatches: late.matches.filter(
+        (name) => !early.matches.includes(name),
+      ),
+      granted,
+      violations: violationsFor(scenario, matches, granted),
+    };
+    const links = discover
+      ? await page
+          .locator("a[href]:not([download])")
+          .evaluateAll((anchors) =>
+            anchors.slice(0, 250).map((anchor) => anchor.href),
+          )
+      : [];
+    if (leftOrigin())
+      throw Error("Page left configured origin during observation");
+    return { result, banner, links };
+  } finally {
+    await context.close();
+  }
+}
+
+// Only a local operator or monitor configuration supplies the target and paths.
+export async function audit(target, options = {}) {
   const {
     observationMs = 3000,
     knownVendors,
+    maxPages,
+    paths = [],
     analyticsOnly: checkAnalytics = true,
+    discover = false,
+    inventory = false,
   } = options;
+  const { url, queue, limit } = targetPages(target, paths, discover, maxPages);
   if (
     !Number.isInteger(observationMs) ||
     observationMs < 250 ||
@@ -90,149 +360,114 @@ export async function audit(target, options = {}) {
   )
     throw Error("Known vendors must be a JSON array of catalog vendor names");
 
+  let chromium;
+  try {
+    ({ chromium } = await import("playwright"));
+  } catch {
+    throw Error("Install Playwright and its Chromium browser to run a scan");
+  }
   const browser = await chromium.launch({
     env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: "C.UTF-8" },
   });
+  const deadline = setTimeout(
+    () => {
+      void browser.close().catch(() => {});
+    },
+    6 * 60 * 1000,
+  );
+  deadline.unref();
   try {
-    const results = [];
+    const pages = [];
     const planned = checkAnalytics ? [...scenarios, analyticsOnly] : scenarios;
-    for (const scenario of planned) {
-      const context = await browser.newContext({ serviceWorkers: "block" });
+    for (const pageUrl of queue) {
+      const page = { path: pageUrl.pathname, banner: false, results: [] };
+      pages.push(page);
       try {
-        const page = await context.newPage();
-        const hosts = new Set(),
-          observed = new Set();
-        let complete = true;
-        page.on("request", (request) => {
-          const u = new URL(request.url());
-          if (
-            ["https:", "http:"].includes(u.protocol) &&
-            (u.origin !== url.origin || identify(u.hostname))
-          ) {
-            hosts.add(u.hostname);
-            const name = requestVendor(u);
-            if (name) observed.add(name);
-          }
-        });
-        const res = await page.goto(url.href, {
-          waitUntil: "domcontentloaded",
-          timeout: 20000,
-        });
-        if (!res?.ok() || new URL(page.url()).origin !== url.origin)
-          throw Error("Page failed to load or left configured origin");
-
-        async function press(selector) {
-          try {
-            await page
-              .locator(".consentui " + selector)
-              .click({ timeout: 3000 });
-          } catch {
-            complete = false;
-          }
-        }
-
-        const action = (position) =>
-          ".cu-actions button:nth-child(" + position + ")";
-        const inputs = page.locator(".consentui .cu-fields input:enabled");
-        const analytics = page.locator(
-          '.consentui .cu-fields input[name="analytics"]:enabled',
+        const initial = await scenarioResult(
+          browser,
+          pageUrl,
+          "initial",
+          observationMs,
+          inventory,
+          discover,
         );
-        try {
-          await page
-            .locator(".consentui dialog[open]")
-            .waitFor({ state: "visible", timeout: 6000 });
-        } catch {
-          complete = false;
-        }
-        if (scenario === analyticsOnly && !(await analytics.count())) continue;
-        if (scenario === "withdraw") {
-          await press(action(2));
-          await page.waitForTimeout(observationMs);
-          await press("> button");
-          if (!(await page.locator(".consentui input:enabled:checked").count()))
-            complete = false;
-          hosts.clear();
-          observed.clear();
-        }
-        if (scenario === analyticsOnly) {
-          await press(action(3));
-          const others = page.locator(
-            '.consentui .cu-fields input:enabled:checked:not([name="analytics"])',
-          );
-          try {
-            await analytics.check({ timeout: 3000 });
-            for (let count = await others.count(); count > 0; count--)
-              await others.first().uncheck({ timeout: 3000 });
-            await press(action(4));
-          } catch {
-            complete = false;
+        page.banner = initial.banner;
+        page.results.push(initial.result);
+        if (discover) {
+          for (const link of initial.links) {
+            if (queue.length === limit) break;
+            let candidate;
+            try {
+              candidate = new URL(link);
+            } catch {
+              continue;
+            }
+            if (
+              candidate.origin !== url.origin ||
+              candidate.username ||
+              candidate.password ||
+              candidate.pathname.length > 1024 ||
+              queue.some((queued) => queued.pathname === candidate.pathname)
+            )
+              continue;
+            candidate.search = "";
+            candidate.hash = "";
+            queue.push(candidate);
           }
-        } else if (scenario !== "initial") {
-          await press(action(scenario === "accept" ? 2 : 1));
         }
-
-        const checkpointMs = Math.min(500, Math.floor(observationMs / 2));
-        await page.waitForTimeout(checkpointMs);
-        const early = await inspect(page, context, hosts, observed);
-        await page.waitForTimeout(observationMs - checkpointMs);
-        const late = await inspect(page, context, hosts, observed);
-
-        if (new URL(page.url()).origin !== url.origin)
-          throw Error("Page left configured origin during observation");
-
-        if (scenario !== "initial") {
-          if (!(await page.locator(".consentui > button").isVisible()))
-            complete = false;
-          await press("> button");
-          const correct = await inputs.evaluateAll(
-            (fields, choice) =>
-              fields.length > 0 &&
-              (choice !== "analytics-only" ||
-                fields.some((field) => field.name === "analytics")) &&
-              fields.every(
-                (field) =>
-                  field.checked ===
-                  (choice === "accept" ||
-                    (choice === "analytics-only" &&
-                      field.name === "analytics")),
-              ),
-            scenario,
-          );
-          if (!correct) complete = false;
+        if (!inventory && page.banner) {
+          for (const scenario of planned.slice(1)) {
+            try {
+              const outcome = await scenarioResult(
+                browser,
+                pageUrl,
+                scenario,
+                observationMs,
+                inventory,
+                false,
+              );
+              if (outcome) page.results.push(outcome.result);
+            } catch {
+              page.results.push({
+                scenario,
+                complete: false,
+                matches: [],
+                hosts: [],
+                cookies: [],
+                storage: [],
+                proxyIndicators: [],
+                delayedMatches: [],
+                violations: [],
+              });
+            }
+          }
         }
-        const granted =
-          scenario === "accept"
-            ? await inputs.evaluateAll((fields) =>
-                fields.filter((f) => f.checked).map((f) => f.name),
-              )
-            : undefined;
-        const matches = union(early.matches, late.matches);
-        results.push({
-          scenario,
-          complete,
-          hosts: union(early.hosts, late.hosts),
-          cookies: union(early.cookies, late.cookies),
-          storage: union(early.storage, late.storage),
-          matches,
-          delayedMatches: late.matches.filter(
-            (name) => !early.matches.includes(name),
-          ),
-          granted,
-          violations: violationsFor(scenario, matches, granted),
-        });
-      } finally {
-        await context.close();
+        page.state =
+          page.results.some(
+            (result) =>
+              !result.complete ||
+              result.violations.length > 0 ||
+              result.proxyIndicators.length > 0,
+          ) ||
+          (!inventory && !page.banner)
+            ? "review"
+            : "pass";
+      } catch {
+        page.state = "unavailable";
+        page.results = [];
       }
     }
 
-    const matches = union(...results.map((result) => result.matches));
-    const cookies = union(...results.map((result) => result.cookies));
+    const rows = pages.flatMap((page) => page.results);
+    const matches = unique(...rows.map((result) => result.matches));
+    const cookies = unique(...rows.map((result) => result.cookies));
     const newVendors = knownVendors
       ? matches.filter((name) => !knownVendors.includes(name))
       : [];
-    return {
+    const report = {
       origin: url.origin,
-      results,
+      mode: inventory ? "inventory" : "audit",
+      pages,
       suggestions: {
         vendors: vendors
           .filter(({ name }) => matches.includes(name))
@@ -246,20 +481,32 @@ export async function audit(target, options = {}) {
           };
         }),
       },
+      remediation: remediation(pages),
       newVendors,
-      review:
-        newVendors.length > 0 ||
-        results.some((r) => !r.complete || r.violations.length > 0),
+    };
+    const aggregate = summary(monitorEvidence(report));
+    return {
+      ...report,
+      results: pages.length === 1 ? pages[0].results : aggregate.checks,
+      coverage: aggregate.coverage,
+      review: aggregate.state !== "pass",
     };
   } finally {
+    clearTimeout(deadline);
     await browser.close();
   }
 }
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const report = await audit(process.argv[2], scanOptions(process.env));
-  console.log(JSON.stringify(report, null, 2));
-  if (report.review) process.exitCode = 1;
+  try {
+    const report = await audit(process.argv[2], scanOptions(process.env));
+    console.log(JSON.stringify(report, null, 2));
+    if (report.review) process.exitCode = 1;
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

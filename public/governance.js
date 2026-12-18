@@ -1,4 +1,5 @@
-export async function governance({ api, run, status }) {
+import { enterprisePanel } from "./enterprise.js";
+export async function governance({ api, run, status, workspace, switchWorkspace }) {
   const root = document.getElementById("governance");
   const panel = document.createElement("section");
   root.replaceChildren(panel);
@@ -16,6 +17,7 @@ export async function governance({ api, run, status }) {
   };
   add("h3", "Workspace access");
   add("p", "Your role: " + role);
+  enterprisePanel({ api, add, action, role, status, workspace, switchWorkspace, panel });
   if (role !== "owner") return { role };
 
   const label = add("input", "", add("label", "Teammate label "));

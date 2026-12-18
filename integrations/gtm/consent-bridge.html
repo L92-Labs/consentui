@@ -1,0 +1,12 @@
+<!-- Install before the ConsentUI script and before the GTM container. -->
+<script>
+window.dataLayer = window.dataLayer || [];
+window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+window.gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', functionality_storage: 'denied' });
+window.addEventListener('consentui:change', function (event) {
+  var c = event.detail || {};
+  var state = function (v) { return v === true ? 'granted' : 'denied'; };
+  window.gtag('consent', 'update', { analytics_storage: state(c.analytics), ad_storage: state(c.marketing), ad_user_data: state(c.marketing), ad_personalization: state(c.marketing), functionality_storage: state(c.preferences) });
+  window.dataLayer.push({ event: 'consentui_change', consentui_analytics: c.analytics === true, consentui_marketing: c.marketing === true, consentui_replay: c.replay === true, consentui_preferences: c.preferences === true });
+});
+</script>

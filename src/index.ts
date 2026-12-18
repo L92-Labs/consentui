@@ -85,6 +85,40 @@ export function mountConsent(
     inputs.set(purpose, input);
     fields.append(label);
   }
+  const controls = document.createElement("div");
+  function checkbox(name: string, title: string) {
+    const label = document.createElement("label"),
+      box = document.createElement("input");
+    box.type = "checkbox";
+    box.name = name;
+    label.append(box, title);
+    controls.append(label);
+    return box;
+  }
+  const age = options.minimumAge
+    ? checkbox(
+        "ageConfirmed",
+        "I confirm I am at least " + options.minimumAge + " years old.",
+      )
+    : null;
+  const services = (options.services || [])
+    .filter(
+      (s) =>
+        inputs.has(s.purpose) && (s.id !== "clarity" || inputs.has("replay")),
+    )
+    .map((s) => ({
+      s,
+      grant: checkbox(
+        "vendor-" + s.id,
+        s.id + " · " + copy[s.purpose] + " · " + s.basis,
+      ),
+      transfer: s.destination
+        ? checkbox(
+            "transfer-" + s.id,
+            "Allow transfer to " + s.destination + " for " + s.id,
+          )
+        : null,
+    }));
   const notice = document.createElement("p");
   notice.textContent = copy.locked;
   notice.className = "cu-notice";
@@ -96,7 +130,7 @@ export function mountConsent(
     return el;
   }
   function details(show: boolean) {
-    fields.hidden = save.hidden = !show;
+    fields.hidden = controls.hidden = save.hidden = !show;
     edit.hidden = show;
     cancel.hidden = !show;
   }
@@ -105,6 +139,16 @@ export function mountConsent(
     for (const [p, input] of inputs) {
       input.disabled = p === "marketing" && locked;
       input.checked = !input.disabled && store.getChoice()[p];
+    }
+    const extra = store.getPermissions();
+    if (age) age.checked = !!extra.ageConfirmed;
+    for (const { s, grant, transfer } of services) {
+      grant.checked = !!extra.permissions?.[s.id];
+      grant.disabled = locked && s.purpose === "marketing";
+      if (transfer) {
+        transfer.checked = !!extra.transfers?.[s.id];
+        transfer.disabled = grant.disabled;
+      }
     }
     notice.hidden = !locked || !inputs.has("marketing");
     details(customize);
@@ -134,13 +178,30 @@ export function mountConsent(
   actions.className = "cu-actions";
   const edit = button(copy.edit, () => open());
   const save = button(copy.save, () =>
-    store.save(Object.fromEntries([...inputs].map(([p, i]) => [p, i.checked]))),
+    store.save(
+      Object.fromEntries([...inputs].map(([p, i]) => [p, i.checked])),
+      {
+        ageConfirmed: age?.checked,
+        permissions: Object.fromEntries(
+          services.map(({ s, grant }) => [s.id, grant.checked]),
+        ),
+        transfers: Object.fromEntries(
+          services.map(({ s, transfer }) => [s.id, !!transfer?.checked]),
+        ),
+      },
+    ),
   );
   const cancel = button(copy.cancel, dismiss);
   cancel.className = "cu-cancel";
   actions.append(
     button(copy.reject, store.rejectAll),
-    button(copy.accept, store.acceptAll),
+    button(copy.accept, () => {
+      if (!age && !services.some((x) => x.transfer)) return store.acceptAll();
+      open();
+      for (const i of inputs.values()) i.checked = !i.disabled;
+      for (const { grant } of services) grant.checked = !grant.disabled;
+      (age ?? services.find((x) => x.transfer)?.transfer)?.focus();
+    }),
     edit,
     save,
     cancel,
@@ -153,10 +214,13 @@ export function mountConsent(
       dismiss();
     }
   });
-  dialog.append(heading, info, link, notice, fields, actions);
+  dialog.append(heading, info, link, notice, fields, controls, actions);
   if (options.saleOptOut && inputs.has("marketing")) {
     const optOut = button("Do Not Sell or Share My Personal Information", () =>
-      store.save({ ...store.getChoice(), marketing: false }),
+      store.save(
+        { ...store.getChoice(), marketing: false },
+        store.getPermissions(),
+      ),
     );
     optOut.className = "cu-optout";
     dialog.append(optOut);

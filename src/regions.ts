@@ -10,6 +10,7 @@ function market(
 ) {
   return { name, regions: codes.split(" "), locale, review };
 }
+export const catalogVersion = "2026.12";
 export const markets = [
   market(
     "France · CNIL",
@@ -88,6 +89,97 @@ export const markets = [
     "SG",
     "auto",
     "Describe purposes, contact point and withdrawal process.",
+  ),
+  market(
+    "Australia",
+    "AU",
+    "en",
+    "Review overseas recipients and direct marketing.",
+  ),
+  market(
+    "New Zealand",
+    "NZ",
+    "en",
+    "Review offshore disclosure and retention.",
+  ),
+  market(
+    "India",
+    "IN",
+    "auto",
+    "Check commencement dates, age and parental authorization.",
+  ),
+  market(
+    "China",
+    "CN",
+    "zh-Hans",
+    "Review separate transfer consent and local processing.",
+  ),
+  market(
+    "Hong Kong",
+    "HK",
+    "zh-Hant",
+    "Review direct marketing notices and permitted uses.",
+  ),
+  market(
+    "Thailand",
+    "TH",
+    "auto",
+    "Check local language, withdrawal and transfers.",
+  ),
+  market(
+    "Indonesia",
+    "ID",
+    "auto",
+    "Review local disclosure and overseas transfers.",
+  ),
+  market(
+    "Malaysia",
+    "MY",
+    "ms",
+    "Review language choices and processor contracts.",
+  ),
+  market(
+    "Philippines",
+    "PH",
+    "auto",
+    "Review data subject rights and retention.",
+  ),
+  market(
+    "Vietnam",
+    "VN",
+    "auto",
+    "Check local notice and cross-border assessment.",
+  ),
+  market(
+    "South Africa",
+    "ZA",
+    "auto",
+    "Review electronic marketing and objection channels.",
+  ),
+  market(
+    "Switzerland",
+    "CH",
+    "auto",
+    "Review transparency, profiling and recipients abroad.",
+  ),
+  market(
+    "Türkiye",
+    "TR",
+    "auto",
+    "Check separate disclosure, permissions and transfer route.",
+  ),
+  market("UAE", "AE", "auto", "Check applicable federal or free-zone rules."),
+  market(
+    "Mexico",
+    "MX",
+    "es",
+    "Review privacy notice, rights and transfer terms.",
+  ),
+  market(
+    "US states",
+    "US-CO US-CT US-VA US-UT US-OR US-TX US-MT US-IA US-DE US-NH US-NJ US-NE US-MD US-MN US-RI US-TN US-KY US-IN US-FL",
+    "en",
+    "Review applicability, sale, targeted advertising, appeals and universal signals per state.",
   ),
 ];
 export function marketFor(region: string) {
