@@ -411,3 +411,30 @@ summary:focus-visible {
     margin: 4px 0;
   }
 }
+.access {
+  min-width: 0;
+  box-shadow: 0 12px 45px #173e3209;
+}
+.access button {
+  width: 100%;
+  margin-top: 10px;
+}
+.access h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+.access #login {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+#passkeys:not([hidden]) ~ #login {
+  border-top: 1px solid #d8e3d8;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-radius: 0;
+}
+#recovery {
+  font: 15px/1.5 monospace;
+  overflow-wrap: anywhere;
+}

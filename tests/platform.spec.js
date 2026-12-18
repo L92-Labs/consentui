@@ -119,7 +119,7 @@ test("private projects, origin binding, version history and signed receipts", as
 test("sandbox checkout and subscription status use workspace ID", async () => {
   const env = { POLAR_TOKEN: "test", POLAR_PRODUCT_ID: "pid" };
   expect(await billing({}, "a", false, base)).toEqual({
-    plan: "Beta",
+    plan: "Free",
     configured: false,
   });
   const checkout = await billing(
@@ -128,6 +128,7 @@ test("sandbox checkout and subscription status use workspace ID", async () => {
     true,
     base,
     async (url, options) => {
+      if (options.method === "GET") return new Response(null, { status: 404 });
       expect(JSON.parse(options.body).external_customer_id).toBe("workspace");
       expect(url).toContain("sandbox-api.polar.sh");
       return Response.json({ url: "https://sandbox.polar.sh/checkout/test" });
@@ -227,7 +228,7 @@ test("guided sample keeps preview events local and fits a phone", async ({
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.click("#next");
   await expect(page.locator("#rows")).toContainText("Rejected all");
-  expect(calls).toEqual([]);
+  expect(calls).toEqual([base + "/api/auth/options"]);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -302,6 +303,7 @@ test("ready probe, decision deduplication, project monitoring and revision isola
   expect(result.checks).toEqual({
     service: true,
     assets: true,
+    accounts: true,
     browser: false,
     upload: true,
   });

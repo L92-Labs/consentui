@@ -1,3 +1,4 @@
+import { passkey } from "./access.js";
 import { renderChecks } from "./monitor.js";
 import {
   mountConsent,
@@ -295,7 +296,23 @@ function open() {
   $("logout").hidden = false;
   edit(projects[0]);
 }
-$("logout").onclick = () => location.reload();
+$("logout").onclick = run(async () => {
+  if (dirty && !confirm("Discard unsaved changes and sign out?")) return;
+  dirty = false;
+  $("app").hidden = true;
+  $("logout").hidden = true;
+  const revoke = key.startsWith("cu_") ? api("auth/logout", "POST", {}) : null;
+  key = "";
+  try {
+    await revoke;
+  } catch {
+    alert(
+      "Signed out locally. Server sign-out could not be confirmed. Use the recovery key to revoke all passkeys if needed.",
+    );
+  } finally {
+    location.reload();
+  }
+});
 $("sample").onclick = () => {
   sample = true;
   $("plan").textContent = "SAMPLE · LOCAL CHANGES ONLY";
@@ -315,14 +332,90 @@ $("sample").onclick = () => {
   ];
   open();
 };
-$("login").onsubmit = run(async () => {
-  key = $("token").value.trim();
+let supported = false,
+  pending;
+api("auth/options")
+  .then(({ enabled, signup }) => {
+    supported =
+      enabled &&
+      !!window.PublicKeyCredential?.parseCreationOptionsFromJSON &&
+      !!window.PublicKeyCredential?.parseRequestOptionsFromJSON;
+    $("passkeys").hidden = !supported;
+    $("signup").hidden = !signup;
+    if (enabled && !supported)
+      status(
+        "Use a recent browser with passkey support to create a workspace, or sign in with a workspace key.",
+      );
+  })
+  .catch(() => status("Passkey service unavailable. Try your workspace key."));
+function backup(start) {
+  pending = start;
+  $("recovery").value = start?.recovery || "";
+  $("backup").hidden = !start;
+  $("login").hidden = $("passkeys").hidden = !!start;
+  $("sample").disabled = !!start;
+}
+async function enter(token) {
+  key = token;
   projects = await api("projects");
   $("token").value = "";
   open();
+  $("attach").hidden = $("revoke").hidden = !supported || key.startsWith("cu_");
   const billing = await api("billing");
   $("plan").textContent = billing.plan.toUpperCase() + " · WORKSPACE";
   $("upgrade").hidden = !billing.configured || billing.plan !== "Free";
+  if (billing.sandbox) $("upgrade").textContent = "Try Pro in sandbox ↗";
+  $("portal").hidden = !billing.customer;
+}
+function access(fn) {
+  return run(async () => {
+    if ($("welcome").inert) return;
+    $("welcome").inert = true;
+    try {
+      await fn();
+    } finally {
+      $("welcome").inert = false;
+      if (pending) $("recovery").select();
+    }
+  });
+}
+$("login").onsubmit = access(() => enter($("token").value.trim()));
+$("signup").onclick = access(async () =>
+  backup(await api("auth/start", "POST", { action: "signup" })),
+);
+$("cancel").onclick = () => backup();
+$("finish").onclick = access(async () => {
+  let result;
+  try {
+    result = await passkey(api, "signup", pending);
+  } catch {
+    throw Error(
+      "Could not confirm signup. Try the saved key first. If it fails, create a new workspace and save the new key.",
+    );
+  } finally {
+    backup();
+  }
+  await enter(result.session);
+});
+$("signin").onclick = access(async () =>
+  enter((await passkey(api, "login")).session),
+);
+$("attach").onclick = run(async () => {
+  await passkey(api, "attach");
+  status("Passkey added. Sign out to test it.");
+});
+$("revoke").onclick = run(async () => {
+  if (
+    !confirm(
+      "Remove all passkeys and end all passkey sessions? Your workspace key will still work.",
+    )
+  )
+    return;
+  await api("auth/revoke", "POST", {});
+  status("All passkeys and sessions removed.");
+});
+$("portal").onclick = run(async () => {
+  location.href = (await api("billing/portal", "POST")).url;
 });
 $("upgrade").onclick = run(async () => {
   location.href = (await api("billing", "POST")).url;

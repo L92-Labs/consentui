@@ -11,9 +11,22 @@ export default {
       ).success
     )
       return new Response(null, { status: 429 });
+    if (
+      new URL(req.url).pathname === "/api/auth/start" &&
+      !(
+        await env.AUTH_LIMIT.limit({
+          key: req.headers.get("CF-Connecting-IP") || "unknown",
+        })
+      ).success
+    )
+      return new Response(null, { status: 429 });
     return api(req, env);
   },
   async scheduled(event, env) {
+    for (const table of ["sessions", "challenges"])
+      await env.DB.prepare("DELETE FROM " + table + " WHERE expires<=?")
+        .bind(event.scheduledTime)
+        .run();
     await env.DB.prepare("DELETE FROM receipts WHERE created<?")
       .bind(event.scheduledTime - 180 * 86400000)
       .run();

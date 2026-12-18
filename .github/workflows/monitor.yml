@@ -26,6 +26,7 @@ jobs:
       - name: Probe service and exercise consent controls
         env:
           CONSENTUI_SITE: https://consent-demo.loiu92.com/
+          CONSENTUI_EXPECT_SIGNUP: "true"
           CONSENTUI_PROJECT: ${{ vars.CONSENTUI_PROJECT }}
           CONSENTUI_MONITOR_KEY: ${{ secrets.CONSENTUI_MONITOR_KEY }}
         run: |

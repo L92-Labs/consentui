@@ -18,6 +18,7 @@ export function local(env = process.env) {
   const sqlite = new DatabaseSync(env.DB_PATH || "consentui.sqlite");
   sqlite.exec(readFileSync(new URL("schema.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-09.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("upgrade-10.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());
@@ -35,10 +36,15 @@ export function local(env = process.env) {
       };
     },
   };
-  const purge = () =>
+  const purge = () => {
+    for (const table of ["sessions", "challenges"])
+      sqlite
+        .prepare("DELETE FROM " + table + " WHERE expires<=?")
+        .run(Date.now());
     sqlite
       .prepare("DELETE FROM receipts WHERE created<?")
       .run(Date.now() - 180 * 86400000);
+  };
   purge();
   const timer = setInterval(purge, 86400000).unref();
   const server = createServer(async (req, res) => {

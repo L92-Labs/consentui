@@ -1,8 +1,18 @@
-# ConsentUI 0.9 operator guide
+# ConsentUI 1.0 operator guide
 
 [Dashboard](https://consentui-beta.loiu92.workers.dev/) · [Builder](https://l92-labs.github.io/consentui/) · [Demo store](https://consent-demo.loiu92.com/)
 
 Choose **Explore a sample project** for a local preview without credentials. A workspace key enables persistent configuration, installation snippets, revision history and receipt export. Treat it like a password. Never paste it into a website or client SDK. Sign out clears dashboard memory. The generated public installation uses the project ID only.
+
+## Accounts and domain changes
+
+Select **Create workspace**. Save the private recovery key in a password manager before creating a passkey. Finish within five minutes. If interrupted, try that key before starting over. There is no email reset. Losing both credentials can lock you out permanently.
+
+Use **Sign in with a passkey** on subsequent visits. A session lasts up to eight hours and stays in tab memory. Reloading clears the browser copy. Sign out to revoke the server session. The private workspace key grants full access including **Add passkey** and **Revoke all passkeys**. Revocation ends all passkey sessions. It leaves the recovery key intact. Rotate compromised keys at the database and revoke passkeys. The service stores credential public keys and digests of bearer secrets. Expired sessions and challenges are rejected immediately and purged daily.
+
+Set `PUBLIC_URL` to the exact dashboard origin without a trailing slash. Use HTTPS, or `http://localhost:8787` in development. Without this setting Node accepts workspace keys only. Set `PUBLIC_SIGNUP=true` only if you intend to allow self-service workspaces. Use a current passkey-capable browser. The hosted Worker limits authentication starts to six per minute per source IP in addition to the general API limit. Self-hosted Node needs equivalent proxy controls.
+
+**Moving domains** — Preserve the database and signing key. Confirm owners have recovery keys before cutover. Change `PUBLIC_URL`, update installed snippet URLs and monitoring endpoints, and keep the old public API available while sites migrate. On the new dashboard use the recovery key and **Add passkey**. Test sign-in on the new host. Old credentials are bound to the original hostname. To remove them, revoke all before enrolling on the new host. Recheck receipts and audits before retiring old endpoints.
 
 ## First project
 
@@ -27,36 +37,37 @@ This is an example configuration. All purposes still start disabled. Operators a
 
 ## Self-hosting
 
-Use Node 24.10+ or Docker and the full source checkout. The SDK tarball contains browser modules only. The checked-in public assets allow the server to run without npm dependencies.
+Use Node 24.10+ or Docker and the full source checkout. The SDK tarball contains browser modules only. Run the full locked install for the source server, including the passkey library listed under development dependencies to keep the browser package dependency-free. Do not use npm ci --omit=dev at the repository root. Docker bundles the authentication module in a separate build stage.
 
 ```sh
 umask 077
 # Generate once on a new installation. Back up this file separately.
 test ! -e .env.local && printf 'WORKSPACE_KEY=%s\nSIGNING_KEY=%s\n' \
   "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env.local
+npm ci --include=dev
 node --env-file=.env.local server/local.mjs
 ```
 
 Open http://127.0.0.1:8787 and use the workspace key from the private file. Keep the key stable. A different key provisions a separate workspace and does not revoke the prior key. SQLite defaults to `consentui.sqlite`. Set `DB_PATH` for another path.
 
 ```sh
-docker build -t consentui:0.9.0 .
+docker build -t consentui:1.0.0 .
 docker run --rm --env-file .env.local -p 127.0.0.1:8787:8787 \
-  -v consentui-data:/data consentui:0.9.0
+  -v consentui-data:/data consentui:1.0.0
 ```
 
-Before exposing the Node service, add TLS, rate limits, backups and access controls. Preserve the signing key. Changing it invalidates verification of older signatures. Workspace keys are stored as SHA-256 digests. To revoke one, remove its workspace row or replace its digest while preserving its ID. A workspace has one shared key and no user roles.
+Before exposing the Node service, add TLS, rate limits, backups and access controls. Preserve the signing key. Changing it invalidates verification of older signatures. Workspace keys are stored as SHA-256 digests. To revoke one, replace its digest while preserving its ID and revoke passkeys. Deleting a workspace removes its passkeys and sessions but leaves project records orphaned. A workspace has one shared key and no user roles.
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the beta Wrangler configuration. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql` and `server/upgrade-10.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
 node server/invite.mjs /secure/path/workspace.key > /secure/path/invite.sql
 ```
 
-The script creates the key file exclusively. The SQL contains only a digest and a random workspace ID. Deliver the key privately. The hosted beta uses a rate limit of 60 requests per minute per source IP, including configuration and receipt requests.
+The script creates the key file exclusively. The SQL contains only a digest and a random workspace ID. Deliver the key privately. The hosted dashboard uses a rate limit of 60 requests per minute per source IP, including configuration and receipt requests.
 
 ## Receipts and limitations
 
@@ -80,10 +91,20 @@ Authenticated endpoints require `Authorization: Bearer <workspace-key>`. Write r
 | /api/projects/{id} | PUT | Publish complete configuration with current revision, 409 on conflict |
 | /api/projects/{id}/history | GET | Export immutable revision snapshots |
 | /api/projects/{id}/receipts | GET | Read newest first, use ?before=seq for older rows |
-| /api/billing | GET, POST | Check sandbox subscription or start checkout |
+| /api/billing | GET, POST | Check subscription or start checkout |
+| /api/billing/portal | POST | Create customer portal session |
+| /api/auth/options | GET | Discover enabled login methods |
+| /api/auth/start, /api/auth/finish | POST | Begin and consume a signup, login or attach challenge |
+| /api/auth/logout, /api/auth/revoke | POST | End current session or revoke all passkeys with a workspace key |
 | /api/public/{id} | GET, POST | Fetch effective policy or submit a choice from the configured origin |
 
-Sandbox billing is optional. Set POLAR_PRODUCT_ID and POLAR_TOKEN for a Polar sandbox subscription product. The adapter uses [checkout sessions](https://polar.sh/docs/api-reference/checkouts/create-session) and [customer state](https://polar.sh/docs/api-reference/customers/state-external). Reloading the dashboard refreshes plan status. No live charge path or enforcement paywall exists.
+## Optional billing
+
+With no credentials, billing is disabled. Pro is a supporting subscription. Consent, records and monitoring remain available regardless of status. No paid-only features or usage charges are enabled.
+
+1. In a dedicated Polar sandbox organization, configure a recurring product. Set `POLAR_MODE=sandbox`, `POLAR_PRODUCT_ID`, `PUBLIC_URL` and a secret `POLAR_TOKEN`. Grant product and customer read, checkout write and customer session write access. Keep tokens out of Wrangler files and Git.
+2. Test checkout, sign in again after the redirect, open **Manage billing**, cancel and check subscription state again. The dashboard queries [customer state](https://polar.sh/docs/api-reference/customers/state-external) on entry. It does not store a local billing ledger. Checkout and [portal sessions](https://polar.sh/docs/api-reference/customer-portal/sessions/create) use the authenticated workspace ID.
+3. Before activating payments confirm the intended merchant, subscription terms, pricing and refund process. Use the matching live credentials, set `POLAR_ORGANIZATION_ID` and an exact HTTPS `PUBLIC_URL`. Enable `POLAR_MODE=production` last. The adapter checks product ownership, recurring status and customer identity. Removing the token disables new sessions. Existing subscriptions still require management in Polar.
 
 ## Tracker scanner and MCP
 
@@ -124,12 +145,12 @@ export CONSENTUI_PROJECT=your-project-id
 npm run monitor
 ```
 
-Omit both project and key for a local-only report. The runner checks service readiness, asset delivery, and the initial, rejected, accepted and withdrawn states. It returns a nonzero exit code on review, incomplete checks, service failure or rejected upload. The job artifact retains a sanitized report for 14 days. The project stores at most 30 browser summaries across revisions and displays only the current revision. Summaries exclude cookie names, storage keys, arbitrary hosts and page paths. They reflect what the runner reported. Monitor keys cannot read projects or receipts.
+Set `CONSENTUI_EXPECT_SIGNUP=true` to require public onboarding. Omit both project and key for a local-only report. The runner checks service readiness, asset delivery, account availability, and the initial, rejected, accepted and withdrawn states. It returns a nonzero exit code on review, incomplete checks, service failure or rejected upload. The job artifact retains a sanitized report for 14 days. The project stores at most 30 browser summaries across revisions and displays only the current revision. Summaries exclude cookie names, storage keys, arbitrary hosts and page paths. They reflect what the runner reported. Monitor keys cannot read projects or receipts.
 
 ### Incident and upgrade checklist
 
 - **Review** — Inspect the specific scenario, reproduce in a clean browser, and check network and storage. A signature match may be benign. Unknown or proxied trackers still require manual review.
 - **Unavailable or overdue** — Check the latest run, the origin, browser dependencies and the upload key. Every published revision invalidates the previous upload key. Replace it in CI and rerun. A successful browser check does not prove API uptime.
 - **Signature errors** — Preserve evidence, compare the signing key against a secure backup and inspect changes before trusting affected records. Do not regenerate the key as a first response.
-- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-09.sql` before deploying the 0.9 Worker. The migration adds an index for receipt deduplication and a bounded audit table. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 0.8 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
-- **Production boundary** — The beta still uses a shared bearer key per workspace. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.
+- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-10.sql` to 0.9 before deploying the 1.0 Worker. Earlier installations must first apply `server/upgrade-09.sql`. The 1.0 migration adds authentication tables and triggers. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 0.9 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
+- **Production boundary** — Each workspace has one full-access recovery key and can have multiple passkeys. There are no per-user roles. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.

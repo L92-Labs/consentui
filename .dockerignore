@@ -2,3 +2,5 @@
 !Dockerfile
 !server/
 !public/
+
+!package*.json

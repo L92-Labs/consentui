@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Start with ConsentUI · Installation guide</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f6f8f3;
+      color: #173e32;
+      max-width: 880px;
+      margin: auto;
+      padding: 0 5% 5rem;
+      font:
+        17px/1.6 system-ui,
+        sans-serif;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    header {
+      padding: 1.4rem 0;
+      border-bottom: 1px solid #c9d8cd;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    nav {
+      font-size: 15px;
+    }
+    small {
+      font: bold 13px monospace;
+      letter-spacing: 0.09em;
+    }
+    h1 {
+      font-size: clamp(44px, 7vw, 72px);
+      letter-spacing: -0.06em;
+      line-height: 1.03;
+      margin: 0.8rem 0;
+    }
+    h2 {
+      line-height: 1.2;
+      letter-spacing: -0.04em;
+    }
+    section {
+      margin: 3rem 0;
+    }
+    li {
+      margin: 0.75rem 0;
+    }
+    aside {
+      padding: 1.5rem;
+      border-radius: 18px;
+      background: #e0f7bb;
+    }
+    aside p {
+      margin-bottom: 0;
+    }
+    article {
+      border-top: 1px solid #c9d8cd;
+      padding: 1rem 0;
+    }
+    p,
+    li {
+      color: #36594e;
+    }
+    strong {
+      color: #173e32;
+    }
+  </style>
+  <header>
+    <strong>✓ ConsentUI</strong>
+    <nav>
+      <a href="./">Playground</a
+      ><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <small>GETTING STARTED / 1.0</small>
+      <h1>Publish your first notice.</h1>
+      <p>
+        Try a visitor choice on the
+        <a href="https://consent-demo.loiu92.com/">demo shop</a>. Then decide
+        where you want to keep the records.
+      </p>
+    </section>
+    <aside>
+      <strong>Only need a banner?</strong>
+      <p>
+        Use the <a href="./">playground</a> to download the script, stylesheet
+        and snippet. Serve them together. Your visitors’ choices stay in their
+        browsers. Skip to step 3.
+      </p>
+    </aside>
+    <article>
+      <h2>1. Choose a workspace</h2>
+      <p>
+        Open the
+        <a href="https://consentui-beta.loiu92.workers.dev/">dashboard</a> and
+        select <strong>Create workspace</strong>. Save the recovery key in your
+        password manager before creating your passkey. Anyone with this key has
+        full access. Keep it for changing domains or replacing a device.
+      </p>
+      <p>
+        Prefer your own infrastructure? Follow the
+        <a href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md"
+          >Docker and Cloudflare instructions</a
+        >.
+      </p>
+    </article>
+    <article>
+      <h2>2. Describe your site</h2>
+      <p>
+        Enter the exact origin, such as <code>https://shop.example</code>. Add
+        your privacy link, name the vendors receiving data and choose the
+        purposes you use. Preview each regional rule. Save the notice and copy
+        the snippet from <strong>Install</strong>.
+      </p>
+    </article>
+    <article>
+      <h2>3. Connect your tags</h2>
+      <p>
+        Remove unconditional analytics and replay scripts. Load each service
+        only after its purpose is granted. Handle withdrawal in the same
+        callback. Use the
+        <a href="https://github.com/L92-Labs/consentui#readme"
+          >PostHog and GA4 examples</a
+        >
+        to wire your own IDs.
+      </p>
+    </article>
+    <article>
+      <h2>4. Test both paths</h2>
+      <ol>
+        <li>
+          Use a fresh browser profile. Check network requests and storage before
+          choosing and after rejecting all.
+        </li>
+        <li>
+          Grant analytics only. Check that replay remains off. Reopen
+          preferences and withdraw permission.
+        </li>
+        <li>
+          Reload and verify your choice persists. Block the banner script and
+          confirm optional tags stay off.
+        </li>
+        <li>
+          For connected sites, select <strong>Check for receipts</strong> and
+          inspect the current revision. A receipt confirms delivery. Check
+          network activity separately.
+        </li>
+      </ol>
+      <p>
+        <a
+          href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md#monitoring"
+          >Schedule recurring browser checks ↗</a
+        >
+      </p>
+    </article>
+  </main>
+</html>

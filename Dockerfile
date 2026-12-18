@@ -1,6 +1,14 @@
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY server/auth.mjs server/auth.mjs
+RUN ./node_modules/.bin/esbuild server/auth.mjs --bundle --platform=node --format=esm --outfile=auth.mjs
+
 FROM node:24-alpine
 WORKDIR /app
 COPY server server
+COPY --from=build /app/auth.mjs server/auth.mjs
 COPY public public
 RUN mkdir /data && chown node:node /data
 USER node

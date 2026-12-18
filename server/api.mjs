@@ -1,3 +1,4 @@
+import { account } from "./auth.mjs";
 import { purposes, translations, resolvePolicy } from "../public/index.js";
 import { billing } from "./billing.mjs";
 import { summary } from "./monitor.mjs";
@@ -130,11 +131,11 @@ export async function api(req, env) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace')",
           "table",
         ).first();
-        check(ready?.n === 9, 503);
-        return reply({ status: "ready", version: "0.9.0" });
+        check(ready?.n === 16, 503);
+        return reply({ status: "ready", version: "1.0.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -271,21 +272,32 @@ export async function api(req, env) {
     }
     const token = req.headers
       .get("authorization")
-      ?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+      ?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
+    if (path.startsWith("/api/auth/"))
+      return reply(await account({ req, env, path, db, body, digest, token }));
     check(token, 401);
-    const workspace = await db(
-      "SELECT id FROM workspaces WHERE key_hash=?",
-      await digest(token),
-    ).first();
+    const workspace = token.startsWith("cu_")
+      ? await db(
+          "SELECT p.owner AS id FROM sessions s JOIN passkeys p ON p.id=s.credential JOIN workspaces w ON w.id=p.owner WHERE token_hash=? AND expires>? AND origin=?",
+          await digest(token),
+          Date.now(),
+          env.PUBLIC_URL || "",
+        ).first()
+      : await db(
+          "SELECT id FROM workspaces WHERE key_hash=?",
+          await digest(token),
+        ).first();
     check(workspace, 401);
     const owner = workspace.id;
-    if (path === "/api/billing") {
+    if (path === "/api/billing" || path === "/api/billing/portal") {
+      const portal = path.endsWith("/portal");
+      check(!portal || method === "POST", 405);
       check(method === "GET" || method === "POST", 405);
       return reply(
         await billing(
           env,
           owner,
-          method === "POST",
+          portal ? "portal" : method === "POST",
           env.PUBLIC_URL || url.origin,
         ),
       );

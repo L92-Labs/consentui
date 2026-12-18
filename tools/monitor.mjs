@@ -33,23 +33,40 @@ export async function monitor(env, scan = audit, request = fetch) {
   }
   try {
     const assets = await Promise.all(
-      ["/client.js", "/index.js", "/style.css", "/dashboard.js"].map(
-        async (path) => {
-          const r = await call(path);
-          return (
-            r.ok &&
-            r.headers.get("access-control-allow-origin") === "*" &&
-            r.headers
-              .get("content-type")
-              ?.includes(path.endsWith("js") ? "javascript" : "css") &&
-            (await r.text()).length > 100
-          );
-        },
-      ),
+      [
+        "/client.js",
+        "/index.js",
+        "/style.css",
+        "/dashboard.js",
+        "/access.js",
+        "/dashboard.css",
+        "/monitor.js",
+      ].map(async (path) => {
+        const r = await call(path);
+        return (
+          r.ok &&
+          r.headers.get("access-control-allow-origin") === "*" &&
+          r.headers
+            .get("content-type")
+            ?.includes(path.endsWith("js") ? "javascript" : "css") &&
+          (await r.text()).length > 100
+        );
+      }),
     );
     checks.assets = assets.every(Boolean);
   } catch {
     checks.assets = false;
+  }
+  try {
+    const r = await call("/api/auth/options");
+    const { enabled, signup } = await r.json();
+    checks.accounts =
+      r.ok &&
+      typeof enabled === "boolean" &&
+      typeof signup === "boolean" &&
+      (env.CONSENTUI_EXPECT_SIGNUP !== "true" || (enabled && signup));
+  } catch {
+    checks.accounts = false;
   }
   let report;
   try {

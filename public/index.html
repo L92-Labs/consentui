@@ -8,6 +8,7 @@
   <header>
     <b><i>✓</i> ConsentUI</b>
     <nav>
+      <a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a>
       <a href="https://l92-labs.github.io/consentui/">Playground ↗</a
       ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a
       ><button id="logout" hidden>Sign out</button>
@@ -16,7 +17,7 @@
   <main>
     <section id="welcome">
       <div class="intro">
-        <small>CONSENTUI CLOUD · BETA 0.9</small>
+        <small>CONSENTUI CLOUD · 1.0</small>
         <h1>One place for<br />privacy choices.</h1>
         <p>
           Publish notices, test regional rules and review signed consent records
@@ -29,19 +30,48 @@
           No key needed. Try a banner and see how choices are recorded.
         </p>
       </div>
-      <form id="login">
-        <h2>Open your workspace</h2>
-        <p>Use the private key provided by your workspace owner.</p>
-        <label
-          >Workspace key<input
-            id="token"
-            type="password"
-            autocomplete="off"
-            required
-            placeholder="Enter your private access key"
-        /></label>
-        <button class="primary">Open workspace →</button>
-      </form>
+      <div class="card access">
+        <div id="passkeys" hidden>
+          <h2>Start with a passkey</h2>
+          <p class="hint">
+            Use your device lock or password manager. No email required.
+          </p>
+          <button class="primary" id="signup" hidden>Create workspace</button>
+          <button id="signin">Sign in with a passkey</button>
+        </div>
+        <div id="backup" hidden>
+          <h2>Save your recovery key</h2>
+          <p class="hint">
+            Keep this private in your password manager. It gives full access.
+            You’ll need it if you change devices or this dashboard moves to a
+            new domain.
+          </p>
+          <label
+            >Recovery key<textarea
+              id="recovery"
+              readonly
+              rows="3"
+              spellcheck="false"
+            ></textarea>
+          </label>
+          <button id="finish" class="primary">
+            I saved it · Create passkey
+          </button>
+          <button id="cancel">Cancel</button>
+        </div>
+        <form id="login">
+          <h2>Use a workspace key</h2>
+          <label
+            >Workspace key<input
+              id="token"
+              type="password"
+              autocomplete="off"
+              required
+              placeholder="Enter your private access key"
+          /></label>
+          <button class="primary">Open workspace →</button>
+        </form>
+      </div>
     </section>
     <p role="status" id="status"></p>
     <div id="app" hidden>
@@ -51,7 +81,10 @@
           <h1 id="projectTitle">Projects</h1>
           <div id="subtitle"></div>
         </div>
-        <button id="upgrade" hidden>Try Pro in sandbox ↗</button>
+        <button id="attach" hidden>Add passkey</button>
+        <button id="revoke" hidden>Revoke all passkeys</button>
+        <button id="upgrade" hidden>Support ConsentUI · Pro ↗</button>
+        <button id="portal" hidden>Manage billing ↗</button>
       </div>
       <div id="guide">
         <div>
