@@ -1,0 +1,37 @@
+name: ConsentUI monitor
+description: Audit consent and optionally upload monitoring results
+inputs:
+  site:
+    description: Site URL to audit
+    required: true
+  project:
+    description: Project ID for monitoring upload
+    required: false
+  monitor-key:
+    description: Monitor key for monitoring upload
+    required: false
+  base:
+    description: ConsentUI service URL
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: ${{ github.action_path }}/package-lock.json
+    - shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci && npm run build
+    - shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx playwright install --with-deps chromium --only-shell
+    - shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        CONSENTUI_SITE: ${{ inputs.site }}
+        CONSENTUI_BASE: ${{ inputs.base }}
+        CONSENTUI_PROJECT: ${{ github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && inputs.project || '' }}
+        CONSENTUI_MONITOR_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && inputs.monitor-key || '' }}
+      run: node tools/monitor.mjs

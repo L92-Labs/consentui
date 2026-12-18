@@ -139,3 +139,30 @@
 .consentui > button {
   width: fit-content;
 }
+.consentui dialog,
+.consentui > button {
+  border-radius: var(--cu-radius, 1rem);
+}
+.consentui dialog {
+  border-top: 4px solid var(--cu-brand, var(--cu-line));
+  overflow-wrap: anywhere;
+}
+.consentui dialog img {
+  display: block;
+  max-height: 42px;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+.consentui[data-layout="bar"] dialog {
+  width: min(65rem, 100vw - 2rem);
+}
+.consentui .cu-actions button:nth-child(-n + 2) {
+  background: var(--cu-brand, var(--cu-fg));
+  color: var(--cu-brand-text, var(--cu-bg));
+}
+.consentui .cu-optout {
+  display: block;
+  width: 100%;
+  text-decoration: underline;
+  margin-top: 10px;
+}

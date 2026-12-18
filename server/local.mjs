@@ -1,3 +1,4 @@
+import { expireReceipts } from "./retention.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -19,6 +20,7 @@ export function local(env = process.env) {
   sqlite.exec(readFileSync(new URL("schema.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-09.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-10.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("upgrade-11.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());
@@ -37,13 +39,11 @@ export function local(env = process.env) {
     },
   };
   const purge = () => {
-    for (const table of ["sessions", "challenges"])
+    for (const table of ["sessions", "challenges", "workspace_members"])
       sqlite
         .prepare("DELETE FROM " + table + " WHERE expires<=?")
         .run(Date.now());
-    sqlite
-      .prepare("DELETE FROM receipts WHERE created<?")
-      .run(Date.now() - 180 * 86400000);
+    sqlite.prepare(expireReceipts).run(Date.now());
   };
   purge();
   const timer = setInterval(purge, 86400000).unref();

@@ -1,4 +1,4 @@
-# ConsentUI 1.0 operator guide
+# ConsentUI 1.1 operator guide
 
 [Dashboard](https://consentui-beta.loiu92.workers.dev/) · [Builder](https://l92-labs.github.io/consentui/) · [Demo store](https://consent-demo.loiu92.com/)
 
@@ -18,7 +18,7 @@ Set `PUBLIC_URL` to the exact dashboard origin without a trailing slash. Use HTT
 
 1. Enter a name, exact HTTPS origin, privacy URL and a vendor disclosure. Use separate projects for distinct origins. HTTP localhost is available for development.
 2. Enable only applicable purposes. Preview the notice and regional overrides. Publishing a revision asks returning visitors again on their next load.
-3. Paste the Install snippet on the configured origin. Replace the logging callback with actual grant and withdrawal logic. Keep optional SDKs disabled until the callback enables them. If the client cannot load, no callback can protect independent tags.
+3. Paste the Install snippet on the configured origin. Use the [integration wizard](DEVELOPERS.md) or supply your own callback. Keep optional SDKs disabled until the callback enables them. If the client cannot load, no callback can protect independent tags.
 4. Test denial, acceptance, partial selection and withdrawal. Open Records to view a batch of 100 signed submissions. Load older records before exporting to include them. Export notice history separately.
 
 Choose a template for GA4, PostHog, or both to prefill the purposes and disclosure. Confirm the wording describes your own processing. Templates never start a tracker.
@@ -27,7 +27,7 @@ Choose a template for GA4, PostHog, or both to prefill the purposes and disclosu
 
 ### Region handling
 
-The Cloudflare Worker uses country and subdivision metadata. No raw visitor location is stored in the receipt. The local server uses the default policy. The browser SDK also accepts explicit country or subdivision codes via `resolvePolicy`. A specific code wins over a country match. The first matching rule of the same specificity wins.
+The Cloudflare Worker uses country and subdivision metadata. No raw visitor location is stored in the receipt. The local server uses the default policy unless configured behind a trusted region proxy. See [market routing and review](MARKETS.md). The browser SDK also accepts explicit country or subdivision codes via `resolvePolicy`. A specific code wins over a country match. The first matching rule of the same specificity wins.
 
 ```json
 [{"regions":["US-CA"],"purposes":["analytics"],"expiresInDays":90}]
@@ -51,16 +51,16 @@ node --env-file=.env.local server/local.mjs
 Open http://127.0.0.1:8787 and use the workspace key from the private file. Keep the key stable. A different key provisions a separate workspace and does not revoke the prior key. SQLite defaults to `consentui.sqlite`. Set `DB_PATH` for another path.
 
 ```sh
-docker build -t consentui:1.0.0 .
+docker build -t consentui:1.1.0 .
 docker run --rm --env-file .env.local -p 127.0.0.1:8787:8787 \
-  -v consentui-data:/data consentui:1.0.0
+  -v consentui-data:/data consentui:1.1.0
 ```
 
-Before exposing the Node service, add TLS, rate limits, backups and access controls. Preserve the signing key. Changing it invalidates verification of older signatures. Workspace keys are stored as SHA-256 digests. To revoke one, replace its digest while preserving its ID and revoke passkeys. Deleting a workspace removes its passkeys and sessions but leaves project records orphaned. A workspace has one shared key and no user roles.
+Before exposing the Node service, add TLS, rate limits, backups and access controls. Preserve the signing key. Changing it invalidates verification of older signatures. Workspace keys are stored as SHA-256 digests. To revoke one, replace its digest while preserving its ID and revoke passkeys. Deleting a workspace also removes projects, drafts, history, receipts and sessions. Older orphaned projects are quarantined from public endpoints. Review them before any manual cleanup. See [owner, editor and viewer permissions](GOVERNANCE.md).
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql` and `server/upgrade-10.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql` and `server/upgrade-11.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
@@ -69,13 +69,21 @@ node server/invite.mjs /secure/path/workspace.key > /secure/path/invite.sql
 
 The script creates the key file exclusively. The SQL contains only a digest and a random workspace ID. Deliver the key privately. The hosted dashboard uses a rate limit of 60 requests per minute per source IP, including configuration and receipt requests.
 
+## Publication and reporting
+
+Use one project per exact origin. A staging project has its own public ID, notice, history, monitoring and records. The label does not restrict traffic or promote settings automatically. Use **Drafts and previous versions** to save or load a draft. Load an existing draft before updating it. Restore a version into the editor, preview it and publish as a new revision. Revise regional overrides when changing your default vendors or purposes.
+
+**All sites** groups submissions on each current revision by UTC day over the last 30 days. Any optional grant counts as opt-in. A visitor can submit more than once. Counts include test traffic and are operational totals. Check signatures in Records before relying on individual receipts.
+
+See [scanner reports and managed schedules](SCANNING.md) and [role access](GOVERNANCE.md). For disaster recovery, keep encrypted exports separately and rehearse restoration. Review [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) when setting your backup retention and deletion process.
+
 ## Receipts and limitations
 
 The connected client submits on deliberate saves, including rejection and withdrawal. Loading stored choices, reset, expiry and component teardown do not produce a new receipt. Browser choices remain local even if receipt delivery fails. The optional third argument to `connect` handles delivery errors. Subscribe to the `consentui:receipt` window event to retain an acknowledgment. The connected client retries network failures and 5xx responses twice while the page remains active. The same decision ID returns the original receipt on retry. Conflicting submissions return 409. Delivery does not survive closing the page. Monitor delivery errors separately.
 
 The server signs the exact UTF-8 payload string with HMAC-SHA256. Records include server time, a random receipt ID, choices, GPC, policy version, project, locale and the SHA-256 digest of the project configuration. Match the digest and revision with exported history. Verification establishes payload integrity for the operator. Anyone can imitate a browser submission. An origin check does not authenticate a person. Anonymous receipts cannot reconstruct an individual visitor's complete history.
 
-The database purges receipts after 180 days on the next daily sweep. Config history persists separately. Hosting and network providers may process operational metadata. The service does not put IP addresses or browsing URLs in receipt payloads.
+The daily sweep uses each project’s current retention setting (1–365 days, default 180). Reducing it applies to existing records. Backup copies follow the operator’s separate retention policy. Config history persists separately. Hosting and network providers may process operational metadata. The service does not put IP addresses or browsing URLs in receipt payloads.
 
 ## API
 
@@ -83,6 +91,10 @@ Authenticated endpoints require `Authorization: Bearer <workspace-key>`. Write r
 
 | Route | Method | Purpose |
 |---|---|---|
+| /api/overview | GET | Current-revision daily totals across owned sites |
+| /api/projects/{id}/draft | GET, PUT, DELETE | One shared draft, guarded by revision and updated timestamp |
+| /api/workspace | GET, DELETE | Role lookup or owner-confirmed deletion |
+| /api/workspace/members | GET, POST | List active grants or issue a team credential |
 | /api/health | GET | Public readiness for schema and signing, 503 when unavailable |
 | /api/projects/{id}/status | GET | Recent signatures, choice types and revision-specific browser history |
 | /api/projects/{id}/monitor-key | GET | Retrieve a revision-specific upload credential |
@@ -120,6 +132,8 @@ For MCP, launch `node /absolute/path/to/consentui/tools/mcp.mjs` over stdio. Set
 
 | Tool | Result |
 |---|---|
+| list_markets | Market codes and review notes |
+| cookie_declaration | Vendor signatures and market context |
 | list_trackers | Known signatures and likely purposes |
 | scan_site | Four-scenario browser report |
 | audit_consent | Fresh report filtered to findings |
@@ -152,5 +166,5 @@ Set `CONSENTUI_EXPECT_SIGNUP=true` to require public onboarding. Omit both proje
 - **Review** — Inspect the specific scenario, reproduce in a clean browser, and check network and storage. A signature match may be benign. Unknown or proxied trackers still require manual review.
 - **Unavailable or overdue** — Check the latest run, the origin, browser dependencies and the upload key. Every published revision invalidates the previous upload key. Replace it in CI and rerun. A successful browser check does not prove API uptime.
 - **Signature errors** — Preserve evidence, compare the signing key against a secure backup and inspect changes before trusting affected records. Do not regenerate the key as a first response.
-- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-10.sql` to 0.9 before deploying the 1.0 Worker. Earlier installations must first apply `server/upgrade-09.sql`. The 1.0 migration adds authentication tables and triggers. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 0.9 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
-- **Production boundary** — Each workspace has one full-access recovery key and can have multiple passkeys. There are no per-user roles. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.
+- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-11.sql` to 1.0 before deploying the 1.1 Worker. Earlier installations must first apply missing migrations in order. The migration adds team access, drafts and cleanup triggers. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 1.0 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
+- **Production boundary** — Each workspace has one full-access recovery key and can have multiple passkeys. Issue revocable seven-day credentials for viewers or editors. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.

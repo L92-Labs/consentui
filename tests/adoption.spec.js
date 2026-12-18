@@ -69,7 +69,9 @@ test("Escape discards draft, restores focus, scope change asks again", async ({
 });
 test("all translations fit small screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 600 });
-  for (const lang of ["de", "es", "fr", "zh-Hant", "ja", "ko", "en"]) {
+  for (const lang of await page
+    .locator("#lang option")
+    .evaluateAll((opts) => opts.map((o) => o.value))) {
     await page.selectOption("#lang", lang);
     await page.locator(".cu-actions button:nth-child(3)").click();
     expect(

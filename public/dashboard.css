@@ -438,3 +438,42 @@ summary:focus-visible {
   font: 15px/1.5 monospace;
   overflow-wrap: anywhere;
 }
+#overview,
+#accessPanel {
+  margin: 12px 0 20px;
+  background: white;
+  border: 1px solid #d5dfd6;
+  border-radius: 14px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+#overviewRows button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 1rem;
+}
+#overviewRows meter {
+  accent-color: #185442;
+  width: min(180px, 100%);
+}
+#appearance input[type="color"] {
+  padding: 3px;
+  height: 45px;
+}
+#swatch {
+  text-align: center;
+  color: white;
+  font-weight: 600;
+  padding: 12px;
+}
+#settings details button {
+  margin: 4px 0;
+}
+#settings details label {
+  display: block;
+  margin-top: 12px;
+}
+#versionsList button {
+  display: block;
+}

@@ -24,7 +24,6 @@ export async function connect(project, onChange, onError = console.error) {
   };
   const config = await send();
   const locale = resolveLocale(config.locale);
-  let queue = Promise.resolve();
   return mountConsent({
     ...config,
     locale,
@@ -32,15 +31,13 @@ export async function connect(project, onChange, onError = console.error) {
     onChange,
     onDecision(decision) {
       const decisionId = crypto.randomUUID();
-      queue = queue
-        .then(() =>
-          send({
-            method: "POST",
-            keepalive: true,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...decision, decisionId, locale }),
-          }),
-        )
+      // Start keepalive immediately. A slow grant must not block a later withdrawal.
+      void send({
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...decision, decisionId, locale }),
+      })
         .then((receipt) =>
           window.dispatchEvent(
             new CustomEvent("consentui:receipt", { detail: receipt }),

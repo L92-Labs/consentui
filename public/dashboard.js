@@ -1,7 +1,12 @@
+import { governance } from "./governance.js";
+import { editor, overview } from "./editor.js";
+import { versions } from "./versions.js";
+import { install } from "./install.js";
 import { passkey } from "./access.js";
 import { renderChecks } from "./monitor.js";
 import {
   mountConsent,
+  vendors,
   translations,
   purposes,
   resolvePolicy,
@@ -131,7 +136,22 @@ async function api(path, method = "GET", body) {
     );
   return res.json();
 }
+let role = "owner";
+const design = editor({ field, run, status, changed: () => (dirty = true) });
+const resetVersions = versions({
+  api,
+  run,
+  status,
+  current: () => current,
+  read: config,
+  load: (c) => {
+    populate(c);
+    dirty = true;
+  },
+});
 const base = {
+  environment: "production",
+  retentionDays: 180,
   name: "",
   origin: "",
   vendors: "",
@@ -144,7 +164,16 @@ const base = {
   rules: [],
 };
 for (const lang of ["auto", ...Object.keys(translations)])
-  field("locale").add(new Option(lang, lang));
+  field("locale").add(
+    new Option(
+      lang === "auto"
+        ? "Browser preference"
+        : new Intl.DisplayNames([lang], { type: "language" }).of(lang) +
+            " · " +
+            lang,
+      lang,
+    ),
+  );
 for (const p of purposes) {
   const label = document.createElement("label"),
     input = document.createElement("input");
@@ -196,6 +225,8 @@ function config() {
   for (const k of Object.keys(c))
     if (k !== "purposes") c[k] = field(k).value.trim();
   c.expiresInDays = Number(c.expiresInDays);
+  c.retentionDays = Number(c.retentionDays);
+  c.brand = design.read();
   c.purposes = purposes.filter((p) => field(p).checked);
   if (!c.purposes.length) throw Error("Select at least one purpose.");
   try {
@@ -238,10 +269,21 @@ function config() {
   c.origin = url.origin;
   return c;
 }
+function populate(source) {
+  const c = { ...base, ...source };
+  $("region").value = "";
+  for (const k of Object.keys(base))
+    if (k !== "purposes")
+      field(k).value = k === "rules" ? JSON.stringify(c.rules, null, 2) : c[k];
+  for (const p of purposes) field(p).checked = c.purposes.includes(p);
+  design.reset(c);
+}
 function edit(project) {
   dirty = false;
   current = project;
   $("templates").hidden = !!project;
+  $("scanner").value = "";
+  $("suggestions").hidden = true;
   $("template").value = "";
   snapshot = null;
   $("verification").textContent = "";
@@ -256,16 +298,18 @@ function edit(project) {
   guide();
   preview?.destroy();
   status("");
-  const c = project?.config || base;
-  $("region").value = "";
-  for (const k of Object.keys(base))
-    if (k !== "purposes")
-      field(k).value = k === "rules" ? JSON.stringify(c.rules, null, 2) : c[k];
-  for (const p of purposes) field(p).checked = c.purposes.includes(p);
+  resetVersions();
+  $("versions").hidden = sample || !project;
+  populate(project?.config || base);
   $("projects").replaceChildren();
+
   for (const item of projects) {
     const b = document.createElement("button");
-    b.textContent = item.config.name + " · v" + item.revision;
+    b.textContent =
+      item.config.name +
+      " · v" +
+      item.revision +
+      (item.config.environment === "staging" ? " · Staging" : "");
     b.classList.toggle("selected", item === project);
     b.onclick = () => switchProject(item);
     $("projects").append(b);
@@ -286,7 +330,7 @@ function edit(project) {
     });
 }
 function switchProject(project) {
-  if ($("save").disabled) return;
+  if ($("save").disabled && role !== "viewer") return;
   if (dirty && !confirm("Discard your unsaved changes?")) return;
   edit(project);
 }
@@ -300,6 +344,7 @@ $("logout").onclick = run(async () => {
   if (dirty && !confirm("Discard unsaved changes and sign out?")) return;
   dirty = false;
   $("app").hidden = true;
+  $("governance").replaceChildren();
   $("logout").hidden = true;
   const revoke = key.startsWith("cu_") ? api("auth/logout", "POST", {}) : null;
   key = "";
@@ -359,7 +404,21 @@ async function enter(token) {
   key = token;
   projects = await api("projects");
   $("token").value = "";
+  const access = await governance({ api, run, status, key });
+  role = access.role;
+  $("accessPanel").hidden = $("overview").hidden = false;
+  $("overview").ontoggle = run(async () => {
+    if ($("overview").open)
+      overview(await api("overview"), projects, switchProject);
+  });
+  for (const id of ["new", "save", "saveDraft", "dropDraft"])
+    $(id).disabled = role === "viewer";
+  $("setup").hidden = role !== "owner";
   open();
+  if (role !== "owner") {
+    $("plan").textContent = role.toUpperCase() + " · WORKSPACE";
+    return;
+  }
   $("attach").hidden = $("revoke").hidden = !supported || key.startsWith("cu_");
   const billing = await api("billing");
   $("plan").textContent = billing.plan.toUpperCase() + " · WORKSPACE";
@@ -422,7 +481,7 @@ $("upgrade").onclick = run(async () => {
 });
 $("new").onclick = () => switchProject();
 form.addEventListener("input", (e) => {
-  if (e.target.id !== "region") dirty = true;
+  if (!["region", "market"].includes(e.target.id)) dirty = true;
 });
 window.addEventListener("beforeunload", (e) => {
   if (dirty) {
@@ -471,6 +530,7 @@ $("preview").onclick = run(() => {
   });
 });
 form.onsubmit = run(async () => {
+  if (role === "viewer") throw Error("Viewer access is read-only.");
   const c = config(),
     old = current;
   if (old && JSON.stringify(c) === JSON.stringify({ ...base, ...old.config })) {
@@ -520,16 +580,7 @@ async function tab(name) {
   }
   if (name === "monitor") await refresh();
   if (name === "install") $("siteName").textContent = current.config.origin;
-  if (name === "install")
-    $("code").textContent =
-      `<link rel="stylesheet" href="${location.origin}/style.css">
-<script type="module">
-  import { connect } from "${location.origin}/client.js"
-  const consent = await connect("${current.id}", choice => {
-    // Only start permitted services. Stop them on withdrawal.
-    console.log(choice)
-  })
-</script>`;
+  if (name === "install") install(current);
   if (name === "audit") {
     records = [];
     $("rows").replaceChildren();
@@ -606,3 +657,58 @@ $("export").onclick = () => download(records, "loaded-receipts");
 $("history").onclick = run(async () =>
   download(await api("projects/" + current.id + "/history"), "notice-history"),
 );
+
+$("scanner").onchange = run(async () => {
+  const file = $("scanner").files[0];
+  $("suggestions").hidden = true;
+  if (!file || file.size > 1024 * 1024)
+    throw Error("Choose a scanner JSON file up to 1 MB.");
+  const { origin, suggestions } = JSON.parse(await file.text());
+  const url = new URL(origin);
+  if (
+    url.origin !== origin ||
+    url.protocol !== "https:" ||
+    !Array.isArray(suggestions?.vendors) ||
+    !Array.isArray(suggestions.cookies)
+  )
+    throw Error("Expected an HTTPS site scan.");
+  if ($("scanner").files[0] !== file) return;
+  const seen = vendors.filter((v) =>
+    suggestions.vendors.some((s) => s?.name === v.name),
+  );
+  const names = seen.map((v) => v.name + " (" + v.purpose + ")");
+  $("declaration").textContent = [
+    origin,
+    ...names,
+    "Cookie names for review",
+    ...suggestions.cookies
+      .slice(0, 100)
+      .map((c) => String(c?.name).slice(0, 128)),
+  ].join("\n");
+  $("suggestions").hidden = false;
+  $("useScan").disabled = !seen.length;
+  $("useScan").onclick = run(() => {
+    if (
+      field("origin").value &&
+      new URL(field("origin").value).origin !== origin
+    )
+      throw Error("This scan belongs to another site.");
+    if (
+      field("vendors").value &&
+      !confirm("Replace the vendor disclosure and purposes?")
+    )
+      return;
+    field("origin").value = origin;
+    field("vendors").value = names.join(", ");
+    for (const purpose of purposes)
+      field(purpose).checked = seen.some(
+        (v) =>
+          v.purpose === purpose ||
+          (purpose === "analytics" && v.purpose === "replay"),
+      );
+    dirty = true;
+    status(
+      "Review purposes and explain each vendor in your own words. Check Tag Manager contents separately.",
+    );
+  });
+});

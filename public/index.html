@@ -17,7 +17,7 @@
   <main>
     <section id="welcome">
       <div class="intro">
-        <small>CONSENTUI CLOUD · 1.0</small>
+        <small>CONSENTUI CLOUD · 1.1</small>
         <h1>One place for<br />privacy choices.</h1>
         <p>
           Publish notices, test regional rules and review signed consent records
@@ -86,6 +86,18 @@
         <button id="upgrade" hidden>Support ConsentUI · Pro ↗</button>
         <button id="portal" hidden>Manage billing ↗</button>
       </div>
+      <details id="accessPanel" hidden>
+        <summary>Team and account settings</summary>
+        <div id="governance"></div>
+      </details>
+      <details id="overview" hidden>
+        <summary>All sites · Last 30 days</summary>
+        <p class="hint">
+          Saved decisions on current revisions, including repeat submissions.
+          Counts are not unique visitors. Days use UTC.
+        </p>
+        <div id="overviewRows"></div>
+      </details>
       <div id="guide">
         <div>
           <small id="step"></small>
@@ -108,7 +120,49 @@
           </nav>
           <form id="settings">
             <h2>Site details</h2>
+            <div class="pair">
+              <label
+                >Environment<select name="environment">
+                  <option value="production">Production</option>
+                  <option value="staging">Staging</option>
+                </select></label
+              >
+              <label
+                >Keep receipts (days)<input
+                  name="retentionDays"
+                  type="number"
+                  min="1"
+                  max="365"
+                  required
+              /></label>
+            </div>
+            <p class="hint">
+              Use separate projects and origins for staging and production.
+              Reducing retention permanently removes older records at the next
+              daily cleanup.
+            </p>
             <div id="templates">
+              <label
+                >Import local scanner report<input
+                  id="scanner"
+                  type="file"
+                  accept=".json,application/json"
+              /></label>
+              <p class="hint">
+                Run
+                <code
+                  >node tools/audit.mjs https://your-site.example/ &gt;
+                  report.json</code
+                >
+                on a site you control. Review detected vendors before applying
+                them. Report files stay in this tab.
+              </p>
+              <div id="suggestions" hidden>
+                <pre id="declaration"></pre>
+                <button type="button" id="useScan">
+                  Use suggested vendors and purposes
+                </button>
+              </div>
               <label
                 >Start with a template<select id="template">
                   <option value="">Choose your own settings</option>
@@ -189,12 +243,93 @@
                 default notice. All purposes require opt-in.
               </p>
               <label
+                >Market<select id="market">
+                  <option value="">Choose a market</option>
+                </select></label
+              >
+              <p id="review" class="hint"></p>
+              <label
+                >Regional vendor disclosure<textarea
+                  id="localText"
+                  maxlength="800"
+                  placeholder="Defaults to your site disclosure"
+                ></textarea>
+              </label>
+              <label
+                >Regional privacy link<input
+                  id="localUrl"
+                  type="url"
+                  placeholder="Defaults to your privacy policy"
+              /></label>
+              <button id="applyMarket" type="button">
+                Apply selected market
+              </button>
+              <button id="allMarkets" type="button">
+                Use all market templates
+              </button>
+              <p class="hint">
+                Templates copy the current purposes and duration. Apply changes
+                before preview. Review the local wording and legal basis
+                separately.
+                <a
+                  href="https://github.com/L92-Labs/consentui/blob/main/MARKETS.md"
+                  >Market guide ↗</a
+                >
+              </p>
+              <label
                 >Rules (JSON)<textarea name="rules" rows="5"></textarea>
               </label>
               <button type="button" id="example">Insert example</button>
               <label
                 >Preview region<input id="region" placeholder="US-CA"
               /></label>
+            </details>
+            <details id="appearance">
+              <summary>Brand and layout</summary>
+              <div class="pair">
+                <label>Action color<input id="accent" type="color" /></label>
+                <label
+                  >Corner radius<input
+                    id="radius"
+                    type="range"
+                    min="0"
+                    max="32"
+                /></label>
+                <label
+                  >Typography<select id="font">
+                    <option>system</option>
+                    <option>serif</option>
+                    <option>mono</option>
+                  </select></label
+                >
+                <label
+                  >Layout<select id="layout">
+                    <option>panel</option>
+                    <option>bar</option>
+                  </select></label
+                >
+              </div>
+              <label
+                >Site logo path<input id="logo" placeholder="/assets/logo.svg"
+              /></label>
+              <p class="hint">
+                The logo loads only on the installed site. Add custom CSS to the
+                host stylesheet under .consentui.
+              </p>
+              <div id="swatch">Privacy settings</div>
+              <p id="contrast" class="hint"></p>
+            </details>
+            <details id="versions" hidden>
+              <summary>Drafts and previous versions</summary>
+              <p>
+                Review changes privately. Publishing a restored version creates
+                a new revision.
+              </p>
+              <button type="button" id="saveDraft">Save draft</button>
+              <button type="button" id="loadDraft">Load draft</button>
+              <button type="button" id="dropDraft">Discard draft</button>
+              <button type="button" id="restore">Browse history</button>
+              <div id="versionsList"></div>
             </details>
             <div class="buttons">
               <button id="preview" type="button">Preview notice</button
@@ -215,8 +350,40 @@
               </li>
             </ol>
             <p>
-              Keep optional services off until granted. Replace the callback
-              with your own start and stop logic.
+              Remove existing tracker snippets first. Use a dedicated
+              analytics-only Tag Manager container. Do not configure the same
+              tag twice. Withdrawing an active permission reloads the page to
+              stop scripts.
+            </p>
+            <fieldset id="integration">
+              <legend>Connect services</legend>
+              <p class="hint">
+                Enter public identifiers only. Leave unused services blank. IDs
+                stay in this tab and the generated snippet.
+              </p>
+              <div class="pair" id="providerIds"></div>
+              <label
+                ><input type="checkbox" id="analyticsContainer" /> I verified
+                that every Tag Manager tag requires analytics only. No
+                advertising, replay or other purposes.</label
+              ><label
+                >PostHog cloud<select id="tagRegion">
+                  <option value="us">US</option>
+                  <option value="eu">EU</option>
+                </select></label
+              >
+              <label
+                ><input type="checkbox" id="recording" /> Record PostHog
+                sessions when analytics and replay are granted</label
+              >
+            </fieldset>
+            <p class="hint">
+              To gate another script, replace its tag with
+              <code
+                >&lt;script type="text/plain" data-consent="analytics"
+                data-src="/stats.js"&gt;&lt;/script&gt;</code
+              >
+              before installing this snippet.
             </p>
             <pre id="code"></pre>
             <button id="copy">Copy snippet</button>

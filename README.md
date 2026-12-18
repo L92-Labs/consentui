@@ -3,16 +3,20 @@
 
 [Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
-A small, self-hosted consent banner for the web. TypeScript, optional React bindings, seven languages. No runtime dependencies in the core. No telemetry.
+A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 33 interface locales. No runtime dependencies in the core. No telemetry.
 
-**1.0.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**1.1.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+
+[Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md)
+
+Version 1.1 includes regional disclosures, consent-gated tags, branding, private drafts, revision restoration, per-site receipt retention and multi-site reporting. Test presets against your own tags and local requirements before rollout.
 
 ## Choose your setup
 
 [Monitoring runs](https://github.com/L92-Labs/consentui/actions/workflows/monitor.yml) · [Configure checks](PLATFORM.md#monitoring) · [Readiness](https://consentui-beta.loiu92.workers.dev/api/health)
 
 
-[Start here](https://l92-labs.github.io/consentui/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade from 0.9](PLATFORM.md#monitoring)
+[Start here](https://l92-labs.github.io/consentui/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade to 1.1](PLATFORM.md#monitoring)
 
 - **SDK only** — Serve the banner from your site. Choices stay in the browser.
 - **Hosted** — Create a workspace with a passkey and save the private recovery key. Use the key to enroll again when the dashboard changes domains.
@@ -20,7 +24,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 
 [Open the workspace](https://consentui-beta.loiu92.workers.dev/) or select **Explore a sample project** without a key. The [operator guide](PLATFORM.md) covers Docker, the SQLite API, Cloudflare, versioned notices, HMAC receipts, regional rules, tracker audits and MCP.
 
-Install the SDK from the [GitHub release](https://github.com/L92-Labs/consentui/releases/tag/v1.0.0). The full source checkout also includes the dashboard and scanner.
+Install the SDK from the [GitHub release](https://github.com/L92-Labs/consentui/releases/tag/v1.1.0). The full source checkout also includes the dashboard and scanner.
 
 ## Install without a build tool
 
@@ -28,7 +32,7 @@ Open the [configuration playground](https://l92-labs.github.io/consentui/), sele
 
 ## Install from source
 
-Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.0.0.tgz`. No npm release or hosted service required.
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.1.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 
@@ -95,7 +99,7 @@ const consent = mountConsent({
 | Option | Behavior |
 | --- | --- |
 | `purposes` | Select and order `analytics`, `replay`, `preferences`, `marketing`. Defaults to analytics and replay. Omitted purposes stay off. |
-| `locale` | English by default. Set `auto` for browser language matching, or use `en`, `fr`, `es`, `de`, `zh-Hant`, `ja`, `ko`. |
+| `locale` | English by default. Set `auto` for browser language matching, or pass any key from `translations`, including `zh-Hant`, `ko` and `pt-BR`. |
 | `messages` | Override any built-in text, e.g. `{ title: 'Privacy choices' }`. Translate your own `vendors` string separately. |
 | `position` | `left`, `center` or `right` along the bottom of the viewport. |
 | `theme` | `auto`, `light` or `dark`. Override `--cu-bg`, `--cu-fg`, `--cu-line` and `--cu-accent` on `.consentui`. |

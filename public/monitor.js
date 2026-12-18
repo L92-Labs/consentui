@@ -8,6 +8,19 @@ function node(tag, text, cls) {
 export function renderChecks(data, project) {
   const date = (t) => new Date(t).toLocaleString();
   const latest = data.audits[0];
+  const added = data.audits.map((report, index) => {
+    const previous = data.audits
+      .slice(index + 1)
+      .find(
+        (run) =>
+          run.checks.length && run.checks.every((check) => check.complete),
+      );
+    if (!previous) return [];
+    const vendors = new Set(previous.checks.flatMap((check) => check.matches));
+    return [...new Set(report.checks.flatMap((check) => check.matches))].filter(
+      (name) => !vendors.has(name),
+    );
+  });
   const stale = latest && Date.now() - latest.created > 12 * 3600000;
   get("monitorState").textContent = data.invalid
     ? "Integrity warning. Review unverified records before relying on these results."
@@ -23,7 +36,9 @@ export function renderChecks(data, project) {
         ? stale
           ? "Overdue"
           : latest.state === "pass"
-            ? "Passed"
+            ? added[0].length
+              ? "New vendor detected"
+              : "Passed"
             : latest.state === "review"
               ? "Needs review"
               : "Unavailable"
@@ -53,21 +68,35 @@ export function renderChecks(data, project) {
         "No report in 12 hours. Check the schedule and the current upload key.",
       ),
     );
-  for (const report of data.audits) {
+  for (const [index, report] of data.audits.entries()) {
     const row = node("details", ""),
       head = node("summary", date(report.created));
     head.append(
       node(
         "span",
         report.state === "pass"
-          ? "Passed"
+          ? added[index].length
+            ? "New vendor"
+            : "Passed"
           : report.state === "review"
             ? "Review"
             : "Unavailable",
-        "badge" + (report.state === "pass" ? "" : " warn"),
+        "badge" +
+          (report.state === "pass" && !added[index].length ? "" : " warn"),
       ),
     );
     row.append(head);
+    if (report.newVendors?.length)
+      row.append(
+        node("p", "Outside vendor baseline · " + report.newVendors.join(", ")),
+      );
+    if (added[index].length)
+      row.append(
+        node(
+          "p",
+          "New since previous complete scan · " + added[index].join(", "),
+        ),
+      );
     if (!report.checks.length)
       row.append(
         node("p", "The runner could not finish the scan. Review its logs."),
@@ -78,6 +107,7 @@ export function renderChecks(data, project) {
         reject: "After rejection",
         accept: "After acceptance",
         withdraw: "After withdrawal",
+        "analytics-only": "With analytics only",
       }[check.scenario];
       row.append(
         node(
@@ -85,10 +115,18 @@ export function renderChecks(data, project) {
           label +
             " · " +
             (!check.complete
-              ? "Controls unavailable"
+              ? "Could not verify consent choice"
               : check.matches.join(", ") || "No known tracker detected"),
         ),
       );
+      if (check.violations?.length)
+        row.append(
+          node("p", "Review consent gating · " + check.violations.join(", ")),
+        );
+      if (check.delayedMatches?.length)
+        row.append(
+          node("p", "Detected later · " + check.delayedMatches.join(", ")),
+        );
     }
     runs.append(row);
   }

@@ -29,6 +29,8 @@ jobs:
           CONSENTUI_EXPECT_SIGNUP: "true"
           CONSENTUI_PROJECT: ${{ vars.CONSENTUI_PROJECT }}
           CONSENTUI_MONITOR_KEY: ${{ secrets.CONSENTUI_MONITOR_KEY }}
+          CONSENTUI_KNOWN_VENDORS: ${{ vars.CONSENTUI_KNOWN_VENDORS }}
+          CONSENTUI_ALERT_WEBHOOK: ${{ secrets.CONSENTUI_ALERT_WEBHOOK }}
         run: |
           set -o pipefail
           node tools/monitor.mjs | tee monitor.json

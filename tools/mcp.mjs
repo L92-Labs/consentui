@@ -1,5 +1,11 @@
 import { createInterface } from "node:readline";
-import { vendors, resolvePolicy, purposes } from "../dist/index.js";
+import {
+  vendors,
+  resolvePolicy,
+  purposes,
+  markets,
+  marketFor,
+} from "../dist/index.js";
 import { audit } from "./audit.mjs";
 
 const policy = JSON.parse(
@@ -8,11 +14,18 @@ const policy = JSON.parse(
 const target = process.env.CONSENTUI_SITE;
 const noArgs = { type: "object", properties: {}, additionalProperties: false };
 const tools = [
-  ["list_trackers", "List known vendor signatures and default purposes."],
+  ["list_markets", "List supported markets."],
   [
-    "scan_site",
-    "Inspect the configured site in four isolated Chromium sessions.",
+    "cookie_declaration",
+    "List known vendor cookie declarations and optional market context.",
+    {
+      type: "object",
+      properties: { region: { type: "string" } },
+      additionalProperties: false,
+    },
   ],
+  ["list_trackers", "List known vendor signatures and default purposes."],
+  ["scan_site", "Inspect the configured site in isolated Chromium sessions."],
   [
     "audit_consent",
     "Run consent checks and flag possible leaks on the configured site.",
@@ -44,6 +57,24 @@ const tools = [
 }));
 let last;
 async function call(name, args) {
+  if (name === "list_markets") return markets;
+  if (name === "cookie_declaration") {
+    if (
+      args.region !== undefined &&
+      (typeof args.region !== "string" ||
+        !/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(args.region))
+    )
+      throw Error("Expected a country or subdivision code");
+    return {
+      market: args.region ? (marketFor(args.region) ?? null) : null,
+      vendors: vendors.map(({ name, purpose, cookies }) => ({
+        name,
+        purpose,
+        cookies,
+      })),
+      manualReview: true,
+    };
+  }
   if (name === "test_region") {
     if (!/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(args.region))
       throw Error("Expected a country or subdivision code");
@@ -57,7 +88,11 @@ async function call(name, args) {
   }
   if (!last) throw Error("Run scan_site first");
   const issues = last.results.filter(
-    (r) => !r.complete || (r.scenario !== "accept" && r.matches.length),
+    (r) =>
+      !r.complete ||
+      (r.violations
+        ? r.violations.length
+        : r.scenario !== "accept" && r.matches.length),
   );
   if (name === "get_violations" || name === "audit_consent")
     return { review: last.review, issues };
@@ -75,7 +110,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "1.0.0" },
+      serverInfo: { name: "consentui", version: "1.1.0" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };

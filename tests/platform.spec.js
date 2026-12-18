@@ -148,7 +148,7 @@ test("sample workspace previews a regional override without credentials", async 
 }) => {
   await page.goto(base);
   await page.click("#sample");
-  await page.locator("summary").first().click();
+  await page.locator("#settings summary").first().click();
   await page.click("#example");
   await page.click("#preview");
   await page.getByRole("button", { name: "Customize" }).click();

@@ -7,7 +7,12 @@ import {
 } from "./messages.js";
 export * from "./core.js";
 export * from "./messages.js";
+export * from "./regions.js";
+import { validBrand, type Brand } from "./brand.js";
+export * from "./brand.js";
 export type Options = ConsentOptions & {
+  brand?: Brand;
+  saleOptOut?: boolean;
   locale?: Locale | "auto";
   messages?: Partial<Messages>;
   vendors: string;
@@ -25,6 +30,8 @@ export function mountConsent(
     throw new Error("Invalid privacy URL");
   const lang = resolveLocale(options.locale);
   const copy = { ...translations[lang], ...options.messages };
+  if (options.brand && !validBrand(options.brand))
+    throw Error("Invalid notice design or insufficient contrast");
   const store = createConsent(options);
   const root = document.createElement("div");
   root.className = "consentui";
@@ -33,6 +40,32 @@ export function mountConsent(
   root.dataset.theme = options.theme ?? "auto";
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-label", copy.title);
+  if (options.brand) {
+    const b = options.brand;
+    root.style.setProperty("--cu-brand", b.accent);
+    root.style.setProperty("--cu-brand-text", "#fff");
+    root.style.setProperty("--cu-radius", b.radius + "px");
+    root.dataset.layout = b.layout;
+    root.style.fontFamily =
+      b.font === "serif"
+        ? "Georgia,serif"
+        : b.font === "mono"
+          ? "monospace"
+          : "system-ui,sans-serif";
+    if (b.logo) {
+      const logo = new URL(b.logo, location.href);
+      if (
+        logo.origin === location.origin &&
+        ["https:", "http:"].includes(logo.protocol)
+      ) {
+        const img = document.createElement("img");
+        img.src = logo.href;
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        dialog.append(img);
+      }
+    }
+  }
   const heading = document.createElement("strong");
   heading.textContent = copy.title;
   const info = document.createElement("p");
@@ -121,6 +154,13 @@ export function mountConsent(
     }
   });
   dialog.append(heading, info, link, notice, fields, actions);
+  if (options.saleOptOut && inputs.has("marketing")) {
+    const optOut = button("Do Not Sell or Share My Personal Information", () =>
+      store.save({ ...store.getChoice(), marketing: false }),
+    );
+    optOut.className = "cu-optout";
+    dialog.append(optOut);
+  }
   root.append(launcher, dialog);
   container.append(root);
   store.subscribe(render);

@@ -1,5 +1,11 @@
+import { govern } from "./governance.mjs";
 import { account } from "./auth.mjs";
-import { purposes, translations, resolvePolicy } from "../public/index.js";
+import {
+  purposes,
+  translations,
+  resolvePolicy,
+  validBrand,
+} from "../public/index.js";
 import { billing } from "./billing.mjs";
 import { summary } from "./monitor.mjs";
 const bytes = (s) => new TextEncoder().encode(s);
@@ -63,9 +69,27 @@ function config(d) {
   const origin = site(d.origin).origin;
   check(origin === d.origin);
   const rules = d.rules ?? [];
-  check(Array.isArray(rules) && rules.length <= 20);
+  check(Array.isArray(rules) && rules.length <= 80);
+  const seen = new Set();
+  if (d.brand) check(validBrand(d.brand));
+  const retentionDays = days(d.retentionDays ?? 180);
+  check(retentionDays <= 365);
+
   return {
     name: text(d.name, 80),
+    environment: one(d.environment ?? "production", ["production", "staging"]),
+    retentionDays,
+    ...(d.brand
+      ? {
+          brand: {
+            accent: d.brand.accent,
+            radius: d.brand.radius,
+            font: d.brand.font,
+            layout: d.brand.layout,
+            ...(d.brand.logo ? { logo: d.brand.logo } : {}),
+          },
+        }
+      : {}),
     origin,
     privacyUrl: site(d.privacyUrl).href,
     vendors: text(d.vendors, 800),
@@ -74,21 +98,36 @@ function config(d) {
     theme: one(d.theme, ["auto", "light", "dark"]),
     purposes: list(d.purposes),
     expiresInDays: days(d.expiresInDays),
-    rules: rules.map((r) => {
-      check(
-        Array.isArray(r?.regions) &&
-          r.regions.length &&
-          r.regions.every(
-            (v) =>
-              typeof v === "string" && /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(v),
-          ),
-      );
-      return {
-        regions: r.regions,
-        purposes: list(r.purposes),
-        expiresInDays: days(r.expiresInDays),
-      };
-    }),
+    rules: rules
+      .map((r) => {
+        check(
+          Array.isArray(r?.regions) &&
+            r.regions.length &&
+            r.regions.every(
+              (v) =>
+                typeof v === "string" && /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(v),
+            ),
+        );
+        // Legacy notices permitted duplicate codes with first-match semantics.
+        const regions = r.regions.filter((code) => {
+          if (seen.has(code)) return false;
+          seen.add(code);
+          return true;
+        });
+        return {
+          ...(r.locale !== undefined
+            ? { locale: one(r.locale, ["auto", ...Object.keys(translations)]) }
+            : {}),
+          ...(r.vendors !== undefined ? { vendors: text(r.vendors, 800) } : {}),
+          ...(r.privacyUrl !== undefined
+            ? { privacyUrl: site(r.privacyUrl).href }
+            : {}),
+          regions,
+          purposes: list(r.purposes),
+          expiresInDays: days(r.expiresInDays),
+        };
+      })
+      .filter((r) => r.regions.length),
   };
 }
 async function body(req) {
@@ -131,11 +170,11 @@ export async function api(req, env) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access')",
           "table",
         ).first();
-        check(ready?.n === 16, 503);
-        return reply({ status: "ready", version: "1.0.0" });
+        check(ready?.n === 26, 503);
+        return reply({ status: "ready", version: "1.1.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -144,7 +183,7 @@ export async function api(req, env) {
     if (monitor && method === "POST") {
       const id = monitor[1];
       const project = await db(
-        "SELECT revision,config FROM projects WHERE id=?",
+        "SELECT revision,config FROM projects WHERE id=? AND EXISTS(SELECT 1 FROM workspaces WHERE workspaces.id=projects.owner)",
         id,
       ).first();
       check(project && env.SIGNING_KEY?.length >= 32, 401);
@@ -170,7 +209,7 @@ export async function api(req, env) {
     if (pub) {
       const id = pub[1];
       const row = await db(
-        "SELECT config,revision FROM projects WHERE id=?",
+        "SELECT config,revision FROM projects WHERE id=? AND EXISTS(SELECT 1 FROM workspaces WHERE workspaces.id=projects.owner)",
         id,
       ).first();
       check(row, 404);
@@ -190,17 +229,30 @@ export async function api(req, env) {
       });
       if (method === "OPTIONS")
         return new Response(null, { status: 204, headers });
-      const region = [req.cf?.country, req.cf?.regionCode]
-        .filter(Boolean)
-        .join("-");
+      const region = req.cf?.country
+        ? [req.cf.country, req.cf.regionCode].filter(Boolean).join("-")
+        : env.TRUST_REGION_HEADER === "true"
+          ? req.headers.get("x-consentui-region") || ""
+          : "";
+      const gpcSignal = req.headers.get("sec-gpc") === "1";
       const policy = resolvePolicy(c, region);
       const policyVersion = [
         row.revision,
         policy.expiresInDays,
         ...policy.purposes,
+        ...(policy.ruleId ? ["r" + policy.ruleId] : []),
+        ...(policy.saleOptOut ? ["optout"] : []),
       ].join(".");
       if (method === "GET")
-        return reply({ ...c, rules: undefined, ...policy, policyVersion });
+        return reply({
+          ...c,
+          rules: undefined,
+          retentionDays: undefined,
+          environment: undefined,
+          ...policy,
+          policyVersion,
+          gpcSignal,
+        });
       check(method === "POST", 405);
       const d = await body(req);
       check(d.policyVersion === policyVersion, 409);
@@ -215,12 +267,14 @@ export async function api(req, env) {
         );
         choice[p] = d.choice[p];
       }
-      check(!(choice.marketing && d.gpc));
+      check(!(choice.marketing && (d.gpc || gpcSignal)));
       check(env.SIGNING_KEY?.length >= 32, 503);
       const created = Date.now();
       const locale = one(
-        d.locale ?? c.locale,
-        c.locale === "auto" ? Object.keys(translations) : [c.locale],
+        d.locale ?? policy.locale ?? c.locale,
+        (policy.locale ?? c.locale) === "auto"
+          ? Object.keys(translations)
+          : [policy.locale ?? c.locale],
       );
       const noticeHash = await digest(row.config);
       const decisionId = d.decisionId ?? crypto.randomUUID();
@@ -240,7 +294,7 @@ export async function api(req, env) {
         locale,
         noticeHash,
         choice,
-        gpc: d.gpc,
+        gpc: d.gpc || gpcSignal,
       });
       const signature = await sign(payload, env.SIGNING_KEY);
       const inserted = await db(
@@ -276,7 +330,7 @@ export async function api(req, env) {
     if (path.startsWith("/api/auth/"))
       return reply(await account({ req, env, path, db, body, digest, token }));
     check(token, 401);
-    const workspace = token.startsWith("cu_")
+    let workspace = token.startsWith("cu_")
       ? await db(
           "SELECT p.owner AS id FROM sessions s JOIN passkeys p ON p.id=s.credential JOIN workspaces w ON w.id=p.owner WHERE token_hash=? AND expires>? AND origin=?",
           await digest(token),
@@ -287,6 +341,21 @@ export async function api(req, env) {
           "SELECT id FROM workspaces WHERE key_hash=?",
           await digest(token),
         ).first();
+    const access = await govern({
+      db,
+      env,
+      req,
+      path,
+      method,
+      body,
+      token,
+      digest,
+      check,
+      reply,
+      workspace,
+    });
+    if (access instanceof Response) return access;
+    if (access?.id) workspace = access;
     check(workspace, 401);
     const owner = workspace.id;
     if (path === "/api/billing" || path === "/api/billing/portal") {
@@ -301,6 +370,17 @@ export async function api(req, env) {
           env.PUBLIC_URL || url.origin,
         ),
       );
+    }
+    if (path === "/api/overview" && method === "GET") {
+      const { results } = await db(
+        `SELECT p.id, p.revision, strftime('%Y-%m-%d',r.created/1000,'unixepoch') AS day,
+      COUNT(r.seq) AS total, SUM(CASE WHEN json_extract(r.payload,'$.choice.analytics') OR json_extract(r.payload,'$.choice.marketing') OR json_extract(r.payload,'$.choice.replay') OR json_extract(r.payload,'$.choice.preferences') THEN 1 ELSE 0 END) AS granted
+      FROM projects p LEFT JOIN receipts r ON r.project=p.id AND r.created>=? AND json_extract(r.payload,'$.revision')=p.revision
+      WHERE p.owner=? GROUP BY p.id,day ORDER BY day DESC`,
+        Date.now() - 30 * 86400000,
+        owner,
+      ).all();
+      return reply(results);
     }
     if (path === "/api/projects") {
       if (method === "GET") {
@@ -324,7 +404,7 @@ export async function api(req, env) {
       return reply({ id, revision: 1, config: c }, 201);
     }
     const match = path.match(
-      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key))?$/,
+      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key|draft))?$/,
     );
     check(match, 404);
     const [, id, action] = match;
@@ -334,6 +414,54 @@ export async function api(req, env) {
       owner,
     ).first();
     check(project, 404);
+    if (action === "draft") {
+      const draft = await db(
+        "SELECT revision,config,updated FROM drafts WHERE project=?",
+        id,
+      ).first();
+      if (method === "GET")
+        return reply(
+          draft ? { ...draft, config: JSON.parse(draft.config) } : null,
+        );
+      check(method === "PUT" || method === "DELETE", 405);
+      const data = await body(req);
+      check(
+        data.revision === project.revision &&
+          data.updated === (draft?.updated ?? null),
+        409,
+      );
+      if (method === "DELETE") {
+        check(
+          await db(
+            "DELETE FROM drafts WHERE project=? AND updated=? AND EXISTS(SELECT 1 FROM projects WHERE id=? AND owner=? AND revision=?) RETURNING project",
+            id,
+            data.updated,
+            id,
+            owner,
+            data.revision,
+          ).first(),
+          409,
+        );
+        return reply({ deleted: true });
+      }
+      const c = config(data.config);
+      const saved = await db(
+        `INSERT INTO drafts(project,revision,config,updated) SELECT id,revision,?,? FROM projects
+        WHERE id=? AND owner=? AND revision=? AND (? IS NULL OR EXISTS(SELECT 1 FROM drafts WHERE project=? AND updated=?))
+        ON CONFLICT(project) DO UPDATE SET revision=excluded.revision, config=excluded.config,updated=excluded.updated WHERE drafts.updated=? RETURNING updated`,
+        JSON.stringify(c),
+        Math.max(Date.now(), (data.updated ?? 0) + 1),
+        id,
+        owner,
+        data.revision,
+        data.updated,
+        id,
+        data.updated,
+        data.updated,
+      ).first();
+      check(saved, 409);
+      return reply(saved);
+    }
     if (action === "monitor-key" && method === "GET") {
       check(env.SIGNING_KEY?.length >= 32, 503);
       return reply({

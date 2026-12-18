@@ -1,3 +1,4 @@
+import { extraLocales } from "./extra-locales.js";
 import type { Purpose } from "./core.js";
 export type Messages = Record<
   | Purpose
@@ -14,6 +15,23 @@ export type Messages = Record<
   string
 >;
 export const translations = {
+  ...extraLocales,
+  "pt-BR": {
+    title: "Sua privacidade",
+    intro: "Podemos usar cookies e ferramentas de rastreamento opcionais?",
+    accept: "Aceitar tudo",
+    reject: "Recusar tudo",
+    edit: "Personalizar",
+    save: "Salvar escolhas",
+    settings: "Privacidade",
+    policy: "Política de privacidade",
+    cancel: "Cancelar",
+    analytics: "Análise — medir visitas e uso de recursos",
+    replay: "Gravação da sessão — registrar a tela e interações",
+    preferences: "Preferências — lembrar suas configurações",
+    marketing: "Marketing — personalizar anúncios e medir campanhas",
+    locked: "O Global Privacy Control bloqueia o marketing.",
+  },
   en: {
     title: "Your privacy",
     intro: "May we use optional cookies and tracking tools?",
@@ -135,7 +153,11 @@ export function resolveLocale(locale: Locale | "auto" = "en"): Locale {
   if (locale !== "auto")
     return Object.hasOwn(translations, locale) ? locale : "en";
   for (const tag of navigator.languages) {
+    if (/^pt-PT/i.test(tag)) return "pt-PT";
+    if (/^pt(-|$)/i.test(tag)) return "pt-BR";
+    if (/^no(-|$)/i.test(tag)) return "nb";
     if (/^zh-(TW|HK|MO|Hant)/i.test(tag)) return "zh-Hant";
+    if (/^zh(-|$)/i.test(tag)) return "zh-Hans";
     const lang = tag.split("-")[0].toLowerCase();
     if (Object.hasOwn(translations, lang)) return lang as Locale;
   }

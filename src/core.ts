@@ -13,6 +13,7 @@ export type Decision = {
   gpc: boolean;
 };
 export type ConsentOptions = {
+  gpcSignal?: boolean;
   policyVersion: string;
   storageKey?: string;
   purposes?: readonly Purpose[];
@@ -49,6 +50,7 @@ export function createConsent(options: ConsentOptions) {
   const lifetime = days * 86400000;
   const scope = purposes.filter((p) => enabled.includes(p)).join(",");
   const gpc = () =>
+    options.gpcSignal === true ||
     (navigator as Navigator & { globalPrivacyControl?: boolean })
       .globalPrivacyControl === true;
   let current = denied;

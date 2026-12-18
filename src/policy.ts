@@ -1,6 +1,9 @@
 import { purposes, type Purpose, type Choice } from "./core.js";
 
 export type RegionalRule = {
+  locale?: import("./messages.js").Locale | "auto";
+  vendors?: string;
+  privacyUrl?: string;
   regions: readonly string[];
   purposes: readonly Purpose[];
   expiresInDays?: number;
@@ -13,7 +16,8 @@ export type Policy = {
 
 /** Region is supplied by the site, never inferred from language. First exact match, then country. */
 export function resolvePolicy(policy: Policy, region = "") {
-  const code = region.toUpperCase();
+  const raw = region.trim().toUpperCase();
+  const code = /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(raw) ? raw : "";
   const find = (value: string) =>
     policy.rules?.find((rule) => rule.regions.includes(value));
   const rule = code && (find(code) ?? find(code.split("-")[0]));
@@ -24,6 +28,15 @@ export function resolvePolicy(policy: Policy, region = "") {
   )
     throw Error("Invalid policy purposes");
   return {
+    ...(rule
+      ? {
+          ruleId: policy.rules!.indexOf(rule) + 1,
+          ...(rule.locale ? { locale: rule.locale } : {}),
+          ...(rule.vendors ? { vendors: rule.vendors } : {}),
+          ...(rule.privacyUrl ? { privacyUrl: rule.privacyUrl } : {}),
+        }
+      : {}),
+    ...(code === "US-CA" ? { saleOptOut: true } : {}),
     purposes: selected.purposes,
     expiresInDays: selected.expiresInDays ?? policy.expiresInDays ?? 180,
   };

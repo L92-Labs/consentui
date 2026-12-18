@@ -145,6 +145,20 @@ export async function account({ req, env, path, db, body, digest, token }) {
     requireValid(result?.verified);
     const credential = result.registrationInfo.credential;
     requireValid(credential.id === response.id);
+    if (linked) {
+      requireValid(
+        await db(
+          "INSERT INTO passkeys SELECT ?,id,?,?,?,NULL FROM workspaces WHERE id=? AND key_hash=? RETURNING id",
+          credential.id,
+          rpID,
+          encode(credential.publicKey),
+          credential.counter,
+          linked,
+          await digest(token),
+        ).first(),
+      );
+      return { ok: true };
+    }
     await db(
       "INSERT INTO passkeys VALUES(?,?,?,?,?,?)",
       credential.id,
@@ -154,7 +168,6 @@ export async function account({ req, env, path, db, body, digest, token }) {
       credential.counter,
       row.recovery_hash,
     ).run();
-    if (linked) return { ok: true };
   }
   const session = "cu_" + random();
   requireValid(

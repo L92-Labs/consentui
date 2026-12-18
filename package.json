@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -15,7 +15,8 @@
     "./react": "./dist/react.js",
     "./style.css": "./dist/style.css",
     "./analytics": "./dist/analytics.js",
-    "./core": "./dist/core.js"
+    "./core": "./dist/core.js",
+    "./tags": "./dist/tags.js"
   },
   "scripts": {
     "build": "tsc && cp src/style.css dist/ && esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/index.js",
@@ -26,8 +27,9 @@
     "audit:site": "node tools/audit.mjs",
     "mcp": "node tools/mcp.mjs",
     "start": "node server/local.mjs",
-    "platform": "npm run demo && cp dist/index.js dist/style.css public/",
-    "monitor": "node tools/monitor.mjs"
+    "platform": "npm run demo && cp dist/index.js dist/style.css public/ && cp dist/tags.js public/",
+    "monitor": "node tools/monitor.mjs",
+    "setup": "node tools/init.mjs"
   },
   "peerDependencies": {
     "react": ">=18"

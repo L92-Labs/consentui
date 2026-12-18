@@ -1,3 +1,4 @@
+import { expireReceipts } from "./retention.mjs";
 import { api } from "./api.mjs";
 export default {
   async fetch(req, env) {
@@ -23,12 +24,10 @@ export default {
     return api(req, env);
   },
   async scheduled(event, env) {
-    for (const table of ["sessions", "challenges"])
+    for (const table of ["sessions", "challenges", "workspace_members"])
       await env.DB.prepare("DELETE FROM " + table + " WHERE expires<=?")
         .bind(event.scheduledTime)
         .run();
-    await env.DB.prepare("DELETE FROM receipts WHERE created<?")
-      .bind(event.scheduledTime - 180 * 86400000)
-      .run();
+    await env.DB.prepare(expireReceipts).bind(event.scheduledTime).run();
   },
 };

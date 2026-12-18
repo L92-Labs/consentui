@@ -1,10 +1,20 @@
-import { mountConsent, purposes } from "./index.js";
+import { mountConsent, purposes, translations } from "./index.js";
 const get = (id) => document.getElementById(id);
+for (const code of Object.keys(translations)) {
+  if (!Array.from(get("lang").options).some((o) => o.value === code))
+    get("lang").add(
+      new Option(
+        new Intl.DisplayNames([code], { type: "language" }).of(code),
+        code,
+      ),
+    );
+}
 const output = document.querySelector("output");
 const controls = [...get("purposes").querySelectorAll("input")];
 const disclosures = {
   en: "Local simulation only. No screen recording.",
   fr: "Simulation locale, sans enregistrement.",
+  "pt-BR": "Simulação local. Nenhuma gravação de tela.",
   de: "Lokale Simulation ohne Bildschirmaufzeichnung.",
   es: "Simulación local sin grabación de pantalla.",
   "zh-Hant": "僅供本機模擬，不會錄製畫面。",
@@ -50,7 +60,7 @@ function mount() {
       purposes: selected,
       storageKey: "consentui-playground",
       policyVersion: "2",
-      vendors: get("vendors").value || disclosures[locale],
+      vendors: get("vendors").value || disclosures[locale] || disclosures.en,
       messages: get("title").value ? { title: get("title").value } : {},
       privacyUrl: "#privacy",
       onChange(choice) {

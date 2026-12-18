@@ -53,7 +53,7 @@ test("scanner and MCP flag pre-consent analytics storage on a local fixture", as
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line).result);
-    expect(results[1].tools).toHaveLength(6);
+    expect(results[1].tools).toHaveLength(8);
     expect(result).not.toContain("never-return-this-value");
     expect(JSON.parse(results[3].content[0].text).issues[0].matches).toContain(
       "Google Analytics",
@@ -66,4 +66,33 @@ test("scanner and MCP flag pre-consent analytics storage on a local fixture", as
     proc.kill();
     server.close();
   }
+});
+
+test("MCP returns market and cookie declarations", async () => {
+  const proc = spawn(process.execPath, ["tools/mcp.mjs"]);
+  let output = "";
+  proc.stdout.on("data", (chunk) => (output += chunk));
+  proc.stdin.end(
+    ["list_markets", "cookie_declaration"]
+      .map((name, id) =>
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id,
+          method: "tools/call",
+          params: { name, arguments: {} },
+        }),
+      )
+      .join("\n") + "\n",
+  );
+  expect((await once(proc, "close"))[0]).toBe(0);
+  const responses = output
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(JSON.parse(line).result.content[0].text));
+  expect(responses[0].length).toBeGreaterThan(0);
+  expect(
+    responses[1].vendors.some(
+      (v) => v.name === "Google Analytics" && v.cookies.includes("_ga"),
+    ),
+  ).toBeTruthy();
 });

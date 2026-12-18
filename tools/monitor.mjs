@@ -1,4 +1,4 @@
-import { audit } from "./audit.mjs";
+import { audit, scanOptions } from "./audit.mjs";
 import { summary } from "../server/monitor.mjs";
 import { pathToFileURL } from "node:url";
 
@@ -9,8 +9,13 @@ export async function monitor(env, scan = audit, request = fetch) {
     env.CONSENTUI_BASE || "https://consentui-beta.loiu92.workers.dev",
   );
   if (
-    base.protocol !== "https:" &&
-    !["localhost", "127.0.0.1"].includes(base.hostname)
+    base.username ||
+    base.password ||
+    (base.protocol !== "https:" &&
+      !(
+        base.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(base.hostname)
+      ))
   )
     throw Error("Use HTTPS for the monitor endpoint");
   if (
@@ -39,6 +44,11 @@ export async function monitor(env, scan = audit, request = fetch) {
         "/style.css",
         "/dashboard.js",
         "/access.js",
+        "/editor.js",
+        "/versions.js",
+        "/governance.js",
+        "/install.js",
+        "/tags.js",
         "/dashboard.css",
         "/monitor.js",
       ].map(async (path) => {
@@ -68,38 +78,68 @@ export async function monitor(env, scan = audit, request = fetch) {
   } catch {
     checks.accounts = false;
   }
-  let report;
+  let sanitized;
   try {
-    const result = await scan(site.href);
-    report = {
-      origin: site.origin,
-      results: result.results.map(({ complete, scenario, matches }) => ({
-        complete,
-        scenario,
-        matches,
-      })),
-    };
+    sanitized = summary(await scan(site.href, scanOptions(env)));
   } catch {
-    report = { origin: site.origin, unavailable: true };
+    // The runner may encounter initialization, navigation or browser errors.
   }
-  const sanitized = summary(report);
-  checks.browser = sanitized?.state === "pass";
+  sanitized ??= summary({ unavailable: true });
+  checks.browser = sanitized.state === "pass";
   if (project) {
-    const res = await call("/api/monitor/" + project, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + env.CONSENTUI_MONITOR_KEY,
-      },
-      body: JSON.stringify(report),
-    });
-    checks.upload = res.status === 201;
+    try {
+      const report =
+        sanitized.state === "unavailable"
+          ? { unavailable: true }
+          : { results: sanitized.checks, newVendors: sanitized.newVendors };
+      const res = await call("/api/monitor/" + project, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + env.CONSENTUI_MONITOR_KEY,
+        },
+        body: JSON.stringify({ origin: site.origin, ...report }),
+      });
+      checks.upload = res.status === 201;
+    } catch {
+      checks.upload = false;
+    }
   }
-  return {
-    checks,
-    report: sanitized,
-    ok: Object.values(checks).every(Boolean),
-  };
+  const failed = Object.keys(checks).filter((check) => !checks[check]);
+  const result = { checks, report: sanitized, ok: failed.length === 0 };
+  if (failed.length && env.CONSENTUI_ALERT_WEBHOOK) {
+    result.notification = (await notifyFailure(
+      env.CONSENTUI_ALERT_WEBHOOK,
+      request,
+      {
+        event: "consentui.monitor.failed",
+        failed,
+        state: sanitized.state,
+        newVendorCount: sanitized.newVendors?.length ?? 0,
+      },
+    ))
+      ? "sent"
+      : "failed";
+  }
+  return result;
+}
+
+async function notifyFailure(endpoint, request, payload) {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:" || url.username || url.password || url.hash)
+      return false;
+    const res = await request(url, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 if (
   process.argv[1] &&

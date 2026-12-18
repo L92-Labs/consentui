@@ -1,0 +1,30 @@
+export type Brand = {
+  accent: string;
+  radius: number;
+  font: "system" | "serif" | "mono";
+  logo?: string;
+  layout: "panel" | "bar";
+};
+export function contrastWithWhite(hex: string) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return 0;
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4));
+  return 1.05 / (0.05 + 0.2126 * r + 0.7152 * g + 0.0722 * b);
+}
+export function validBrand(b: Brand) {
+  return (
+    !!b &&
+    typeof b.accent === "string" &&
+    contrastWithWhite(b.accent) >= 4.5 &&
+    Number.isInteger(b.radius) &&
+    b.radius >= 0 &&
+    b.radius <= 32 &&
+    ["system", "serif", "mono"].includes(b.font) &&
+    ["panel", "bar"].includes(b.layout) &&
+    (b.logo === undefined ||
+      (typeof b.logo === "string" &&
+        /^\/[a-zA-Z0-9_.\/-]{1,250}$/.test(b.logo) &&
+        !b.logo.startsWith("//")))
+  );
+}
