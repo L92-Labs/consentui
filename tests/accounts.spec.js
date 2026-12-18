@@ -48,6 +48,7 @@ test("signup, session isolation, replay, sign-out, recovery and revocation", asy
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto(base);
     await page.click("#signup");
+    await expect(page.locator("#recovery")).toBeVisible();
     const recovery = await page.inputValue("#recovery");
     expect(recovery).toMatch(/^[0-9a-f]{64}$/);
     expect((await projects(recovery)).status()).toBe(401);
@@ -202,11 +203,13 @@ test("failed enrollment clears backup and redirects users to recovery", async ({
     );
     await page.goto(base);
     await page.click("#signup");
+    await expect(page.locator("#recovery")).toBeVisible();
     const old = await page.inputValue("#recovery");
     await page.click("#finish");
     await expect(page.locator("#recovery")).toHaveValue("");
     await expect(page.locator("#status")).toContainText("saved key");
     await page.click("#signup");
+    await expect(page.locator("#recovery")).toBeVisible();
     expect(await page.inputValue("#recovery")).not.toBe(old);
   } finally {
     server.close();
