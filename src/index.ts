@@ -134,3 +134,4 @@ export function mountConsent(
     },
   };
 }
+export * from "./policy.js";

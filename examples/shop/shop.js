@@ -1,4 +1,4 @@
-import { mountConsent } from "./index.js";
+import { mountConsent, googleConsent } from "./index.js";
 const get = (id) => document.getElementById(id);
 const panel = get("panel");
 const content = get("content");
@@ -6,17 +6,13 @@ const bag = [];
 const events = [];
 let replayActions = 0;
 const storageKey = "fold-press-demo";
-const signals = {
-  analytics_storage: "denied",
-  ad_storage: "denied",
-  ad_user_data: "denied",
-  ad_personalization: "denied",
-};
+let signals;
 window.dataLayer = [];
 function gtag() {
+  signals = arguments[2];
   window.dataLayer.push(arguments);
 }
-gtag("consent", "default", { ...signals });
+const updateSignals = googleConsent(gtag);
 const consent = mountConsent({
   policyVersion: "1",
   storageKey,
@@ -24,8 +20,7 @@ const consent = mountConsent({
   vendors:
     "This demo counts shop actions locally. Replay is simulated. No data goes to analytics providers.",
   onChange(choice) {
-    signals.analytics_storage = choice.analytics ? "granted" : "denied";
-    gtag("consent", "update", { ...signals });
+    updateSignals(choice);
     if (!choice.analytics) events.length = 0;
     if (!choice.replay) replayActions = 0;
     if (panel.open && get("change")) inspect();

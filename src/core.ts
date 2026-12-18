@@ -6,11 +6,18 @@ export const purposes = [
 ] as const;
 export type Purpose = (typeof purposes)[number];
 export type Choice = Readonly<Record<Purpose, boolean>>;
+export type Decision = {
+  choice: Choice;
+  policyVersion: string;
+  time: number;
+  gpc: boolean;
+};
 export type ConsentOptions = {
   policyVersion: string;
   storageKey?: string;
   purposes?: readonly Purpose[];
   expiresInDays?: number;
+  onDecision?: (decision: Decision) => void;
   onChange: (choice: Choice) => void;
 };
 const denied: Choice = Object.freeze({
@@ -114,7 +121,16 @@ export function createConsent(options: ConsentOptions) {
     const choice = normalize(input);
     const time = Date.now();
     persist(choice, time);
-    apply(choice, time);
+    try {
+      apply(choice, time);
+    } finally {
+      options.onDecision?.({
+        choice,
+        policyVersion: version,
+        time,
+        gpc: gpc(),
+      });
+    }
   }
   function sync(event: StorageEvent) {
     if (event.key === key || event.key === null) refresh();

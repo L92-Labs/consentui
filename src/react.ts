@@ -5,6 +5,7 @@ import { mountConsent, type Options } from "./index.js";
 export function ConsentUI(props: Options) {
   const {
     onChange,
+    onDecision,
     policyVersion,
     privacyUrl,
     vendors,
@@ -20,6 +21,7 @@ export function ConsentUI(props: Options) {
   useEffect(() => {
     const instance = mountConsent({
       onChange,
+      onDecision,
       policyVersion,
       privacyUrl,
       vendors,
@@ -34,6 +36,7 @@ export function ConsentUI(props: Options) {
     return instance.destroy;
   }, [
     onChange,
+    onDecision,
     policyVersion,
     privacyUrl,
     vendors,

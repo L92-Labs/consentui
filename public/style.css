@@ -1,0 +1,141 @@
+.consentui {
+  color-scheme: light dark;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  --cu-bg: light-dark(#fff, #19231f);
+  --cu-fg: light-dark(#162b25, #eff9f4);
+  --cu-line: light-dark(#c3d2ca, #52665c);
+  --cu-accent: light-dark(#12634b, #9be6c8);
+}
+.consentui [hidden] {
+  display: none !important;
+}
+.consentui > button,
+.consentui dialog {
+  position: fixed;
+  inset: auto auto 1rem 1rem;
+  z-index: 2147483646;
+  margin: 0;
+  background: var(--cu-bg);
+  color: var(--cu-fg);
+  border: 1px solid var(--cu-line);
+  box-shadow: 0 8px 36px #102b221c;
+  border-radius: 1rem;
+}
+.consentui dialog {
+  box-sizing: border-box;
+  width: min(29rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.4rem;
+  font: inherit;
+}
+.consentui strong {
+  font-size: 1.25rem;
+}
+.consentui p {
+  margin: 0.5rem 0;
+}
+.consentui a {
+  color: var(--cu-accent);
+  text-decoration: underline;
+}
+.consentui label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+.consentui input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  accent-color: var(--cu-accent);
+}
+.consentui .cu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.consentui button {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.65rem 0.85rem;
+  background: var(--cu-bg);
+  color: var(--cu-fg);
+  border: 1px solid var(--cu-line);
+  border-radius: 0.65rem;
+}
+.consentui .cu-actions button:nth-child(-n + 2) {
+  background: var(--cu-fg);
+  color: var(--cu-bg);
+}
+.consentui .cu-actions button:nth-child(n + 3) {
+  grid-column: 1/-1;
+}
+.consentui button:hover {
+  border-color: var(--cu-accent);
+}
+.consentui :focus-visible {
+  outline: 3px solid var(--cu-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 380px) {
+  .consentui .cu-actions {
+    grid-template-columns: 1fr;
+  }
+}
+.consentui[data-theme="dark"] {
+  color-scheme: dark;
+}
+.consentui[data-theme="light"] {
+  color-scheme: light;
+}
+.consentui[data-position="right"] > :is(dialog, button) {
+  left: auto;
+  right: 1rem;
+}
+.consentui[data-position="center"] > :is(dialog, button) {
+  inset-inline: 0;
+  margin-inline: auto;
+}
+.consentui dialog {
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.consentui .cu-fields {
+  margin-top: 1rem;
+  border-top: 1px solid var(--cu-line);
+}
+.consentui .cu-fields label {
+  margin: 0;
+  cursor: pointer;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--cu-line);
+  font-size: 0.94em;
+}
+.consentui .cu-fields input {
+  margin: 0.12rem 0 0;
+}
+.consentui .cu-fields label:has(:disabled) {
+  cursor: not-allowed;
+}
+.consentui .cu-actions button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.consentui .cu-actions .cu-cancel {
+  border: 0;
+  text-decoration: underline;
+  font-weight: 400;
+}
+.consentui .cu-notice {
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.consentui > button {
+  width: fit-content;
+}

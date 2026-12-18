@@ -134,3 +134,15 @@ test("GPC overrides a saved grant and persists the restriction", async ({
     ),
   ).toBe(false);
 });
+
+test("builder escapes HTML from custom notices", async ({ page }) => {
+  await page.locator(".builder summary").click();
+  await page.fill("#title", '</script><script>alert("bad")</script>');
+  await page.locator("#title").blur();
+  expect(await page.locator("#snippet").textContent()).not.toContain(
+    "<script>alert",
+  );
+  await expect(page.locator(".consentui strong")).toHaveText(
+    '</script><script>alert("bad")</script>',
+  );
+});

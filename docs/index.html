@@ -20,6 +20,7 @@
     >
     <nav>
       <a href="https://consent-demo.loiu92.com/">Print shop ↗</a
+      ><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a
       ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a>
     </nav>
   </header>
@@ -58,6 +59,32 @@
           >
           <label><input type="checkbox" value="marketing" /> Marketing</label>
         </fieldset>
+        <details class="builder">
+          <summary>Customize the notice</summary>
+          <label
+            >Heading<input
+              id="title"
+              maxlength="70"
+              placeholder="Default translation"
+          /></label>
+          <label
+            >Vendor disclosure<input
+              id="vendors"
+              maxlength="300"
+              placeholder="Who uses the data, and why?"
+          /></label>
+          <label>Privacy policy URL<input id="url" value="/privacy" /></label>
+          <label
+            >Position<select id="position">
+              <option>left</option>
+              <option>right</option>
+              <option>center</option>
+            </select></label
+          >
+          <label
+            >Button color<input type="color" id="ink" value="#163b30"
+          /></label>
+        </details>
         <div id="stage"></div>
       </div>
       <div class="inspect">

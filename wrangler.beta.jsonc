@@ -1,0 +1,26 @@
+{
+  "name": "consentui-beta",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "consentui-beta",
+      "database_id": "51cec28d-b4a8-4792-ad1f-542a55f28053",
+    },
+  ],
+  "triggers": { "crons": ["15 3 * * *"] },
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "8093",
+      "simple": { "limit": 60, "period": 60 },
+    },
+  ],
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ConsentUI · Workspace</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/dashboard.css" />
+  <header>
+    <b><i>✓</i> ConsentUI</b>
+    <nav>
+      <a href="https://l92-labs.github.io/consentui/">Playground ↗</a
+      ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a
+      ><button id="logout" hidden>Sign out</button>
+    </nav>
+  </header>
+  <main>
+    <section id="welcome">
+      <small>PRIVATE BETA · 0.8</small>
+      <h1>One place for<br />privacy choices.</h1>
+      <p>
+        Publish notices, test regional rules and review signed consent records
+        across your sites.
+      </p>
+      <form id="login">
+        <label
+          >Workspace key<input
+            id="token"
+            type="password"
+            autocomplete="off"
+            required
+            placeholder="Enter your private access key"
+        /></label>
+        <button class="primary">Open workspace →</button>
+      </form>
+      <button id="sample">Explore a sample project</button>
+    </section>
+    <p role="status" id="status"></p>
+    <div id="app" hidden>
+      <div class="top">
+        <div>
+          <small id="plan">WORKSPACE</small>
+          <h1>Projects</h1>
+        </div>
+        <button id="upgrade" hidden>Try Pro in sandbox ↗</button>
+      </div>
+      <div class="layout">
+        <aside>
+          <button id="new">＋ New project</button>
+          <div id="projects"></div>
+        </aside>
+        <section class="card">
+          <nav id="tabs">
+            <button data-tab="settings" class="selected">Notice</button
+            ><button data-tab="install">Install</button
+            ><button data-tab="audit">Records</button>
+          </nav>
+          <form id="settings">
+            <div class="pair">
+              <label
+                >Project name<input
+                  name="name"
+                  required
+                  maxlength="80" /></label
+              ><label
+                >Site origin<input
+                  name="origin"
+                  type="url"
+                  placeholder="https://example.com"
+                  required
+              /></label>
+            </div>
+            <label
+              >Privacy policy URL<input name="privacyUrl" type="url" required
+            /></label>
+            <label
+              >Vendor disclosure<textarea
+                name="vendors"
+                rows="3"
+                required
+                maxlength="800"
+              ></textarea>
+            </label>
+            <fieldset>
+              <legend>Optional purposes</legend>
+              <div id="purposes"></div>
+            </fieldset>
+            <div class="pair">
+              <label>Language<select name="locale"></select></label
+              ><label
+                >Remember for (days)<input
+                  name="expiresInDays"
+                  type="number"
+                  min="1"
+                  max="3650"
+                  required
+              /></label>
+            </div>
+            <div class="pair">
+              <label
+                >Appearance<select name="theme">
+                  <option>auto</option>
+                  <option>dark</option>
+                  <option>light</option>
+                </select></label
+              >
+              <label
+                >Placement<select name="position">
+                  <option>left</option>
+                  <option>center</option>
+                  <option>right</option>
+                </select></label
+              >
+            </div>
+            <details>
+              <summary>Regional overrides</summary>
+              <p>
+                Exact subdivision first, then country. Missing regions use the
+                default notice. All purposes require opt-in.
+              </p>
+              <label
+                >Rules (JSON)<textarea name="rules" rows="5"></textarea>
+              </label>
+              <button type="button" id="example">Insert example</button>
+              <label
+                >Preview region<input id="region" placeholder="US-CA"
+              /></label>
+            </details>
+            <div class="buttons">
+              <button id="preview" type="button">Preview notice</button
+              ><button class="primary" id="save">Publish notice</button>
+            </div>
+          </form>
+          <div id="install" hidden>
+            <h2>Installation</h2>
+            <p>
+              Keep optional services off until granted. Replace the callback
+              with your own start and stop logic.
+            </p>
+            <pre id="code"></pre>
+            <button id="copy">Copy snippet</button>
+          </div>
+          <div id="audit" hidden>
+            <h2>Consent records</h2>
+            <p>
+              Anonymous submissions, newest first. Signatures verify stored
+              content. They do not verify visitor identity.
+            </p>
+            <button id="export">Export loaded JSON</button>
+            <button id="history">Notice history</button>
+            <div id="rows"></div>
+            <button id="more">Load older</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/dashboard.js"></script>
+</html>

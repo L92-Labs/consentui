@@ -5,7 +5,13 @@
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, seven languages. No runtime dependencies in the core. No telemetry.
 
-**Preview 0.2.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**Preview 0.8.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+
+## Hosted beta and self-hosting
+
+[Open the workspace](https://consentui-beta.loiu92.workers.dev/) or select **Explore a sample project** without a key. The [operator guide](PLATFORM.md) covers Docker, the SQLite API, Cloudflare, versioned notices, HMAC receipts, regional rules, tracker audits and MCP.
+
+Install the SDK from the [GitHub prerelease](https://github.com/L92-Labs/consentui/releases/tag/v0.8.0). The full source checkout also includes the dashboard and scanner.
 
 ## Install without a build tool
 
@@ -13,7 +19,7 @@ Open the [configuration playground](https://l92-labs.github.io/consentui/), sele
 
 ## Install from source
 
-Use Node 22+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-0.2.0.tgz`. No npm release or hosted service required.
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-0.8.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 
@@ -131,7 +137,7 @@ npm test
 ```
 
 Tests use intercepted requests and provider doubles. No vendor credentials needed.
-Run `npm run demo` after SDK changes to refresh the static files in `docs/`. The playground runs entirely in the browser.
+Run `npm run platform` after SDK changes to refresh the static files in `docs/` and `public/`. The playground runs entirely in the browser.
 
 ## Fold Press storefront
 

@@ -19,13 +19,16 @@ function snippet() {
     locale: get("lang").value,
     purposes: consent.purposes,
     theme: get("stage").classList.contains("dark") ? "dark" : "light",
-    privacyUrl: "/privacy",
-    vendors: "REPLACE WITH YOUR VENDORS AND PURPOSES",
+    privacyUrl: get("url").value || "/privacy",
+    position: get("position").value,
+    messages: get("title").value ? { title: get("title").value } : {},
+    vendors: get("vendors").value || "REPLACE WITH YOUR VENDORS AND PURPOSES",
   };
   get("snippet").textContent = `<link rel="stylesheet" href="./consentui.css">
+<style>.consentui .cu-actions button:nth-child(-n+2){background:${get("ink").value};color:${contrast()}}</style>
 <script type="module">
   import { mountConsent } from "./consentui.js"
-  const config = ${JSON.stringify(config, null, 2).replaceAll("\n", "\n  ")}
+  const config = ${JSON.stringify(config, null, 2).replaceAll("<", "\\u003c").replaceAll("\n", "\n  ")}
   const consent = mountConsent({
     ...config,
     onChange(choice) {
@@ -47,7 +50,8 @@ function mount() {
       purposes: selected,
       storageKey: "consentui-playground",
       policyVersion: "2",
-      vendors: disclosures[locale],
+      vendors: get("vendors").value || disclosures[locale],
+      messages: get("title").value ? { title: get("title").value } : {},
       privacyUrl: "#privacy",
       onChange(choice) {
         for (const key of purposes) {
@@ -67,6 +71,10 @@ function mount() {
   get("stage").querySelector("a").onclick = () => {
     get("privacy").open = true;
   };
+  for (const b of rootButtons()) {
+    b.style.background = get("ink").value;
+    b.style.color = contrast();
+  }
   snippet();
 }
 get("send").onclick = () => {
@@ -98,3 +106,22 @@ get("copy").onclick = async () => {
 get("purposes").onchange = get("lang").onchange = mount;
 get("reset").onclick = () => consent.reset();
 mount();
+
+function rootButtons() {
+  return get("stage").querySelectorAll(".cu-actions button:nth-child(-n+2)");
+}
+function contrast() {
+  const linear = get("ink")
+    .value.slice(1)
+    .match(/../g)
+    .map((x) => parseInt(x, 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722 > 0.179
+    ? "black"
+    : "white";
+}
+document.querySelector(".builder").onchange = () => {
+  const custom = !get("stage").querySelector(".cu-fields").hidden;
+  mount();
+  if (custom || consent.hasChoice()) consent.open();
+};
