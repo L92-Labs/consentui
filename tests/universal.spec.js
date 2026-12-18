@@ -136,11 +136,16 @@ test("Studio reorder, dark mode and constrained preview remain keyboard accessib
       "name",
       "replay",
     );
+    await expect(page.locator("#purposes input").first()).toBeFocused();
     await page.selectOption("#viewport", "375");
     await page.click("#preview");
     expect(
       (await page.locator(".screen dialog").boundingBox()).width,
     ).toBeLessThanOrEqual(375);
+    const actions = page.locator(".screen .cu-actions button");
+    expect((await actions.nth(1).boundingBox()).y).toBeGreaterThan(
+      (await actions.first().boundingBox()).y,
+    );
     await page.getByText("Customize", { exact: true }).click();
     await expect(page.locator(".cu-fields input").first()).toBeFocused();
     await page.keyboard.press("Escape");

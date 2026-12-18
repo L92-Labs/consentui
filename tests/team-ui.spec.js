@@ -65,6 +65,10 @@ test("Workspace tools support keyboard navigation, private keys and narrow scree
     );
     await button("Review submitted notice").click();
     await expect(panel.getByText("No pending proposal.")).toBeVisible();
+    await panel.getByLabel("Copy name").fill("Staging copy");
+    await button("Duplicate project").click();
+    await expect(page.locator("#projects")).toContainText("Staging copy");
+    await expect(page.locator("#projectCount")).toHaveText("2");
     await page.setViewportSize({ width: 320, height: 720 });
     await page.click("#night");
     for (const name of [
@@ -88,6 +92,7 @@ test("Workspace tools support keyboard navigation, private keys and narrow scree
     await page.keyboard.press("Space");
     await button("Issue scoped key").click();
     await expect(panel.getByLabel("Copy key now")).toBeFocused();
+    await expect(panel.getByLabel("Key name")).toBeDisabled();
     await fits();
     await button("Hide and refresh keys").click();
     await expect(panel.getByLabel("Copy key now")).toHaveCount(0);

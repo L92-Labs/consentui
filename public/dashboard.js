@@ -26,26 +26,6 @@ let key = "",
   records = [],
   sample = false;
 let workspace = "";
-const scheme = matchMedia("(prefers-color-scheme: dark)");
-function theme(dark, save) {
-  document.body.classList.toggle("night", dark);
-  document.documentElement.style.colorScheme = dark ? "dark" : "light";
-  $("night").setAttribute("aria-pressed", String(dark));
-  if (save)
-    try {
-      localStorage.setItem("consentui-theme", dark ? "dark" : "light");
-    } catch {}
-}
-theme(document.body.classList.contains("night"));
-$("night").onclick = () =>
-  theme(!document.body.classList.contains("night"), true);
-scheme.addEventListener("change", (e) => {
-  let saved = null;
-  try {
-    saved = localStorage.getItem("consentui-theme");
-  } catch {}
-  if (!saved) theme(e.matches);
-});
 const titles = {
   overview: "Overview",
   projects: "Projects",
@@ -112,6 +92,212 @@ function openProject(project, section) {
 for (const b of $("views").children)
   b.onclick = run(() => view(b.dataset.view, true));
 const recordHelp = $("recordHelp").textContent;
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function icon(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "i");
+  s.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + name);
+  s.append(use);
+  return s;
+}
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+// ---------- Editor chrome: save state, live glance, counters ----------
+function setDirty(value) {
+  dirty = value;
+  saveState();
+  glance();
+}
+function saveState() {
+  const state = $("saveState");
+  state.textContent = sample
+    ? dirty
+      ? "Unsaved · stays in this tab"
+      : "Sample · nothing leaves this tab"
+    : !current
+      ? "New project · not published yet"
+      : dirty
+        ? "Unpublished changes"
+        : "Live · revision " + current.revision;
+  state.dataset.state = !current || dirty ? "pending" : "clean";
+}
+function rulesCount() {
+  try {
+    const rows = JSON.parse(field("rules").value || "[]");
+    return Array.isArray(rows) ? rows.length : null;
+  } catch {
+    return null;
+  }
+}
+function glance() {
+  const on = [...$("purposes").querySelectorAll("input:checked")].map(
+    (i) => purposeCopy[i.name]?.[0] || i.name,
+  );
+  $("gPurposes").replaceChildren(
+    ...(on.length
+      ? on.map((name) => el("span", name, "g-chip"))
+      : [el("span", "None selected", "g-none")]),
+  );
+  $("gLocale").textContent =
+    field("locale").selectedOptions[0]?.textContent.split(" · ")[0] || "—";
+  const days = Number(field("expiresInDays").value);
+  $("gExpiry").textContent = days
+    ? days + (days === 1 ? " day" : " days")
+    : "—";
+  const rules = rulesCount();
+  $("gRules").textContent =
+    rules === null
+      ? "Check the rules JSON"
+      : rules
+        ? rules + (rules === 1 ? " market rule" : " market rules")
+        : "Default notice everywhere";
+  $("ruleCount").textContent = rules ? String(rules) : "";
+  const screen = $("gScreen");
+  screen.dataset.position = field("position").value || "left";
+  screen.dataset.layout = $("layout").value || "panel";
+  screen.dataset.theme = field("theme").value || "auto";
+  const notice = $("gNotice");
+  notice.style.setProperty("--g-accent", $("accent").value || "#173e32");
+  notice.style.setProperty(
+    "--g-radius",
+    Math.round(Number($("radius").value || 16) * 0.45) + "px",
+  );
+  $("swatchDot").style.backgroundColor = $("accent").value || "#173e32";
+  const length = field("vendors").value.length;
+  $("vendorCount").textContent = length + " / 800";
+  $("vendorCount").dataset.near = String(length > 720);
+}
+form.addEventListener("change", glance);
+
+// ---------- Project rail ----------
+function renderRail(project) {
+  const list = $("projects");
+  $("projectFilter").hidden = projects.length < 6;
+  if ($("projectFilter").hidden) $("projectQuery").value = "";
+  const query = $("projectQuery").value.trim().toLowerCase();
+  $("projectCount").textContent = projects.length
+    ? String(projects.length)
+    : "";
+  list.replaceChildren();
+  if (!project) {
+    const draft = el("button", null, "proj selected draft");
+    draft.type = "button";
+    draft.setAttribute("aria-current", "true");
+    const mark = el("span", null, "proj-mark");
+    mark.append(icon("plus"));
+    const text = el("span", null, "proj-text");
+    text.append(
+      el("b", field("name").value || "New project"),
+      el("small", "Not published yet"),
+    );
+    draft.append(mark, text);
+    draft.onclick = () => field("name").focus();
+    list.append(draft);
+  }
+  let shownCount = 0;
+  for (const item of projects) {
+    const { name, origin, environment } = item.config;
+    if (query && !(name + " " + origin).toLowerCase().includes(query)) continue;
+    shownCount++;
+    const b = el("button", null, "proj");
+    b.type = "button";
+    b.classList.toggle("selected", item.id === project?.id);
+    if (item.id === project?.id) b.setAttribute("aria-current", "true");
+    const mark = el("span", (name.trim()[0] || "·").toUpperCase(), "proj-mark");
+    mark.setAttribute("aria-hidden", "true");
+    let host = origin;
+    try {
+      host = new URL(origin).host;
+    } catch {}
+    const text = el("span", null, "proj-text");
+    text.append(el("b", name), el("small", host + " · v" + item.revision));
+    b.append(mark, text);
+    if (environment === "staging") b.append(el("span", "Staging", "tag warn"));
+    b.onclick = () => switchProject(item);
+    list.append(b);
+  }
+  if (query && !shownCount) list.append(el("p", "No sites match.", "hint"));
+}
+$("projectQuery").oninput = () => renderRail(current);
+$("projectQuery").onkeydown = (e) => {
+  if (e.key === "Escape" && $("projectQuery").value) {
+    e.stopPropagation();
+    $("projectQuery").value = "";
+    renderRail(current);
+  }
+};
+function pill(text, tone, id) {
+  const p = el("span", null, "pill" + (tone ? " " + tone : ""));
+  p.append(el("i"), text);
+  if (id) p.id = id;
+  return p;
+}
+function header(project) {
+  $("siteMark").replaceChildren(
+    project
+      ? (project.config.name.trim()[0] || "·").toUpperCase()
+      : icon("plus"),
+  );
+  const box = $("projectState");
+  box.replaceChildren();
+  if (!project) return box.append(pill("Draft", "pending"));
+  if (sample)
+    return box.append(
+      pill("Sample", "pending"),
+      pill("Revision " + project.revision),
+    );
+  const staging = project.config.environment === "staging";
+  box.append(
+    pill(staging ? "Staging" : "Production", staging ? "warn" : "ok"),
+    pill("Revision " + project.revision),
+  );
+}
+
+// ---------- Section jump nav with scroll tracking ----------
+$("jump").onclick = (e) => {
+  const link = e.target.closest("a");
+  if (!link) return;
+  e.preventDefault();
+  const target = document.querySelector(link.getAttribute("href"));
+  if (!target || target.hidden) return;
+  if (target.tagName === "DETAILS") target.open = true;
+  target.scrollIntoView({
+    behavior: calm.matches ? "auto" : "smooth",
+    block: "start",
+  });
+  const focusable =
+    target.tagName === "DETAILS" ? target.querySelector("summary") : target;
+  if (focusable === target) target.tabIndex = -1;
+  focusable.focus({ preventScroll: true });
+};
+if ("IntersectionObserver" in window) {
+  const links = [...$("jump").children];
+  const spy = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        for (const a of links)
+          if (a.getAttribute("href") === "#" + entry.target.id)
+            a.setAttribute("aria-current", "true");
+          else a.removeAttribute("aria-current");
+      }
+    },
+    { rootMargin: "-18% 0px -70% 0px" },
+  );
+  queueMicrotask(() => {
+    for (const a of links) {
+      const target = document.querySelector(a.getAttribute("href"));
+      if (target) spy.observe(target);
+    }
+  });
+}
 let dirty = false,
   requestId = 0,
   snapshot;
@@ -174,6 +360,14 @@ function guide() {
             ];
   for (const [i, id] of ["step", "guideTitle", "guideText", "next"].entries())
     $(id).textContent = item[i];
+  const [, now, total] = /(\d+) of (\d+)/.exec(item[0]) || [0, 4, 3];
+  $("steps").replaceChildren(
+    ...Array.from({ length: Number(total) }, (_, i) =>
+      el("li", null, i + 1 < now ? "done" : i + 1 == now ? "now" : ""),
+    ),
+  );
+  $("guide").dataset.done = String(Number(now) > Number(total));
+  $("next").append(icon("arrow"));
   $("next").onclick = run(item[4]);
 }
 async function refresh() {
@@ -185,6 +379,13 @@ async function refresh() {
   if (data.revision !== project.revision)
     throw Error("A newer revision exists. Reload to retrieve it.");
   snapshot = data;
+  const receipts = data.latest
+    ? data.granted && data.denied
+      ? pill("Both paths received", "ok", "pillReceipts")
+      : pill("Receiving receipts", "ok", "pillReceipts")
+    : pill("No receipts yet", "pending", "pillReceipts");
+  $("pillReceipts")?.remove();
+  $("projectState").append(receipts);
   report(data.insights);
   guide();
   renderChecks(data, project);
@@ -195,10 +396,32 @@ async function refresh() {
       (data.granted ? "Opt-in seen. " : "Awaiting opt-in. ") +
       (data.denied ? "Rejection seen." : "Awaiting rejection.")
     : "No signed receipt for this revision yet. Verify the origin and make a new choice.";
+  $("verification").dataset.state = data.latest ? "ok" : "pending";
 }
-function status(s) {
-  $("status").textContent = s;
+// Messages: info by default, errors from run(). Each new message replays
+// the entrance so repeated actions still read as fresh feedback.
+function status(s, tone = "info") {
+  const el = $("status");
+  el.textContent = s;
+  el.dataset.tone = tone;
+  el.classList.remove("fresh");
+  if (s) {
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.setAttribute("aria-label", "Dismiss message");
+    dismiss.textContent = "×";
+    el.append(dismiss);
+    void el.offsetWidth;
+    el.classList.add("fresh");
+  }
 }
+$("status").onclick = (event) => {
+  if (!event.target.closest("button")) return;
+  status("");
+  ($("app").hidden ? $("token") : $("viewTitle")).focus({
+    preventScroll: true,
+  });
+};
 function run(fn) {
   return async (e) => {
     e.preventDefault();
@@ -206,7 +429,7 @@ function run(fn) {
     try {
       await fn(e);
     } catch (error) {
-      status(error.message);
+      status(error.message, "error");
       $("status").scrollIntoView({ block: "nearest" });
     }
   };
@@ -255,7 +478,7 @@ const keys = managePasskeys({
     $("app").inert = $("views").inert = $("logout").inert = pending;
   },
   signedOut: () => {
-    dirty = false;
+    setDirty(false);
     workspaceGeneration++;
     saveTab("");
     key = workspace = "";
@@ -263,7 +486,7 @@ const keys = managePasskeys({
     location.reload();
   },
 });
-const design = editor({ field, run, status, changed: () => (dirty = true) });
+const design = editor({ field, run, status, changed: () => setDirty(true) });
 const resetVersions = versions({
   api,
   run,
@@ -271,8 +494,10 @@ const resetVersions = versions({
   current: () => current,
   read: config,
   load: (c) => {
+    if (publishing)
+      throw Error("Wait for publishing to finish before loading a draft.");
     populate(c);
-    dirty = true;
+    setDirty(true);
   },
 });
 const base = {
@@ -300,15 +525,25 @@ for (const lang of ["auto", ...Object.keys(translations)])
       lang,
     ),
   );
+const purposeCopy = {
+  analytics: ["Analytics", "Visits, traffic sources and feature use"],
+  replay: ["Session replay", "Recordings of how pages are used"],
+  preferences: ["Preferences", "Remembered settings such as language"],
+  marketing: ["Marketing", "Advertising, retargeting and conversions"],
+};
 for (const p of purposes) {
   const label = document.createElement("label"),
     input = document.createElement("input");
   input.type = "checkbox";
   input.name = p;
-  label.append(input, " " + p);
+  label.className = "purpose";
+  const [title, text] = purposeCopy[p] || [p, ""];
+  const copy = el("span", null, "p-text");
+  copy.append(el("b", title), el("small", text));
+  label.append(input, copy);
   $("purposes").append(label);
 }
-const extra = studio(() => (dirty = true));
+const extra = studio(() => setDirty(true));
 $("template").onchange = () => {
   const templates = {
     ga: [
@@ -335,7 +570,7 @@ $("template").onchange = () => {
   }
   field("vendors").value = entry[0];
   for (const p of purposes) field(p).checked = entry[1].includes(p);
-  dirty = true;
+  setDirty(true);
 };
 field("origin").onblur = () => {
   try {
@@ -407,7 +642,7 @@ function populate(source) {
   extra.reset(c);
 }
 function edit(project) {
-  dirty = false;
+  setDirty(false);
   current = project;
   $("templates").hidden = !!project;
   $("scanner").value = "";
@@ -422,27 +657,19 @@ function edit(project) {
   $("command").textContent = "";
   $("projectTitle").textContent = project?.config.name || "New project";
   $("subtitle").textContent = project
-    ? project.config.origin + " · Revision " + project.revision
+    ? project.config.origin
     : "Start with the domain where your notice will appear.";
+  header(project);
+  delete $("tabs").querySelector('[data-tab="monitor"]').dataset.alert;
+  delete $("verification").dataset.state;
   guide();
   preview?.destroy();
   status("");
   resetVersions();
   $("versions").hidden = sample || !project;
   populate(project?.config || base);
-  $("projects").replaceChildren();
-
-  for (const item of projects) {
-    const b = document.createElement("button");
-    b.textContent =
-      item.config.name +
-      " · v" +
-      item.revision +
-      (item.config.environment === "staging" ? " · Staging" : "");
-    b.classList.toggle("selected", item === project);
-    b.onclick = () => switchProject(item);
-    $("projects").append(b);
-  }
+  renderRail(project);
+  $("jump").querySelector('[href="#versions"]').hidden = $("versions").hidden;
   $("save").textContent = sample
     ? "Save in memory"
     : project
@@ -453,6 +680,8 @@ function edit(project) {
       b.dataset.tab !== "settings" &&
       (!project || (sample && b.dataset.tab !== "audit"));
   tab("settings");
+  saveState();
+  glance();
   if (project && !sample)
     refresh().catch((e) => {
       if (current === project) status(e.message);
@@ -469,12 +698,13 @@ function open() {
   $("welcome").hidden = true;
   $("logout").hidden = false;
   $("views").hidden = false;
+  $("shortcuts").parentElement.hidden = false;
   $("projectsNav").hidden = role === "viewer" && !projects.length;
   edit(projects[0]);
 }
 $("logout").onclick = run(async () => {
   if (dirty && !confirm("Discard unsaved changes and sign out?")) return;
-  dirty = false;
+  setDirty(false);
   workspaceGeneration++;
   keys.reset();
   $("app").hidden = true;
@@ -540,7 +770,9 @@ const optionsReady = api("auth/options")
         "Use a recent browser with passkey support to create a workspace, or sign in with a workspace key.",
       );
   })
-  .catch(() => status("Passkey service unavailable. Try your workspace key."));
+  .catch(() =>
+    status("Passkey service unavailable. Try your workspace key.", "warn"),
+  );
 function backup(start) {
   pending = start;
   $("recovery").value = start?.recovery || "";
@@ -552,6 +784,7 @@ let workspaceGeneration = 0;
 async function enter(token, fresh = false) {
   const generation = ++workspaceGeneration;
   key = token;
+  $("projectQuery").value = "";
   projects = await api("projects");
   $("token").value = "";
   const access = await governance({
@@ -560,6 +793,25 @@ async function enter(token, fresh = false) {
     status,
     key,
     workspace,
+    projectsChanged: async (latest) => {
+      if (generation !== workspaceGeneration) return;
+      const selected = latest.find((p) => p.id === current?.id);
+      // Keep the editor's original revision for conflict detection if it has edits.
+      projects = latest.map((p) =>
+        p.id === current?.id && p.revision === current.revision ? current : p,
+      );
+      if (
+        !dirty &&
+        !publishing &&
+        selected &&
+        selected.revision !== current.revision
+      )
+        edit(selected);
+      else if (!current && !dirty && !publishing && projects.length)
+        edit(projects[0]);
+      else renderRail(current);
+      if (shown === "overview" || shown === "decisions") await loadOverview();
+    },
     switchWorkspace: async (id) => {
       if (publishing)
         throw Error(
@@ -691,7 +943,7 @@ $("upgrade").onclick = run(async () => {
 });
 $("new").onclick = () => openProject(null);
 form.addEventListener("input", (e) => {
-  if (!["region", "market"].includes(e.target.id)) dirty = true;
+  if (!["region", "market", "viewport"].includes(e.target.id)) setDirty(true);
 });
 window.addEventListener("beforeunload", (e) => {
   if (dirty) {
@@ -705,16 +957,17 @@ $("copyKey").onclick = run(async () => {
   const { key } = await api("projects/" + project.id + "/monitor-key");
   if (current !== project) return;
   await navigator.clipboard.writeText(key);
-  status("Upload key copied. Store it as a CI secret.");
+  status("Upload key copied. Store it as a CI secret.", "ok");
 });
 $("example").onclick = () => {
-  dirty = true;
   field("rules").value = JSON.stringify(
     [{ regions: ["US-CA"], purposes: ["analytics"], expiresInDays: 90 }],
     null,
     2,
   );
   $("region").value = "US-CA";
+  $("region").dispatchEvent(new Event("input"));
+  setDirty(true);
 };
 $("preview").onclick = run(() => {
   if (!form.reportValidity()) return;
@@ -764,7 +1017,7 @@ form.onsubmit = run(async () => {
     old = current;
   if (old && JSON.stringify(c) === JSON.stringify({ ...base, ...old.config })) {
     status("No changes to publish.");
-    dirty = false;
+    setDirty(false);
     return;
   }
   if (
@@ -773,7 +1026,9 @@ form.onsubmit = run(async () => {
     !confirm("Publish a new version? Returning visitors will be asked again.")
   )
     return;
-  publishing = $("save").disabled = true;
+  publishing = $("save").disabled = form.inert = true;
+  form.setAttribute("aria-busy", "true");
+  $("saveState").textContent = "Publishing…";
   try {
     const result = sample
       ? {
@@ -786,14 +1041,20 @@ form.onsubmit = run(async () => {
           old ? "PUT" : "POST",
           { ...c, revision: old?.revision },
         );
-    projects = [result, ...projects.filter((p) => p !== old)];
+    projects = [
+      result,
+      ...projects.filter((p) => p.id !== result.id && p.id !== old?.id),
+    ];
     edit(result);
     if (!sample) await tab("install");
     status(
       sample ? "Saved until reload." : "Published revision " + result.revision,
+      "ok",
     );
   } finally {
-    publishing = $("save").disabled = false;
+    publishing = $("save").disabled = form.inert = false;
+    form.removeAttribute("aria-busy");
+    saveState();
   }
 });
 async function tab(name) {
@@ -819,23 +1080,107 @@ async function tab(name) {
       : recordHelp;
     if (sample) {
       if (!current?.events?.length)
-        $("rows").textContent = "Use Preview notice to make a sample choice.";
+        $("rows").append(
+          empty(
+            "No sample choices yet",
+            "Use Preview notice to make a sample choice.",
+          ),
+        );
       for (const event of current?.events || []) {
-        const entry = document.createElement("pre");
-        entry.textContent =
-          new Date(event.time).toLocaleString() +
-          " · " +
-          (purposes.filter((p) => event.choice[p]).join(", ") ||
-            "Rejected all");
+        const entry = el("div", null, "record sample");
+        const granted = purposes.filter((p) => event.choice[p]);
+        entry.append(
+          el("time", new Date(event.time).toLocaleString(), "rec-time num"),
+          el("span", " · ", "sr"),
+          choiceChips(granted),
+          el("span", "Unsigned", "badge muted"),
+        );
         $("rows").append(entry);
       }
     } else await more();
   }
 }
 for (const b of $("tabs").children) b.onclick = run(() => tab(b.dataset.tab));
+$("tabs").addEventListener("keydown", (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1, Home: -99, End: 99 }[e.key];
+  if (step === undefined) return;
+  const list = [...$("tabs").children].filter((b) => !b.disabled);
+  const at = list.indexOf(document.activeElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next = list[Math.max(0, Math.min(list.length - 1, at + step))];
+  next.focus();
+  next.click();
+});
+
+const shortcuts = $("shortcuts");
+const bindings = [...document.querySelectorAll("[aria-keyshortcuts]")].map(
+  (button) => [button, button.getAttribute("aria-keyshortcuts")],
+);
+function showShortcuts() {
+  $("keyHints").hidden = !shortcuts.checked;
+  $("new").title = shortcuts.checked ? "New project (N)" : "New project";
+  for (const [button, key] of bindings) {
+    if (shortcuts.checked) button.setAttribute("aria-keyshortcuts", key);
+    else button.removeAttribute("aria-keyshortcuts");
+  }
+}
+try {
+  shortcuts.checked = localStorage.getItem("consentui-shortcuts") !== "off";
+} catch {}
+shortcuts.onchange = () => {
+  showShortcuts();
+  try {
+    localStorage.setItem(
+      "consentui-shortcuts",
+      shortcuts.checked ? "on" : "off",
+    );
+  } catch {}
+};
+showShortcuts();
+// Keep the same number for each view even when permissions hide a button.
+document.addEventListener("keydown", (e) => {
+  if (
+    !shortcuts.checked ||
+    $("app").hidden ||
+    e.defaultPrevented ||
+    e.isComposing ||
+    e.repeat
+  )
+    return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const target = e.target;
+  if (
+    target.closest?.(
+      "input, textarea, select, [contenteditable], dialog, .consentui",
+    ) ||
+    document.querySelector("dialog[open]")
+  )
+    return;
+  if (/^[1-4]$/.test(e.key)) {
+    const nav = $("views").children[Number(e.key) - 1];
+    if (nav && !nav.hidden) {
+      e.preventDefault();
+      nav.click();
+    }
+  } else if (e.key === "n" || e.key === "N") {
+    if ($("new").hidden || $("new").disabled) return;
+    e.preventDefault();
+    $("new").click();
+  } else if (
+    e.key === "/" &&
+    shown === "projects" &&
+    !$("projectFilter").hidden
+  ) {
+    e.preventDefault();
+    $("projectQuery").focus();
+  }
+});
 $("copy").onclick = run(async () => {
   await navigator.clipboard.writeText($("code").textContent);
-  status("Copied");
+  $("copy").dataset.done = "true";
+  setTimeout(() => delete $("copy").dataset.done, 1600);
+  status("Copied", "ok");
 });
 async function more() {
   const project = current;
@@ -855,24 +1200,49 @@ async function more() {
     return;
   records.push(...batch);
   $("more").hidden = batch.length < 100;
-  if (!records.length) $("rows").textContent = "No receipts yet.";
+  if (!records.length)
+    $("rows").append(
+      empty(
+        "No receipts yet",
+        "Install the snippet and save a choice on your site. Signed receipts appear here.",
+      ),
+    );
   for (const r of batch) {
     const d = JSON.parse(r.payload),
-      row = document.createElement("details"),
+      row = el("details", null, "record" + (r.valid ? "" : " invalid")),
       title = document.createElement("summary"),
       pre = document.createElement("pre");
-    title.textContent =
-      new Date(d.created).toLocaleString() +
-      " · v" +
-      d.revision +
-      " · " +
-      (r.valid ? "Verified" : "Unverified");
+    title.append(
+      el("time", new Date(d.created).toLocaleString(), "rec-time num"),
+      el("span", " · ", "sr"),
+      el("span", "v" + d.revision, "tag num"),
+      el("span", " · ", "sr"),
+      choiceChips(purposes.filter((p) => d.choice?.[p])),
+      el("span", " · ", "sr"),
+      el(
+        "span",
+        r.valid ? "Verified" : "Unverified",
+        "badge" + (r.valid ? "" : " warn"),
+      ),
+    );
     pre.textContent = JSON.stringify({ ...d, signature: r.signature }, null, 2);
     row.append(title, pre);
     $("rows").append(row);
   }
 }
 $("more").onclick = run(more);
+function choiceChips(granted) {
+  const box = el("span", null, "rec-choice");
+  if (!granted.length) box.append(el("span", "Rejected all", "chip off"));
+  for (const p of granted)
+    box.append(el("span", purposeCopy[p]?.[0] || p, "chip"));
+  return box;
+}
+function empty(title, text) {
+  const box = el("div", null, "blank");
+  box.append(el("b", title), el("p", text));
+  return box;
+}
 function download(data, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
@@ -939,7 +1309,7 @@ $("scanner").onchange = run(async () => {
           v.purpose === purpose ||
           (purpose === "analytics" && v.purpose === "replay"),
       );
-    dirty = true;
+    setDirty(true);
     status(
       "Review purposes and explain each vendor in your own words. Check Tag Manager contents separately.",
     );
@@ -971,10 +1341,11 @@ async function restoreTab() {
     key = workspace = tabHandle = "";
     if ([401, 403].includes(error.status)) {
       saveTab("");
-      status("Session ended. Sign in again.");
+      status("Session ended. Sign in again.", "warn");
     } else
       status(
         "Could not restore your session. Refresh to retry or sign in again.",
+        "error",
       );
   } finally {
     $("welcome").inert = false;

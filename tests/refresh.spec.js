@@ -29,6 +29,24 @@ test("Recovery sign-in survives refresh without storing the recovery key or exte
       await page.click("#login button");
       await expect(app).toBeVisible();
     };
+    for (let i = 0; i < 6; i++) {
+      const origin = "https://studio-" + i + ".example";
+      const result = await request.post(base + "/api/projects", {
+        headers: { Authorization: "Bearer " + env.WORKSPACE_KEY },
+        data: {
+          name: "Studio " + i,
+          origin,
+          privacyUrl: origin + "/privacy",
+          vendors: "Analytics only",
+          locale: "auto",
+          position: "left",
+          theme: "auto",
+          purposes: ["analytics"],
+          expiresInDays: 90,
+        },
+      });
+      expect(result.ok()).toBeTruthy();
+    }
     await page.goto(base);
     await login();
     const saved = await page.evaluate(() =>
@@ -62,6 +80,9 @@ test("Recovery sign-in survives refresh without storing the recovery key or exte
     expect(expiry()).toBe(first);
     await page.click("#passkeyNav");
     await expect(page.locator("#passkeyList")).toContainText("No passkeys yet");
+    await page.click("#projectsNav");
+    await page.fill("#projectQuery", "studio-4.example");
+    await expect(page.locator("#projects button")).toHaveCount(1);
     const owner = db.prepare("SELECT id FROM workspaces").get().id;
     const team = randomUUID();
     db.prepare("INSERT INTO workspaces VALUES (?,?)").run(key(), team);
@@ -79,6 +100,7 @@ test("Recovery sign-in survives refresh without storing the recovery key or exte
       .selectOption(team);
     await page.getByRole("button", { name: "Switch workspace" }).click();
     await expect(page.locator("#plan")).toContainText("VIEWER");
+    await expect(page.locator("#projectQuery")).toHaveValue("");
     await page.reload();
     await expect(page.locator("#plan")).toContainText("VIEWER");
     await expect(page.locator("#passkeyNav")).toBeHidden();

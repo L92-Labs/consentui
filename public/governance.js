@@ -4,6 +4,7 @@ export async function governance({
   run,
   status,
   workspace,
+  projectsChanged,
   switchWorkspace,
 }) {
   const root = document.getElementById("governance");
@@ -95,6 +96,7 @@ export async function governance({
     role,
     status,
     workspace,
+    projectsChanged,
     switchWorkspace,
     panel,
   });

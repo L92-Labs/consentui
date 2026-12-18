@@ -152,3 +152,74 @@ test("Passkeys recover from a failed request without signing the owner out", asy
     instance.close();
   }
 });
+
+test("Editor keeps preview settings separate and locks the submitted revision until saved", async ({
+  page,
+}) => {
+  const token = randomBytes(32).toString("hex");
+  const instance = local({
+    WORKSPACE_KEY: token,
+    SIGNING_KEY: randomBytes(32).toString("hex"),
+    DB_PATH: ":memory:",
+  });
+  await new Promise((resolve) => instance.listen(0, "127.0.0.1", resolve));
+  let finish;
+  const held = new Promise((resolve) => {
+    finish = resolve;
+  });
+  try {
+    const origin = "http://127.0.0.1:" + instance.address().port;
+    await page.goto(origin);
+    await page.fill("#token", token);
+    await page.click("#login button");
+    await page.click("#projectsNav");
+    const form = page.locator("#settings");
+    await page.selectOption("#viewport", "375");
+    await page.getByLabel("Dark", { exact: true }).check();
+    await page.getByLabel("Right", { exact: true }).check();
+    await expect(page.locator("#gScreen")).toHaveAttribute(
+      "data-theme",
+      "dark",
+    );
+    await expect(page.locator("#gScreen")).toHaveAttribute(
+      "data-position",
+      "right",
+    );
+    for (const [field, value] of Object.entries({
+      name: "First site",
+      origin: "https://studio.example",
+      vendors: "Site analytics",
+      privacyUrl: "https://studio.example/privacy",
+    }))
+      await form.locator('[name="' + field + '"]').fill(value);
+    await page.locator("#regional summary").click();
+    await page.click("#example");
+    await expect(page.locator("#ruleCount")).toHaveText("1");
+    await page.route("**/api/projects", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue();
+    });
+    await page.click("#save");
+    await expect(form).toHaveAttribute("inert", "");
+    await expect(form).toHaveAttribute("aria-busy", "true");
+    finish();
+    await expect(page.locator("#install")).toBeVisible();
+    await expect(form).not.toHaveAttribute("inert", "");
+    await page.locator('[data-tab="settings"]').click();
+    await expect(page.getByLabel("Dark", { exact: true })).toBeChecked();
+    await expect(page.getByLabel("Right", { exact: true })).toBeChecked();
+    await page.selectOption("#viewport", "768");
+    await expect(page.locator("#saveState")).toHaveText("Live · revision 1");
+    await page.locator("#shortcuts").uncheck();
+    await page.locator("#viewTitle").focus();
+    await page.keyboard.press("1");
+    await expect(page.locator("#projectsView")).toBeVisible();
+    await page.locator("#shortcuts").check();
+    await page.locator("#viewTitle").focus();
+    await page.keyboard.press("1");
+    await expect(page.locator("#overviewView")).toBeVisible();
+  } finally {
+    finish();
+    instance.close();
+  }
+});

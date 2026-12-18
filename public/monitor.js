@@ -14,18 +14,28 @@ export function renderChecks(data, project) {
       .find(
         (run) =>
           (run.coverage?.pages ?? 1) === (report.coverage?.pages ?? 1) &&
-          Boolean(run.coverage?.inventory) === Boolean(report.coverage?.inventory) &&
-          (!run.coverage || run.coverage.inventory || run.coverage.banners === run.coverage.pages) &&
-          run.checks.length && run.checks.every((check) => check.complete),
+          Boolean(run.coverage?.inventory) ===
+            Boolean(report.coverage?.inventory) &&
+          (!run.coverage ||
+            run.coverage.inventory ||
+            run.coverage.banners === run.coverage.pages) &&
+          run.checks.length &&
+          run.checks.every((check) => check.complete),
       );
     if (!previous) return { added: [], removed: [] };
     const vendors = new Set(previous.checks.flatMap((check) => check.matches));
     const current = new Set(report.checks.flatMap((check) => check.matches));
-    const complete = report.checks.length && report.checks.every((check) => check.complete) &&
-      (!report.coverage || report.coverage.inventory || report.coverage.banners === report.coverage.pages);
+    const complete =
+      report.checks.length &&
+      report.checks.every((check) => check.complete) &&
+      (!report.coverage ||
+        report.coverage.inventory ||
+        report.coverage.banners === report.coverage.pages);
     return {
       added: [...current].filter((name) => !vendors.has(name)),
-      removed: complete ? [...vendors].filter((name) => !current.has(name)) : [],
+      removed: complete
+        ? [...vendors].filter((name) => !current.has(name))
+        : [],
     };
   });
   const stale = latest && Date.now() - latest.created > 12 * 3600000;
@@ -52,9 +62,22 @@ export function renderChecks(data, project) {
         : "Not set up",
     ],
   ];
+  const scanTone = !latest
+    ? "pending"
+    : stale || latest.state !== "pass" || changes[0].added.length
+      ? "bad"
+      : "ok";
+  get("tabs").querySelector('[data-tab="monitor"]').dataset.alert = String(
+    !!data.invalid || scanTone === "bad",
+  );
+  const tones = [
+    data.latest ? "ok" : "pending",
+    data.invalid ? "bad" : "ok",
+    scanTone,
+  ];
   get("health").replaceChildren(
-    ...cards.map(([label, value]) => {
-      const card = node("div", label, "metric");
+    ...cards.map(([label, value], i) => {
+      const card = node("div", label, "metric " + tones[i]);
       card.append(node("b", value));
       return card;
     }),
@@ -77,8 +100,9 @@ export function renderChecks(data, project) {
     );
   for (const [index, report] of data.audits.entries()) {
     const { added, removed } = changes[index];
-    const row = node("details", ""),
-      head = node("summary", date(report.created));
+    const row = node("details", "", "run"),
+      head = node("summary", "");
+    head.append(node("time", date(report.created), "num"));
     head.append(
       node(
         "span",
@@ -89,8 +113,7 @@ export function renderChecks(data, project) {
           : report.state === "review"
             ? "Review"
             : "Unavailable",
-        "badge" +
-          (report.state === "pass" && !added.length ? "" : " warn"),
+        "badge" + (report.state === "pass" && !added.length ? "" : " warn"),
       ),
     );
     row.append(head);
@@ -100,20 +123,40 @@ export function renderChecks(data, project) {
       );
     if (added.length)
       row.append(
-        node(
-          "p",
-          "New since previous complete scan · " + added.join(", "),
-        ),
+        node("p", "New since previous complete scan · " + added.join(", ")),
       );
     if (removed.length)
-      row.append(node("p", "Absent since previous complete scan · " + removed.join(", ")));
+      row.append(
+        node(
+          "p",
+          "Absent since previous complete scan · " + removed.join(", "),
+        ),
+      );
     if (report.coverage) {
-      const { pages, scanned, banners, proxyPages, inventory } = report.coverage;
-      row.append(node("p", (inventory ? "Inventory" : "Consent audit") +
-        " · " + scanned + "/" + pages + " pages scanned · " + banners + " with banner"));
+      const { pages, scanned, banners, proxyPages, inventory } =
+        report.coverage;
+      row.append(
+        node(
+          "p",
+          (inventory ? "Inventory" : "Consent audit") +
+            " · " +
+            scanned +
+            "/" +
+            pages +
+            " pages scanned · " +
+            banners +
+            " with banner",
+        ),
+      );
       if (proxyPages)
-        row.append(node("p", "Possible first-party tracker proxy on " + proxyPages +
-          (proxyPages === 1 ? " page" : " pages")));
+        row.append(
+          node(
+            "p",
+            "Possible first-party tracker proxy on " +
+              proxyPages +
+              (proxyPages === 1 ? " page" : " pages"),
+          ),
+        );
     }
     if (!report.checks.length)
       row.append(

@@ -1,13 +1,29 @@
-// Applies the saved or system theme before the dashboard renders.
-// Classic script: runs synchronously at the start of <body> to avoid a flash.
+// Shared by the workspace and status page. Apply before first paint.
 (() => {
-  let saved = null;
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  let saved;
   try {
     saved = localStorage.getItem("consentui-theme");
   } catch {}
-  const dark =
-    saved === "dark" ||
-    (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.body.classList.toggle("night", dark);
-  document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  function apply() {
+    const dark = saved === "dark" || (saved !== "light" && system.matches);
+    document.body.classList.toggle("night", dark);
+    document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    const button = document.getElementById("night");
+    if (!button) return;
+    button.setAttribute("aria-pressed", String(dark));
+    button.title = dark ? "Switch to light theme" : "Switch to dark theme";
+  }
+  apply();
+  system.addEventListener("change", apply);
+  document.addEventListener("DOMContentLoaded", () => {
+    apply();
+    document.getElementById("night").onclick = () => {
+      saved = document.body.classList.contains("night") ? "light" : "dark";
+      try {
+        localStorage.setItem("consentui-theme", saved);
+      } catch {}
+      apply();
+    };
+  });
 })();

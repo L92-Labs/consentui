@@ -9,7 +9,7 @@ export function versions({ api, run, status, read, load, current }) {
     )
       return;
     load(c);
-    status("Loaded in the editor. Review and preview before publishing.");
+    status("Loaded in the editor. Review and preview before publishing.", "ok");
     return true;
   }
   $("loadDraft").onclick = run(async () => {
@@ -36,7 +36,7 @@ export function versions({ api, run, status, read, load, current }) {
     });
     if (project !== current()) return;
     updated = result.updated;
-    status("Draft saved. The published notice is unchanged.");
+    status("Draft saved. The published notice is unchanged.", "ok");
   });
   $("dropDraft").onclick = run(async () => {
     if (!updated) throw Error("Load a draft first.");
@@ -48,21 +48,39 @@ export function versions({ api, run, status, read, load, current }) {
     });
     if (current() === project) {
       updated = null;
-      status("Draft discarded.");
+      status("Draft discarded.", "ok");
     }
   });
   $("restore").onclick = run(async () => {
     const project = current(),
       rows = await api(base() + "/history");
     if (current() !== project) return;
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "No previous versions yet.";
+      return $("versionsList").replaceChildren(empty);
+    }
     $("versionsList").replaceChildren(
       ...rows.map((row) => {
         const config =
           typeof row.config === "string" ? JSON.parse(row.config) : row.config;
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent =
-          "Load v" + row.revision + " · " + config.name + " · " + config.origin;
+        button.className = "version";
+        const rev = document.createElement("b");
+        rev.className = "num";
+        rev.textContent = "v" + row.revision;
+        const text = document.createElement("span");
+        text.textContent = config.name + " · " + config.origin;
+        const action = document.createElement("span");
+        action.className = "version-go";
+        action.textContent = "Load";
+        button.append(rev, text, action);
+        button.setAttribute(
+          "aria-label",
+          "Load v" + row.revision + " · " + config.name + " · " + config.origin,
+        );
         button.onclick = () => restore(project, config);
         return button;
       }),

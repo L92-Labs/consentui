@@ -7,6 +7,7 @@ export function enterprisePanel({
   role,
   status,
   workspace,
+  projectsChanged,
   switchWorkspace,
   panel,
 }) {
@@ -34,12 +35,15 @@ export function enterprisePanel({
   };
   const projectName = (projects, id) =>
     projects.find((p) => p.id === id)?.config.name || id;
+  let publishingProject;
   async function publishing(section, projects, options) {
     const block = section(
       "Project publishing",
       "Review submitted changes before publishing. You can’t approve your own submission.",
     );
     const project = select("Project", options, block);
+    if (projects.some((p) => p.id === publishingProject))
+      project.value = publishingProject;
     const url = (suffix) => "projects/" + project.value + "/" + suffix;
     const info = add("p", "", block, "ws-notice");
     const modes = add("div", "", block, "ws-actions");
@@ -55,7 +59,7 @@ export function enterprisePanel({
       if (approve) approve.hidden = true;
     }
     async function refresh() {
-      const id = project.value;
+      const id = (publishingProject = project.value);
       clearReview();
       if (inherit) inherit.hidden = true;
       modes.hidden = true;
@@ -100,7 +104,7 @@ export function enterprisePanel({
         "Duplicate project",
         async () => {
           await api(url("duplicate"), "POST", { name: name.value });
-          await render();
+          await render(true);
           status("Project duplicated.");
         },
         copy,
@@ -152,7 +156,7 @@ export function enterprisePanel({
         async () => {
           if (!reviewed) throw Error("Review the submitted notice first.");
           await api(url("approve"), "POST", { review_id: reviewed.review_id });
-          await refresh();
+          await render(true);
           status("Approved notice published.");
         },
         approvals,
@@ -238,13 +242,26 @@ export function enterprisePanel({
             checks[0][1].focus();
             throw Error("Select at least one permission.");
           }
-          const result = await api("workspace/grants", "POST", {
-            kind: "api",
-            label: label.value,
-            project: project.value,
-            scopes,
-          });
-          issue.disabled = true;
+          const lock = (busy) => {
+            project.disabled =
+              label.disabled =
+              permissions.disabled =
+              issue.disabled =
+                busy;
+          };
+          lock(true);
+          let result;
+          try {
+            result = await api("workspace/grants", "POST", {
+              kind: "api",
+              label: label.value,
+              project: project.value,
+              scopes,
+            });
+          } catch (error) {
+            lock(false);
+            throw error;
+          }
           showKey(
             reveal,
             "Copy key now",
@@ -253,7 +270,7 @@ export function enterprisePanel({
             async () => {
               reveal.replaceChildren();
               form.reset();
-              issue.disabled = false;
+              lock(false);
               label.focus();
               await listGrants();
             },
@@ -385,7 +402,7 @@ export function enterprisePanel({
           throw Error("Choose a readable JSON backup file.");
         }
         const result = await api("workspace/restore", "POST", data);
-        await render();
+        await render(true);
         status(result.ids.length + " new projects restored.");
       },
       restore,
@@ -423,7 +440,7 @@ export function enterprisePanel({
 
   let active = "";
   let generation = 0;
-  async function render() {
+  async function render(changed = false) {
     const request = ++generation;
     const layout = document.createElement("div");
     layout.className = "ws-layout";
@@ -447,6 +464,7 @@ export function enterprisePanel({
       return block;
     };
     const projects = await api("projects");
+    if (changed) await projectsChanged(projects);
     if (switchWorkspace) {
       // Temporary invitations and gateway sessions have no personal workspace.
       const memberships = await api("account/workspaces").catch(() => []);
@@ -485,7 +503,12 @@ export function enterprisePanel({
         );
       }
     }
-    const options = projects.map((p) => [p.id, p.config.name]);
+    const options = projects.map(({ id, config }) => [
+      id,
+      [config.name, config.origin, config.environment || "production"].join(
+        " · ",
+      ),
+    ]);
     if (projects.length) await publishing(section, projects, options);
     if (role === "owner") {
       await grantsPanel(section, projects, options);

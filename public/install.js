@@ -17,6 +17,7 @@ export function install(project) {
     node.replaceChildren();
     for (const [key, label, example, ...required] of providers) {
       const item = document.createElement("label");
+      item.className = "provider";
       item.textContent = label;
       const input = document.createElement("input");
       input.autocomplete = "off";
