@@ -1,0 +1,7 @@
+{
+  "name": "consentui-demo",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./dist/shop" },
+  "workers_dev": true,
+  "routes": [{ "pattern": "consent-demo.loiu92.com", "custom_domain": true }]
+}

@@ -1,7 +1,7 @@
 # ConsentUI
 
 
-[Try the interactive playground](https://l92-labs.github.io/consentui/) · [See it inside Acme](https://example-saas.loiu92.com/)
+[Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, English and French. No runtime dependencies in the core. No telemetry.
 
@@ -88,3 +88,7 @@ npm test
 
 Tests use intercepted requests and provider doubles. No vendor credentials needed.
 Run `npm run demo` after SDK changes to refresh the static files in `docs/`. The playground runs entirely in the browser.
+
+## Fold Press storefront
+
+Run `npm run shop` to build the fictional store in `dist/shop`. The shop starts all four Google consent signals denied and updates analytics storage locally. It never loads vendor tags. Open **Inspect consent** to compare blocked and allowed actions, change choices, or reset. Replay counts actions without capturing screens. The cart works regardless of consent.

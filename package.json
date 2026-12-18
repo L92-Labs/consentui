@@ -6,7 +6,9 @@
   "repository": "github:L92-Labs/consentui",
   "type": "module",
   "files": [
-    "dist"
+    "dist/*.js",
+    "dist/*.css",
+    "dist/*.d.ts"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -18,7 +20,8 @@
     "build": "tsc && cp src/style.css dist/",
     "test": "npm run build && playwright test",
     "prepack": "npm run build",
-    "demo": "npm run build && cp dist/index.js dist/style.css docs/"
+    "demo": "npm run build && cp dist/index.js dist/style.css docs/",
+    "shop": "npm run build && mkdir -p dist/shop && cp examples/shop/* dist/index.js dist/style.css dist/shop/"
   },
   "peerDependencies": {
     "react": ">=18"

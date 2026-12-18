@@ -1,0 +1,225 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #faf9f5;
+  color: #20211e;
+  font:
+    16px/1.45 Arial,
+    sans-serif;
+}
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 6px;
+}
+button:hover,
+a:hover {
+  text-decoration: underline;
+}
+a {
+  color: inherit;
+}
+.ribbon {
+  background: #22231e;
+  color: white;
+  text-align: center;
+  font: 13px/1.7 system-ui;
+  padding: 4px;
+}
+.ribbon button {
+  color: #e0f59e;
+  margin-left: 12px;
+  font-weight: 600;
+}
+header,
+main {
+  width: min(92%, 1440px);
+  margin: auto;
+}
+header,
+header b,
+section,
+footer,
+.caption,
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+header {
+  padding: 24px 0;
+  border-bottom: 1px solid #c8c8c1;
+}
+header b {
+  font-size: 30px;
+  letter-spacing: -1.6px;
+  gap: 7px;
+}
+#bag,
+.solid {
+  padding: 10px 20px;
+  background: #20211e;
+  color: white;
+  border-radius: 30px;
+  margin-left: 14px;
+}
+section {
+  margin: 56px 0 34px;
+  align-items: end;
+}
+h1 {
+  font-size: clamp(48px, 6.2vw, 104px);
+  line-height: 1;
+  letter-spacing: -0.078em;
+  margin: 0;
+  font-weight: 500;
+}
+h1 span {
+  color: #e04d25;
+}
+section p {
+  margin: 0;
+  color: #565850;
+}
+#prints {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.art {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 0.93;
+  background: linear-gradient(125deg, #eae8df, #d2cfc5);
+  overflow: hidden;
+}
+article:nth-child(2) .art {
+  background: linear-gradient(125deg, #e2e1dc, #c8c8c1);
+}
+article:nth-child(3) .art {
+  background: linear-gradient(125deg, #e8e0d6, #d6cbbf);
+}
+.art svg {
+  width: 72%;
+  background: #f7f2df;
+  box-shadow:
+    2px 4px 5px #332b223b,
+    8px 14px 24px #332b221c;
+  transition: transform 0.25s;
+}
+.art:hover svg {
+  transform: scale(1.035);
+}
+.caption {
+  padding: 16px 0;
+  align-items: start;
+}
+.caption button {
+  border: 1px solid #999b92;
+  border-radius: 30px;
+  padding: 7px 15px;
+  font-size: 14px;
+}
+.caption b {
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+.caption small {
+  display: block;
+  margin-top: 4px;
+  color: #606059;
+}
+footer {
+  margin: 42px 0 90px;
+  padding-top: 18px;
+  border-top: 1px solid #c8c8c1;
+  font-size: 14px;
+}
+#panel {
+  width: min(440px, 94vw);
+  border: none;
+  border-radius: 16px;
+  background: #faf9f5;
+  color: inherit;
+  padding: 28px;
+}
+#panel::backdrop {
+  background: #15150f69;
+}
+#panel form {
+  float: right;
+  font-size: 26px;
+  line-height: 1;
+}
+#panel h2 {
+  margin: 0 0 18px;
+  letter-spacing: -1px;
+}
+#panel .solid {
+  margin: 12px 0 0;
+}
+.item {
+  border-top: 1px solid #ccc;
+  padding: 12px 0;
+}
+#panel pre {
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.consentui {
+  color-scheme: light;
+  --cu-fg: #20211e;
+  --cu-accent: #7c371f;
+  --cu-line: #d6d6ca;
+  --cu-bg: #fffef9;
+}
+.consentui dialog {
+  width: min(395px, 100vw - 2rem);
+  font:
+    14px/1.45 Arial,
+    sans-serif;
+}
+@media (max-width: 760px) {
+  #prints {
+    grid-template-columns: 1fr;
+  }
+  section {
+    display: block;
+    margin: 32px 0 24px;
+  }
+  section p {
+    margin-top: 15px;
+    font-size: 14px;
+  }
+  header b {
+    font-size: 22px;
+  }
+  header svg {
+    width: 30px;
+  }
+  #bag {
+    padding: 8px 12px;
+    margin-left: 4px;
+  }
+  .ribbon {
+    font-size: 11px;
+  }
+  .ribbon button {
+    margin: 0;
+  }
+  header {
+    padding: 16px 0;
+  }
+}
+
+/* Keep the last product reachable behind the floating banner. */
+body:has(.consentui dialog[open]) {
+  padding-bottom: min(450px, 85dvh);
+}

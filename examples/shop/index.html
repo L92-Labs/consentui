@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Fold Press — Studio editions</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="shop.css" />
+  <body>
+    <div class="ribbon">
+      ConsentUI demo · Fictional store
+      <button id="inspect">Inspect consent ↗</button>
+    </div>
+    <header>
+      <b
+        ><svg viewBox="0 0 40 36" width="42" aria-hidden="true">
+          <path d="M0 36V0h40L24 16H12v4h12L8 36Z" fill="currentColor" /></svg
+        >Fold Press</b
+      >
+      <nav>
+        <button id="about">Studio</button><button id="bag">Bag (0)</button>
+      </nav>
+    </header>
+    <main>
+      <section>
+        <h1>Studio editions<span>.</span></h1>
+        <p>
+          Three graphic prints on heavyweight cotton paper.<br />Numbered by
+          hand in Taipei.
+        </p>
+      </section>
+      <div id="prints"></div>
+      <footer>
+        Fold Press © 2026
+        <a href="https://l92-labs.github.io/consentui/"
+          >ConsentUI playground ↗</a
+        >
+      </footer>
+    </main>
+    <dialog id="panel">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <div id="content"></div>
+    </dialog>
+    <script type="module" src="shop.js"></script>
+  </body>
+</html>
