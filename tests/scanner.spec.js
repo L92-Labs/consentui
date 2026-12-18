@@ -196,11 +196,11 @@ test("monitoring history compares known vendors with the previous complete scan"
     "data:text/javascript;base64," + Buffer.from(source).toString("base64");
   const accepted = checks();
   accepted[2].matches = ["PostHog"];
-  await page.evaluate(
+  const needsReview = await page.evaluate(
     async ({ moduleUrl, accepted, previous }) => {
       const { renderChecks } = await import(moduleUrl);
       const created = Date.now();
-      renderChecks(
+      return renderChecks(
         {
           invalid: 0,
           audits: [
@@ -218,6 +218,7 @@ test("monitoring history compares known vendors with the previous complete scan"
     },
     { moduleUrl, accepted, previous: checks() },
   );
+  expect(needsReview).toBe(true);
   await expect(page.locator("#health")).toContainText("New vendor detected");
   await expect(page.locator("#runs")).toContainText(
     "New since previous complete scan · PostHog",

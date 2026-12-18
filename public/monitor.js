@@ -67,9 +67,6 @@ export function renderChecks(data, project) {
     : stale || latest.state !== "pass" || changes[0].added.length
       ? "bad"
       : "ok";
-  get("tabs").querySelector('[data-tab="monitor"]').dataset.alert = String(
-    !!data.invalid || scanTone === "bad",
-  );
   const tones = [
     data.latest ? "ok" : "pending",
     data.invalid ? "bad" : "ok",
@@ -199,4 +196,5 @@ export function renderChecks(data, project) {
     "\nCONSENTUI_SITE=" +
     project.config.origin +
     "\n\n# Export these variables and the upload key, then run\nnpm run monitor";
+  return !!data.invalid || scanTone === "bad";
 }

@@ -388,7 +388,8 @@ async function refresh() {
   $("projectState").append(receipts);
   report(data.insights);
   guide();
-  renderChecks(data, project);
+  const needsReview = renderChecks(data, project);
+  $("tabs").querySelector('[data-tab="monitor"]').dataset.alert = String(needsReview);
   $("verification").textContent = data.latest
     ? "Signed receipt received " +
       new Date(data.latest).toLocaleString() +
