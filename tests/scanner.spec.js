@@ -11,6 +11,8 @@ const checks = () =>
   scenarios.map((scenario) => ({ scenario, complete: true, matches: [] }));
 
 test("scanner checks a partial choice and finds a delayed marketing cookie", async () => {
+  // This test starts multiple browser contexts and waits for delayed tags.
+  test.setTimeout(60_000);
   const server = createServer((req, res) => {
     if (req.url === "/sdk.js") {
       res.writeHead(200, { "Content-Type": "text/javascript" });

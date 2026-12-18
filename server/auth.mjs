@@ -32,10 +32,127 @@ export async function account({ req, env, path, db, body, digest, token }) {
   const signup = enabled && env.PUBLIC_SIGNUP === "true";
   if (path === "/api/auth/options" && req.method === "GET")
     return { enabled, signup };
-  requireValid(req.method === "POST", 405);
-  requireValid(enabled && req.headers.get("origin") === origin, 403);
+  const collection = path === "/api/auth/passkeys";
+  const item = /^\/api\/auth\/passkeys\/([a-zA-Z0-9_-]{1,1400})$/.exec(path);
+  const listing = collection && req.method === "GET";
+  requireValid(
+    listing ||
+      (item
+        ? ["PATCH", "DELETE"].includes(req.method)
+        : !collection && req.method === "POST"),
+    405,
+  );
+  const source = req.headers.get("origin");
+  requireValid(enabled && (source === origin || (listing && !source)), 403);
   const rpID = new URL(origin).hostname;
-  const input = await body(req);
+  const input = listing ? {} : await body(req);
+  const isSession = token?.startsWith("cu_");
+  // Credential management always addresses the owner's own account.
+  // Recheck the bearer and recovery proof in the same statement as each write.
+  async function authority(requireRecovery = false) {
+    requireValid(token);
+    requireValid(!req.headers.get("X-ConsentUI-Workspace"), 403);
+    const hash = await digest(token);
+    const sql = isSession
+      ? "SELECT s.owner,s.current,w.key_hash FROM dashboard_sessions s JOIN workspaces w ON w.id=s.owner WHERE s.token_hash=? AND s.origin=? AND s.expires>? AND (s.rp IS NULL OR s.rp=?)"
+      : "SELECT id AS owner,NULL AS current,key_hash FROM workspaces WHERE key_hash=?";
+    const params = () =>
+      isSession ? [hash, origin, Date.now(), rpID] : [hash];
+    const actor = await db(sql, ...params()).first();
+    requireValid(actor);
+    let proof = hash;
+    if (isSession && requireRecovery) {
+      requireValid(
+        typeof input.recovery === "string" &&
+          /^[a-f0-9]{64}$/.test(input.recovery),
+      );
+      proof = await digest(input.recovery);
+      requireValid(proof === actor.key_hash);
+    }
+    return {
+      owner: actor.owner,
+      current: actor.current,
+      sql: requireRecovery
+        ? "SELECT * FROM (" + sql + ") WHERE key_hash=?"
+        : sql,
+      params: () => (requireRecovery ? [...params(), proof] : params()),
+    };
+  }
+  if (path === "/api/auth/session") {
+    const actor = await authority();
+    const now = Date.now();
+    if (isSession) {
+      const existing = await db(
+        "SELECT expires FROM sessions WHERE token_hash=? AND expires>?",
+        await digest(token),
+        now,
+      ).first();
+      requireValid(existing);
+      return {
+        session: token,
+        seconds: Math.floor((existing.expires - now) / 1000),
+      };
+    }
+    const session = "cu_" + random();
+    const seconds = 8 * 3600;
+    requireValid(
+      await db(
+        "INSERT INTO sessions SELECT ?,'recovery:'||id,?,? FROM workspaces WHERE id=? AND key_hash=? RETURNING credential",
+        await digest(session),
+        now + seconds * 1000,
+        origin,
+        actor.owner,
+        await digest(token),
+      ).first(),
+    );
+    return { session, seconds };
+  }
+  if (listing || item) {
+    const actor = await authority(req.method === "DELETE");
+    if (listing) {
+      const { results } = await db(
+        `SELECT p.id,d.label,d.created,d.last_used AS lastUsed FROM passkeys p
+         JOIN passkey_details d ON p.id=d.credential
+         WHERE p.owner=? AND p.rp=? ORDER BY d.created DESC,p.id`,
+        actor.owner,
+        rpID,
+      ).all();
+      return results.map((row) => ({
+        ...row,
+        current: row.id === actor.current,
+      }));
+    }
+    const id = item[1];
+    if (req.method === "PATCH") {
+      const label = typeof input.label === "string" ? input.label.trim() : "";
+      requireValid(
+        label && label.length <= 64 && !/[\u0000-\u001f\u007f]/.test(label),
+        400,
+      );
+      requireValid(
+        await db(
+          `UPDATE passkey_details SET label=? WHERE credential=? AND EXISTS
+        (SELECT 1 FROM passkeys p JOIN (${actor.sql}) a ON p.owner=a.owner WHERE p.id=credential AND p.rp=?) RETURNING credential`,
+          label,
+          id,
+          ...actor.params(),
+          rpID,
+        ).first(),
+        404,
+      );
+      return { ok: true };
+    }
+    requireValid(
+      await db(
+        `DELETE FROM passkeys WHERE id=? AND rp=? AND owner IN (SELECT owner FROM (${actor.sql})) RETURNING id`,
+        id,
+        rpID,
+        ...actor.params(),
+      ).first(),
+      404,
+    );
+    return { ok: true, signedOut: id === actor.current };
+  }
   if (path === "/api/auth/logout") {
     requireValid(token?.startsWith("cu_"));
     await db(
@@ -44,24 +161,20 @@ export async function account({ req, env, path, db, body, digest, token }) {
     ).run();
     return { ok: true };
   }
-  const ownerByKey = async () => {
-    requireValid(token && !token.startsWith("cu_"));
-    const workspace = await db(
-      "SELECT id FROM workspaces WHERE key_hash=?",
-      await digest(token),
-    ).first();
-    requireValid(workspace);
-    return workspace.id;
-  };
   if (path === "/api/auth/revoke") {
-    const owner = await ownerByKey();
-    await db("DELETE FROM passkeys WHERE owner=?", owner).run();
+    requireValid(!isSession);
+    const actor = await authority();
+    await db(
+      `DELETE FROM passkeys WHERE owner IN (SELECT owner FROM (${actor.sql}))`,
+      ...actor.params(),
+    ).run();
     return { ok: true };
   }
   const { action } = input;
   requireValid(["signup", "login", "attach"].includes(action), 400);
   requireValid(action !== "signup" || signup, 403);
-  const linked = action === "attach" ? await ownerByKey() : null;
+  const attaching = action === "attach" ? await authority(true) : null;
+  const linked = attaching?.owner;
   if (path === "/api/auth/start") {
     const owner = linked ?? (action === "signup" ? crypto.randomUUID() : null);
     const recovery = action === "signup" ? random() : undefined;
@@ -71,6 +184,15 @@ export async function account({ req, env, path, db, body, digest, token }) {
           rpID,
           userName: "Workspace " + owner.slice(0, 8),
           userID: bytes(owner),
+          excludeCredentials: linked
+            ? (
+                await db(
+                  "SELECT id FROM passkeys WHERE owner=? AND rp=?",
+                  linked,
+                  rpID,
+                ).all()
+              ).results
+            : [],
           authenticatorSelection: {
             residentKey: "required",
             userVerification: "required",
@@ -148,16 +270,16 @@ export async function account({ req, env, path, db, body, digest, token }) {
     if (linked) {
       requireValid(
         await db(
-          "INSERT INTO passkeys SELECT ?,id,?,?,?,NULL FROM workspaces WHERE id=? AND key_hash=? RETURNING id",
+          `INSERT INTO passkeys SELECT ?,owner,?,?,?,NULL FROM (${attaching.sql}) WHERE owner=? RETURNING id`,
           credential.id,
           rpID,
           encode(credential.publicKey),
           credential.counter,
+          ...attaching.params(),
           linked,
-          await digest(token),
         ).first(),
       );
-      return { ok: true };
+      return { ok: true, id: credential.id };
     }
     await db(
       "INSERT INTO passkeys VALUES(?,?,?,?,?,?)",

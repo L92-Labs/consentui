@@ -1,7 +1,9 @@
 import { inventory } from "./import.js";
 import { studio, report } from "./studio.js";
 import { governance } from "./governance.js";
-import { editor, overview } from "./editor.js";
+import { editor } from "./editor.js";
+import { renderOverview, renderDecisions, sampleRows } from "./overview.js";
+import { managePasskeys } from "./passkeys.js";
 import { versions } from "./versions.js";
 import { install } from "./install.js";
 import { passkey } from "./access.js";
@@ -24,11 +26,91 @@ let key = "",
   records = [],
   sample = false;
 let workspace = "";
-$("night").onclick = () => {
-  $("night").textContent = document.body.classList.toggle("night")
-    ? "Light mode"
-    : "Dark mode";
+const scheme = matchMedia("(prefers-color-scheme: dark)");
+function theme(dark, save) {
+  document.body.classList.toggle("night", dark);
+  document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  $("night").setAttribute("aria-pressed", String(dark));
+  if (save)
+    try {
+      localStorage.setItem("consentui-theme", dark ? "dark" : "light");
+    } catch {}
+}
+theme(document.body.classList.contains("night"));
+$("night").onclick = () =>
+  theme(!document.body.classList.contains("night"), true);
+scheme.addEventListener("change", (e) => {
+  let saved = null;
+  try {
+    saved = localStorage.getItem("consentui-theme");
+  } catch {}
+  if (!saved) theme(e.matches);
+});
+const titles = {
+  overview: "Overview",
+  projects: "Projects",
+  decisions: "Decisions",
+  passkeys: "Passkeys",
 };
+let shown = "projects",
+  rows = [],
+  overviewSeq = 0;
+function view(name, focus) {
+  if (name !== "projects") {
+    preview?.destroy();
+    preview = null;
+  }
+  shown = name;
+  for (const [id, title] of Object.entries(titles)) {
+    $(id + "View").hidden = id !== name;
+    const nav = $("views").querySelector('[data-view="' + id + '"]');
+    if (id === name) nav.setAttribute("aria-current", "page");
+    else nav.removeAttribute("aria-current");
+    if (id === name) $("viewTitle").textContent = title;
+  }
+  $("new").hidden = name === "passkeys";
+  if (focus) $("viewTitle").focus({ preventScroll: true });
+  if (name === "overview" || name === "decisions") return loadOverview();
+}
+const DAY = 86400000;
+function period() {
+  const f = new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const today = Math.floor(Date.now() / DAY) * DAY;
+  return f.formatRange(new Date(today - 29 * DAY), new Date(today)) + " · UTC";
+}
+async function loadOverview() {
+  const seq = ++overviewSeq;
+  const list = projects;
+  const data = sample ? sampleRows(list) : await api("overview");
+  if (seq !== overviewSeq || list !== projects) return;
+  rows = data;
+  $("overviewMeta").textContent = period();
+  const options = {
+    rows,
+    projects: list,
+    sample,
+    open: openProject,
+    canCreate: role !== "viewer",
+  };
+  renderOverview($("overview"), options);
+  renderDecisions($("decisions"), options);
+}
+function openProject(project, section) {
+  return run(async () => {
+    if (!project || project !== current)
+      if (!switchProject(project || undefined)) return;
+    await view("projects", true);
+    if (section) await tab(section);
+    else if (!project) field("name").focus();
+  })(new Event("open"));
+}
+for (const b of $("views").children)
+  b.onclick = run(() => view(b.dataset.view, true));
 const recordHelp = $("recordHelp").textContent;
 let dirty = false,
   requestId = 0,
@@ -129,25 +211,58 @@ function run(fn) {
     }
   };
 }
-async function api(path, method = "GET", body) {
+let tabHandle = "";
+function saveTab(handle) {
+  tabHandle = handle;
+  try {
+    if (handle)
+      sessionStorage.setItem(
+        "consentui-workspace",
+        JSON.stringify({ handle, workspace }),
+      );
+    else sessionStorage.removeItem("consentui-workspace");
+  } catch {}
+}
+async function api(path, method = "GET", body, credential = key) {
   const res = await fetch("/api/" + path, {
     signal: AbortSignal.timeout(12000),
     method,
     headers: {
       ...(workspace ? { "X-ConsentUI-Workspace": workspace } : {}),
-      Authorization: "Bearer " + key,
+      Authorization: credential.startsWith("cu_tab:")
+        ? "Session " + credential.slice(7)
+        : "Bearer " + credential,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
   });
   if (!res.ok)
-    throw Error(
-      (await res.json().catch(() => null))?.error ||
-        "Request failed. Try again later.",
+    throw Object.assign(
+      Error(
+        (await res.json().catch(() => null))?.error ||
+          "Request failed. Try again later.",
+      ),
+      { status: res.status },
     );
   return res.json();
 }
 let role = "owner";
+const keys = managePasskeys({
+  api,
+  status,
+  hasChanges: () => dirty,
+  signingOut: (pending) => {
+    $("app").inert = $("views").inert = $("logout").inert = pending;
+  },
+  signedOut: () => {
+    dirty = false;
+    workspaceGeneration++;
+    saveTab("");
+    key = workspace = "";
+    $("app").hidden = $("views").hidden = $("logout").hidden = true;
+    location.reload();
+  },
+});
 const design = editor({ field, run, status, changed: () => (dirty = true) });
 const resetVersions = versions({
   api,
@@ -344,28 +459,35 @@ function edit(project) {
     });
 }
 function switchProject(project) {
-  if ($("save").disabled && role !== "viewer") return;
-  if (dirty && !confirm("Discard your unsaved changes?")) return;
+  if ($("save").disabled && role !== "viewer") return false;
+  if (dirty && !confirm("Discard your unsaved changes?")) return false;
   edit(project);
+  return true;
 }
 function open() {
   $("app").hidden = false;
   $("welcome").hidden = true;
   $("logout").hidden = false;
+  $("views").hidden = false;
+  $("projectsNav").hidden = role === "viewer" && !projects.length;
   edit(projects[0]);
 }
 $("logout").onclick = run(async () => {
   if (dirty && !confirm("Discard unsaved changes and sign out?")) return;
   dirty = false;
+  workspaceGeneration++;
+  keys.reset();
   $("app").hidden = true;
+  $("views").hidden = true;
   $("governance").replaceChildren();
   $("logout").hidden = true;
-  const revoke = key.startsWith("cu_") ? api("auth/logout", "POST", {}) : null;
+  const credential = key.startsWith("cu_")
+    ? key
+    : tabHandle && "cu_tab:" + tabHandle;
+  const revoke = credential ? api("auth/logout", "POST", {}, credential) : null;
   key = "";
   workspace = "";
-  try {
-    sessionStorage.removeItem("consentui-workspace");
-  } catch {}
+  saveTab("");
   try {
     await revoke;
   } catch {
@@ -377,7 +499,12 @@ $("logout").onclick = run(async () => {
   }
 });
 $("sample").onclick = () => {
+  saveTab("");
+  key = workspace = "";
   sample = true;
+  keys.reset();
+  $("passkeyNav").hidden = $("passkeysView").hidden = true;
+  $("accessPanel").hidden = true;
   $("plan").textContent = "SAMPLE · LOCAL CHANGES ONLY";
   projects = [
     {
@@ -394,11 +521,14 @@ $("sample").onclick = () => {
     },
   ];
   open();
+  view("projects");
 };
 let supported = false,
   pending;
-api("auth/options")
+let canPersist = false;
+const optionsReady = api("auth/options")
   .then(({ enabled, signup }) => {
+    canPersist = enabled;
     supported =
       enabled &&
       !!window.PublicKeyCredential?.parseCreationOptionsFromJSON &&
@@ -418,7 +548,9 @@ function backup(start) {
   $("login").hidden = $("passkeys").hidden = !!start;
   $("sample").disabled = !!start;
 }
-async function enter(token) {
+let workspaceGeneration = 0;
+async function enter(token, fresh = false) {
+  const generation = ++workspaceGeneration;
   key = token;
   projects = await api("projects");
   $("token").value = "";
@@ -429,16 +561,24 @@ async function enter(token) {
     key,
     workspace,
     switchWorkspace: async (id) => {
+      if (publishing)
+        throw Error(
+          "Wait for publishing to finish before switching workspaces.",
+        );
       if (dirty && !confirm("Discard your unsaved changes?")) return;
       const old = workspace;
       workspace = id || "";
+      keys.reset();
       $("app").hidden = true;
       projects = [];
       records = [];
       current = null;
       requestId++;
+      rows = [];
+      overviewSeq++;
       for (const id of [
-        "overviewRows",
+        "overview",
+        "decisions",
         "rows",
         "code",
         "governance",
@@ -447,7 +587,6 @@ async function enter(token) {
       ])
         $(id).replaceChildren();
       delete $("providerIds").dataset.project;
-      $("overview").open = false;
       try {
         await enter(token);
       } catch (error) {
@@ -458,21 +597,54 @@ async function enter(token) {
     },
   });
   role = access.role;
-  $("accessPanel").hidden = $("overview").hidden = false;
-  $("overview").ontoggle = run(async () => {
-    if ($("overview").open)
-      overview(await api("overview"), projects, switchProject);
-  });
+  $("accessPanel").hidden = false;
   for (const id of ["new", "save", "saveDraft", "dropDraft"])
     $(id).disabled = role === "viewer";
   $("setup").hidden = role !== "owner";
+  const personal = role === "owner" && !workspace;
+  if (fresh) saveTab("");
+  let pageOnly = false;
+  if (fresh && personal) {
+    await optionsReady;
+    if (canPersist) {
+      try {
+        const { handle } = await api("auth/session", "POST", {});
+        saveTab(handle);
+      } catch {
+        pageOnly = true;
+      }
+    }
+  } else if (tabHandle) saveTab(tabHandle);
+  await optionsReady;
+  // Passkeys are personal: hidden for team workspaces, non-owners and when off.
+  const passkeys = personal && canPersist;
+  $("passkeyNav").hidden = $("passkeysView").hidden = !passkeys;
+  $("upgrade").hidden = $("portal").hidden = true;
+  $("plan").textContent = "";
   open();
+  const session = key.startsWith("cu_");
+  if (passkeys) keys.load({ session, supported });
+  if (passkeys && supported && !session) {
+    await view("passkeys");
+    status(
+      "Signed in with your recovery key. Add a passkey for everyday sign-in.",
+    );
+  } else if (projects.length || role === "viewer")
+    await view("overview").catch((error) => {
+      if (generation !== workspaceGeneration) return;
+      if (projects.length) return view("projects");
+      status(error.message);
+    });
+  else view("projects");
+  if (generation !== workspaceGeneration) return;
+  if (pageOnly)
+    status("Signed in for this page only. Refresh will require sign-in.");
   if (role !== "owner") {
     $("plan").textContent = role.toUpperCase() + " · WORKSPACE";
     return;
   }
-  $("attach").hidden = $("revoke").hidden = !supported || key.startsWith("cu_");
   const billing = await api("billing");
+  if (generation !== workspaceGeneration) return;
   $("plan").textContent = billing.plan.toUpperCase() + " · WORKSPACE";
   $("upgrade").hidden = !billing.configured || billing.plan !== "Free";
   if (billing.sandbox) $("upgrade").textContent = "Try Pro in sandbox ↗";
@@ -490,7 +662,7 @@ function access(fn) {
     }
   });
 }
-$("login").onsubmit = access(() => enter($("token").value.trim()));
+$("login").onsubmit = access(() => enter($("token").value.trim(), true));
 $("signup").onclick = access(async () =>
   backup(await api("auth/start", "POST", { action: "signup" })),
 );
@@ -506,32 +678,18 @@ $("finish").onclick = access(async () => {
   } finally {
     backup();
   }
-  await enter(result.session);
+  await enter(result.session, true);
 });
 $("signin").onclick = access(async () =>
-  enter((await passkey(api, "login")).session),
+  enter((await passkey(api, "login")).session, true),
 );
-$("attach").onclick = run(async () => {
-  await passkey(api, "attach");
-  status("Passkey added. Sign out to test it.");
-});
-$("revoke").onclick = run(async () => {
-  if (
-    !confirm(
-      "Remove all passkeys and end all passkey sessions? Your workspace key will still work.",
-    )
-  )
-    return;
-  await api("auth/revoke", "POST", {});
-  status("All passkeys and sessions removed.");
-});
 $("portal").onclick = run(async () => {
   location.href = (await api("billing/portal", "POST")).url;
 });
 $("upgrade").onclick = run(async () => {
   location.href = (await api("billing", "POST")).url;
 });
-$("new").onclick = () => switchProject();
+$("new").onclick = () => openProject(null);
 form.addEventListener("input", (e) => {
   if (!["region", "market"].includes(e.target.id)) dirty = true;
 });
@@ -598,7 +756,9 @@ $("preview").onclick = run(() => {
     container.remove();
   };
 });
+let publishing = false;
 form.onsubmit = run(async () => {
+  if (publishing) return;
   if (role === "viewer") throw Error("Viewer access is read-only.");
   const c = config(),
     old = current;
@@ -613,7 +773,7 @@ form.onsubmit = run(async () => {
     !confirm("Publish a new version? Returning visitors will be asked again.")
   )
     return;
-  $("save").disabled = true;
+  publishing = $("save").disabled = true;
   try {
     const result = sample
       ? {
@@ -633,7 +793,7 @@ form.onsubmit = run(async () => {
       sample ? "Saved until reload." : "Published revision " + result.revision,
     );
   } finally {
-    $("save").disabled = false;
+    publishing = $("save").disabled = false;
   }
 });
 async function tab(name) {
@@ -785,3 +945,39 @@ $("scanner").onchange = run(async () => {
     );
   });
 });
+
+// Restore only a validated tab handle. The matching secret stays in an
+// HttpOnly cookie. A stale workspace selection must never open another tenant.
+async function restoreTab() {
+  let saved;
+  try {
+    saved = JSON.parse(sessionStorage.getItem("consentui-workspace"));
+  } catch {
+    return;
+  }
+  if (!/^[a-f0-9]{64}$/.test(saved?.handle)) return;
+  $("welcome").inert = true;
+  $("welcome").hidden = true;
+  status("Restoring your workspace…");
+  try {
+    await optionsReady;
+    workspace = typeof saved.workspace === "string" ? saved.workspace : "";
+    tabHandle = saved.handle;
+    status("");
+    await enter("cu_tab:" + tabHandle);
+  } catch (error) {
+    if (!$("app").hidden) return;
+    $("welcome").hidden = false;
+    key = workspace = tabHandle = "";
+    if ([401, 403].includes(error.status)) {
+      saveTab("");
+      status("Session ended. Sign in again.");
+    } else
+      status(
+        "Could not restore your session. Refresh to retry or sign in again.",
+      );
+  } finally {
+    $("welcome").inert = false;
+  }
+}
+restoreTab();

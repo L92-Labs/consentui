@@ -309,6 +309,21 @@ test("ready probe, decision deduplication, project monitoring and revision isola
   });
   expect(result.ok).toBe(false);
   const status = await read("status");
+  const overviewRow = async () =>
+    (
+      await (
+        await request.get(base + "/api/overview", { headers: auth })
+      ).json()
+    ).find((row) => row.id === id);
+  expect(await overviewRow()).toMatchObject({
+    total: 1,
+    granted: 1,
+    latestAudit: {
+      created: status.audits[0].created,
+      state: "review",
+      violations: ["Google Analytics"],
+    },
+  });
   expect(status.audits[0].state).toBe("review");
   expect(JSON.stringify(status)).not.toContain("private-value");
   expect(status.granted).toBe(true);
@@ -335,6 +350,11 @@ test("ready probe, decision deduplication, project monitoring and revision isola
     ).status(),
   ).toBe(200);
   expect((await monitor(env, fixture)).checks.upload).toBe(false);
+  expect(await overviewRow()).toMatchObject({
+    total: 0,
+    granted: 0,
+    latestAudit: null,
+  });
   expect(await read("status")).toMatchObject({
     latest: null,
     audits: [],

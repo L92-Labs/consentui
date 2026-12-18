@@ -22,6 +22,9 @@ export function local(env = process.env) {
   sqlite.exec(readFileSync(new URL("upgrade-10.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-11.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-12.sql", import.meta.url), "utf8"));
+  sqlite.exec(
+    readFileSync(new URL("upgrade-passkeys.sql", import.meta.url), "utf8"),
+  );
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());

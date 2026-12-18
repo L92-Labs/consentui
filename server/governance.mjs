@@ -61,7 +61,7 @@ export async function govern({
     const expires = Date.now() + 7 * 86400000;
     const credentialHash = await digest(token);
     const inserted = await db(
-      "INSERT INTO workspace_members(id,owner,key_hash,label,role,expires) SELECT ?,id,?,?,?,? FROM workspaces w WHERE w.id=? AND (w.key_hash=? OR EXISTS (SELECT 1 FROM sessions s JOIN passkeys p ON p.id=s.credential WHERE p.owner=w.id AND s.token_hash=? AND s.origin=? AND s.expires>?)) RETURNING id",
+      "INSERT INTO workspace_members(id,owner,key_hash,label,role,expires) SELECT ?,id,?,?,?,? FROM workspaces w WHERE w.id=? AND (w.key_hash=? OR EXISTS (SELECT 1 FROM dashboard_sessions s WHERE s.owner=w.id AND s.token_hash=? AND s.origin=? AND s.expires>?)) RETURNING id",
       member,
       await digest(key),
       label,

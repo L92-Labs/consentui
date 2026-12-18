@@ -5,21 +5,49 @@
   <title>ConsentUI · Workspace</title>
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/dashboard.css" />
-  <header>
-    <b><i>✓</i> ConsentUI</b>
-    <nav>
-      <a href="/status.html">Status</a
-      ><a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a>
-      <a href="https://l92-labs.github.io/consentui/">Playground ↗</a
-      ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a
-      ><button id="night" type="button">Dark mode</button
-      ><button id="logout" hidden>Sign out</button>
+  <link rel="stylesheet" href="/passkeys.css" />
+<body>
+  <script src="/theme.js"></script>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4L19 7" /></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" /></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L21.5 20h-19z" /><path d="M12 10v4.5M12 17.2h.01" /></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M8 12.3l2.7 2.7L16 9.5" /></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <b class="brand"
+      ><span class="mark" aria-hidden="true"
+        ><svg class="i"><use href="#i-mark" /></svg></span
+      >ConsentUI</b
+    >
+    <nav id="views" aria-label="Dashboard" hidden>
+      <button type="button" data-view="overview" id="overviewNav">Overview</button
+      ><button type="button" data-view="projects" id="projectsNav">Projects</button
+      ><button type="button" data-view="decisions" id="decisionsNav">Decisions</button
+      ><button type="button" data-view="passkeys" id="passkeyNav">Passkeys</button>
     </nav>
+    <div class="tools">
+      <button
+        id="night"
+        class="icon-btn"
+        type="button"
+        aria-label="Dark theme"
+        aria-pressed="false"
+        title="Dark theme"
+      >
+        <svg class="i sun" aria-hidden="true"><use href="#i-sun" /></svg
+        ><svg class="i moon" aria-hidden="true"><use href="#i-moon" /></svg></button
+      ><button id="logout" class="ghost" hidden>Sign out</button>
+    </div>
   </header>
-  <main>
+  <main id="main">
     <section id="welcome">
       <div class="intro">
-        <small>CONSENTUI CLOUD · 1.1</small>
+        <small>CONSENTUI CLOUD</small>
         <h1>One place for<br />privacy choices.</h1>
         <p>
           Publish notices, test regional rules and review signed consent records
@@ -77,29 +105,60 @@
     </section>
     <p role="status" id="status"></p>
     <div id="app" hidden>
-      <div class="top">
+      <div class="headline">
         <div>
           <small id="plan">WORKSPACE</small>
-          <h1 id="projectTitle">Projects</h1>
-          <div id="subtitle"></div>
+          <h1 id="viewTitle" tabindex="-1">Overview</h1>
         </div>
-        <button id="attach" hidden>Add passkey</button>
-        <button id="revoke" hidden>Revoke all passkeys</button>
-        <button id="upgrade" hidden>Support ConsentUI · Pro ↗</button>
-        <button id="portal" hidden>Manage billing ↗</button>
+        <div class="actions">
+          <button id="new" type="button">
+            <svg class="i" aria-hidden="true"><use href="#i-plus" /></svg>New project
+          </button>
+          <button id="upgrade" hidden>Support ConsentUI · Pro ↗</button>
+          <button id="portal" hidden>Manage billing ↗</button>
+        </div>
       </div>
-      <details id="accessPanel" hidden>
-        <summary>Team and account settings</summary>
-        <div id="governance"></div>
-      </details>
-      <details id="overview" hidden>
-        <summary>All sites · Last 30 days</summary>
-        <p class="hint">
-          Saved decisions on current revisions, including repeat submissions.
-          Counts are not unique visitors. Days use UTC.
+      <section id="overviewView" class="view" aria-labelledby="viewTitle" hidden>
+        <p id="overviewMeta" class="meta"></p>
+        <div id="overview"></div>
+        <details id="accessPanel" class="panel" hidden>
+          <summary>Team and account settings</summary>
+          <div id="governance"></div>
+        </details>
+      </section>
+      <section id="decisionsView" class="view" aria-labelledby="viewTitle" hidden>
+        <p class="meta">
+          Saved decisions per UTC day on each site’s current notice revision,
+          including repeat submissions. Counts are not unique visitors.
         </p>
-        <div id="overviewRows"></div>
-      </details>
+        <div id="decisions"></div>
+      </section>
+      <section id="passkeysView" class="view" aria-labelledby="viewTitle" hidden>
+        <section id="passkeyPanel" class="sec" aria-labelledby="passkeyHeading">
+          <div class="pk-intro">
+            <div>
+              <h2 id="passkeyHeading">Sign in with the devices you trust</h2>
+              <p class="hint">
+                Each passkey lives on one device or sync account. Keep at least
+                two so losing a device never locks you out. Your recovery key
+                still works if every passkey is removed.
+              </p>
+            </div>
+            <div class="btns">
+              <button id="attach" class="primary" hidden>Add passkey</button>
+              <button id="revoke" class="danger" hidden>Revoke all passkeys</button>
+            </div>
+          </div>
+          <div id="passkeyList"></div>
+        </section>
+      </section>
+      <section id="projectsView" class="view" aria-label="Projects" hidden>
+        <div class="top">
+          <div>
+            <h2 id="projectTitle">Projects</h2>
+            <div id="subtitle"></div>
+          </div>
+        </div>
       <div id="guide">
         <div>
           <small id="step"></small>
@@ -110,11 +169,10 @@
       </div>
       <div class="layout">
         <aside>
-          <button id="new">＋ New project</button>
           <div id="projects"></div>
         </aside>
         <section class="card">
-          <nav id="tabs">
+          <nav id="tabs" aria-label="Project sections">
             <button data-tab="settings" class="selected">Notice</button
             ><button data-tab="install">Install</button
             ><button data-tab="audit">Records</button
@@ -447,7 +505,15 @@
           </div>
         </section>
       </div>
+      </section>
     </div>
   </main>
+  <footer class="foot">
+    <a href="/status.html">Status</a
+    ><a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a
+    ><a href="https://l92-labs.github.io/consentui/">Playground ↗</a
+    ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a>
+  </footer>
   <script type="module" src="/dashboard.js"></script>
+</body>
 </html>

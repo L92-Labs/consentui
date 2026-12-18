@@ -19,7 +19,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 [Start here](https://l92-labs.github.io/consentui/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade to 1.2](PLATFORM.md#monitoring)
 
 - **SDK only** — Serve the banner from your site. Choices stay in the browser.
-- **Hosted** — Create a workspace with a passkey and save the private recovery key. Use the key to enroll again when the dashboard changes domains.
+- **Hosted** — Create a workspace with a passkey and save the private recovery key. Owner sign-ins survive a same-tab refresh for up to eight hours. Manage devices in **Passkeys**. Use the recovery key to enroll again when the dashboard changes domains.
 - **Self-hosted** — Run the same dashboard with SQLite or Cloudflare D1. Public signups are opt-in.
 
 [Open the workspace](https://consentui-beta.loiu92.workers.dev/) or select **Explore a sample project** without a key. The [operator guide](PLATFORM.md) covers Docker, the SQLite API, Cloudflare, versioned notices, HMAC receipts, regional rules, tracker audits and MCP.

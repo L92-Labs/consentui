@@ -6,6 +6,191 @@
     "description": "Core routes. Select a membership with X-ConsentUI-Workspace. See ENTERPRISE.md for operation-specific bodies."
   },
   "paths": {
+    "/api/auth/session": {
+      "post": {
+        "summary": "Enable dashboard refresh for an owner",
+        "description": "Requires an Origin matching PUBLIC_URL. Send an empty JSON object. Pair the returned handle with the HttpOnly cookie using Authorization: Session <handle>. Existing sessions retain their original expiry.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "type": "object" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session bound to this dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["handle"],
+                  "properties": { "handle": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "default": { "description": "Invalid origin or owner credentials" }
+        }
+      }
+    },
+    "/api/auth/passkeys": {
+      "get": {
+        "summary": "List personal passkeys",
+        "description": "Returns credentials for this sign-in domain. The current flag identifies the passkey used for this session.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "label",
+                      "created",
+                      "lastUsed",
+                      "current"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "created": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Unix milliseconds, or null when unknown"
+                      },
+                      "lastUsed": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Unix milliseconds, or null when unknown"
+                      },
+                      "current": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, authorization failure or unknown passkey"
+          }
+        }
+      }
+    },
+    "/api/auth/passkeys/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "summary": "Rename a passkey",
+        "description": "Origin must match PUBLIC_URL.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, authorization failure or unknown passkey"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "label"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a passkey",
+        "description": "Origin must match PUBLIC_URL. Session bearers require the recovery key in the body. With a recovery bearer send an empty JSON object. All sessions using the removed credential end.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "signedOut": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, authorization failure or unknown passkey"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recovery": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "GET health",

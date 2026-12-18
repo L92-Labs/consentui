@@ -8,7 +8,11 @@ Choose **Explore a sample project** for a local preview without credentials. A w
 
 Select **Create workspace**. Save the private recovery key in a password manager before creating a passkey. Finish within five minutes. If interrupted, try that key before starting over. There is no email reset. Losing both credentials can lock you out permanently.
 
-Use **Sign in with a passkey** on subsequent visits. A session lasts up to eight hours and stays in tab memory. Reloading clears the browser copy. Sign out to revoke the server session. The private workspace key grants full access including **Add passkey** and **Revoke all passkeys**. Revocation ends all passkey sessions. It leaves the recovery key intact. Rotate compromised keys at the database and revoke passkeys. The service stores credential public keys and digests of bearer secrets. Expired sessions and challenges are rejected immediately and purged daily.
+Use **Sign in with a passkey** on subsequent visits. With PUBLIC_URL configured, owner sign-ins by passkey or recovery key survive refresh for up to eight hours from sign-in. Refresh preserves the selected workspace and never extends expiry. The dashboard uses a SameSite=Strict, HttpOnly cookie (Secure on HTTPS) paired with a tab handle in sessionStorage. Neither works alone. The recovery key is never written to either. A later sign-in in another tab replaces the cookie, so an earlier tab may need to sign in again on refresh. Browser storage restrictions can prevent restoration. Sign out before leaving a shared device. Temporary invitations, gateway credentials and project API keys stay page-only. The private workspace key grants full access including **Add passkey** and **Revoke all passkeys**. Revocation ends all passkey sessions. It leaves the recovery key intact. Rotate compromised keys at the database and revoke passkeys. The service stores credential public keys and digests of bearer secrets. Expired sessions and challenges are rejected immediately and purged daily.
+
+The passkey management API lists credentials for the current hostname and personal workspace. Labels are private display names of 1–64 characters. Renaming does not change the entry in a password manager. Existing credentials show unknown dates until new usage is recorded. Removing a passkey ends sessions established with that credential and leaves other authenticators available. Remove the local entry separately in the password manager if desired.
+
+With a passkey session, supply the owner's recovery key in the JSON `recovery` field for both attach requests and for each individual removal. Keep the value in memory only for the operation. A fresh workspace recovery-key login already provides this proof. After refresh the dashboard holds a limited-duration session, so it asks for the recovery key again for these operations. To revoke all passkeys, sign out and sign in with the recovery key. Never include a key in a URL. Passkey management rejects delegated workspace selection.
 
 Set `PUBLIC_URL` to the exact dashboard origin without a trailing slash. Use HTTPS, or `http://localhost:8787` in development. Without this setting Node accepts workspace keys only. Set `PUBLIC_SIGNUP=true` only if you intend to allow self-service workspaces. Use a current passkey-capable browser. The hosted Worker limits authentication starts to six per minute per source IP in addition to the general API limit. Self-hosted Node needs equivalent proxy controls.
 
@@ -60,7 +64,7 @@ Before exposing the Node service, add TLS, rate limits, backups and access contr
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql` and `server/upgrade-12.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql`, `server/upgrade-12.sql` and `server/upgrade-passkeys.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
@@ -107,6 +111,10 @@ Authenticated endpoints require `Authorization: Bearer <workspace-key>`. Write r
 | /api/billing/portal | POST | Create customer portal session |
 | /api/auth/options | GET | Discover enabled login methods |
 | /api/auth/start, /api/auth/finish | POST | Begin and consume a signup, login or attach challenge |
+| /api/auth/session | POST | Bind an owner session to the dashboard cookie. Send an empty JSON object with bearer authentication and matching Origin. Use the returned handle with the cookie and the Session authorization scheme on refresh |
+| /api/auth/passkeys | GET | List id, label, created, lastUsed and current. Times use epoch milliseconds or null |
+| /api/auth/passkeys/{id} | PATCH | Rename with a JSON label |
+| /api/auth/passkeys/{id} | DELETE | Remove one credential. Send a JSON object and check signedOut before continuing |
 | /api/auth/logout, /api/auth/revoke | POST | End current session or revoke all passkeys with a workspace key |
 | /api/public/{id} | GET, POST | Fetch effective policy or submit a choice from the configured origin |
 
@@ -161,12 +169,16 @@ npm run monitor
 
 Set `CONSENTUI_EXPECT_SIGNUP=true` to require public onboarding. Omit both project and key for a local-only report. The runner checks service readiness, asset delivery, account availability, and the initial, rejected, accepted and withdrawn states. It returns a nonzero exit code on review, incomplete checks, service failure or rejected upload. The job artifact retains a sanitized report for 14 days. The project stores at most 30 browser summaries across revisions and displays only the current revision. Summaries exclude cookie names, storage keys, arbitrary hosts and page paths. They reflect what the runner reported. Monitor keys cannot read projects or receipts.
 
+### Passkey metadata migration
+
+On an existing 1.2 database, back up first and run `server/upgrade-passkeys.sql` before deploying the updated Worker. Node applies this migration on startup. The migration can run repeatedly. It adds a metadata table and maintenance triggers. Credentials and recovery keys stay unchanged.
+
 ### Incident and upgrade checklist
 
 - **Review** — Inspect the specific scenario, reproduce in a clean browser, and check network and storage. A signature match may be benign. Unknown or proxied trackers still require manual review.
 - **Unavailable or overdue** — Check the latest run, the origin, browser dependencies and the upload key. Every published revision invalidates the previous upload key. Replace it in CI and rerun. A successful browser check does not prove API uptime.
 - **Signature errors** — Preserve evidence, compare the signing key against a secure backup and inspect changes before trusting affected records. Do not regenerate the key as a first response.
-- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-12.sql` to 1.1 before deploying the 1.2 Worker. Earlier installations must first apply missing migrations in order. The migration adds account grants, project controls, audit and cleanup triggers. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the 1.1 image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
+- **Database upgrade** — Back up the database and signing key separately. The Node server applies the additive schema at startup. For D1, apply `server/upgrade-12.sql` to 1.1, then `server/upgrade-passkeys.sql` before deploying the passkey management dashboard. Installations already on 1.2 need only the passkey migration. Earlier installations must first apply missing migrations in order. The passkey migration preserves credentials and sessions. Existing passkeys have unknown creation dates. Check `/api/health`, exercise a test project and confirm historical signatures. Keep the previous image or previous Worker version for rollback. Leave the additive schema in place to preserve new records.
 - **Production boundary** — Each workspace has one full-access recovery key and can have multiple passkeys. Issue revocable seven-day credentials for viewers or editors. Put self-hosted deployments behind TLS and rate limiting. Restrict operator access, protect backups and review retention, legal requirements and incident ownership before handling real traffic.
 
 ## Deployment location and residency

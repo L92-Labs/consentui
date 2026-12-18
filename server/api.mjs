@@ -218,10 +218,10 @@ async function handle(req, env, identify) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session')",
           "table",
         ).first();
-        check(ready?.n === 34, 503);
+        check(ready?.n === 41, 503);
         return reply({ status: "ready", version: "1.2.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
@@ -386,15 +386,62 @@ async function handle(req, env, identify) {
         check,
         reply,
       });
-    const token = req.headers
-      .get("authorization")
-      ?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
-    if (path.startsWith("/api/auth/"))
-      return reply(await account({ req, env, path, db, body, digest, token }));
+    const authorization = req.headers.get("authorization");
+    let token = authorization?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
+    // A tab handle alone never authenticates. Require its matching HttpOnly
+    // cookie and an explicit header, so ordinary cookie requests stay anonymous.
+    const handle = authorization?.match(/^Session ([a-f0-9]{64})$/)?.[1];
+    const secure = env.PUBLIC_URL?.startsWith("https://");
+    const cookie = secure ? "__Host-consentui" : "consentui-local";
+    if (handle) {
+      const value = req.headers
+        .get("cookie")
+        ?.split(/;\s*/)
+        .find((entry) => entry.startsWith(cookie + "="))
+        ?.slice(cookie.length + 1);
+      check(
+        /^cu_[a-f0-9]{64}$/.test(value) &&
+          (await digest("tab:" + value)) === handle,
+        401,
+      );
+      token = value;
+    }
+    if (path.startsWith("/api/auth/")) {
+      const result = await account({ req, env, path, db, body, digest, token });
+      if (path === "/api/auth/session") {
+        const response = reply({
+          handle: await digest("tab:" + result.session),
+        });
+        response.headers.set(
+          "Set-Cookie",
+          cookie +
+            "=" +
+            result.session +
+            "; Path=/; HttpOnly; SameSite=Strict" +
+            (secure ? "; Secure" : "") +
+            "; Max-Age=" +
+            result.seconds,
+        );
+        return response;
+      }
+      if (
+        (path === "/api/auth/logout" || result.signedOut) &&
+        req.headers
+          .get("cookie")
+          ?.split(/;\s*/)
+          .includes(cookie + "=" + token)
+      )
+        headers["Set-Cookie"] =
+          cookie +
+          "=; Path=/; HttpOnly; SameSite=Strict" +
+          (secure ? "; Secure" : "") +
+          "; Max-Age=0";
+      return reply(result);
+    }
     check(token, 401);
     let workspace = token.startsWith("cu_")
       ? await db(
-          "SELECT p.owner AS id,p.id AS credential FROM sessions s JOIN passkeys p ON p.id=s.credential JOIN workspaces w ON w.id=p.owner WHERE token_hash=? AND expires>? AND origin=?",
+          "SELECT s.owner AS id,s.current AS credential FROM dashboard_sessions s JOIN workspaces w ON w.id=s.owner WHERE token_hash=? AND expires>? AND origin=?",
           await digest(token),
           Date.now(),
           env.PUBLIC_URL || "",
@@ -455,13 +502,32 @@ async function handle(req, env, identify) {
     if (path === "/api/overview" && method === "GET") {
       const { results } = await db(
         `SELECT p.id, p.revision, strftime('%Y-%m-%d',r.created/1000,'unixepoch') AS day,
+      (SELECT json_object('created',a.created,'report',json(a.report))
+       FROM audits a WHERE a.project=p.id AND a.revision=p.revision
+       ORDER BY a.seq DESC LIMIT 1) AS audit,
       COUNT(r.seq) AS total, SUM(CASE WHEN json_extract(r.payload,'$.choice.analytics') OR json_extract(r.payload,'$.choice.marketing') OR json_extract(r.payload,'$.choice.replay') OR json_extract(r.payload,'$.choice.preferences') THEN 1 ELSE 0 END) AS granted
       FROM projects p LEFT JOIN receipts r ON r.project=p.id AND r.created>=? AND json_extract(r.payload,'$.revision')=p.revision
       WHERE p.owner=? GROUP BY p.id,day ORDER BY day DESC`,
-        Date.now() - 30 * 86400000,
+        // Today plus the preceding 29 UTC calendar days.
+        (Math.floor(Date.now() / 86400000) - 29) * 86400000,
         owner,
       ).all();
-      return reply(results);
+      return reply(
+        results.map(({ audit, ...row }) => {
+          if (!audit) return { ...row, latestAudit: null };
+          const { created, report } = JSON.parse(audit);
+          return {
+            ...row,
+            latestAudit: {
+              created,
+              state: report.state,
+              violations: [
+                ...new Set(report.checks.flatMap((c) => c.violations ?? [])),
+              ],
+            },
+          };
+        }),
+      );
     }
     if (path === "/api/projects") {
       if (method === "GET") {
