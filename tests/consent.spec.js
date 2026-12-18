@@ -98,6 +98,9 @@ for (const [label, value] of Object.entries({
             ? v
             : JSON.stringify({
                 version: "v1",
+                scope: "analytics,replay",
+                preferences: false,
+                marketing: false,
                 time: Date.now(),
                 analytics: true,
                 replay: true,

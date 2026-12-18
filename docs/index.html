@@ -38,9 +38,26 @@
             <select id="lang">
               <option value="en">English</option>
               <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+              <option value="es">Español</option>
+              <option value="zh-Hant">繁體中文</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
             </select></label
           ><button id="theme">Dark mode</button>
         </div>
+        <fieldset id="purposes">
+          <legend>Choose purposes</legend>
+          <label
+            ><input type="checkbox" value="analytics" checked />
+            Analytics</label
+          >
+          <label><input type="checkbox" value="replay" checked /> Replay</label>
+          <label
+            ><input type="checkbox" value="preferences" /> Preferences</label
+          >
+          <label><input type="checkbox" value="marketing" /> Marketing</label>
+        </fieldset>
         <div id="stage"></div>
       </div>
       <div class="inspect">
@@ -48,11 +65,26 @@
         <div class="row">Essential storage <span>Always on</span></div>
         <div class="row">Analytics <span id="analytics"></span></div>
         <div class="row">Session replay <span id="replay"></span></div>
+        <div class="row">Preferences <span id="preferences"></span></div>
+        <div class="row">Marketing <span id="marketing"></span></div>
         <button id="send">Send test event →</button>
         <output aria-live="polite">Ready for a test event.</output>
         <button id="reset">Reset consent</button>
       </div>
     </section>
+    <article class="install">
+      <h2>Use this configuration</h2>
+      <p>
+        Save both files beside your HTML page. Copy the snippet, customize the
+        notice and connect your own services. No build step required.
+      </p>
+      <div class="downloads">
+        <a href="./index.js" download="consentui.js">Download JS ↓</a>
+        <a href="./style.css" download="consentui.css">Download CSS ↓</a>
+        <button id="copy">Copy HTML</button>
+      </div>
+      <pre id="snippet" tabindex="0"></pre>
+    </article>
     <details id="privacy">
       <summary>How this demo uses your data</summary>
       <p>

@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -14,10 +14,11 @@
     ".": "./dist/index.js",
     "./react": "./dist/react.js",
     "./style.css": "./dist/style.css",
-    "./analytics": "./dist/analytics.js"
+    "./analytics": "./dist/analytics.js",
+    "./core": "./dist/core.js"
   },
   "scripts": {
-    "build": "tsc && cp src/style.css dist/",
+    "build": "tsc && cp src/style.css dist/ && esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/index.js",
     "test": "npm run build && playwright test",
     "prepack": "npm run build",
     "demo": "npm run build && cp dist/index.js dist/style.css docs/",

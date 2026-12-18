@@ -3,13 +3,17 @@
 
 [Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
-A small, self-hosted consent banner for the web. TypeScript, optional React bindings, English and French. No runtime dependencies in the core. No telemetry.
+A small, self-hosted consent banner for the web. TypeScript, optional React bindings, seven languages. No runtime dependencies in the core. No telemetry.
 
-**Preview 0.1.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**Preview 0.2.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
 
-## Try it locally
+## Install without a build tool
 
-Use Node 22+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-0.1.0.tgz`. No npm release or hosted service required.
+Open the [configuration playground](https://l92-labs.github.io/consentui/), select your purposes and language, then download the JS and CSS files and copy the HTML. Serve all three from the same directory on your site. Replace the vendor disclosure, link your privacy policy and connect the callback to your services. The snippet alone does not block existing tags.
+
+## Install from source
+
+Use Node 22+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-0.2.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 
@@ -57,6 +61,7 @@ import 'consentui/style.css'
 
 const consent = mountConsent({
   policyVersion: '1',
+  purposes: ['analytics'],
   vendors: 'Example Analytics measures page visits.',
   privacyUrl: '/privacy',
   onChange: integrations([{
@@ -69,6 +74,45 @@ const consent = mountConsent({
 })
 // consent.open() reopens settings. consent.destroy() stops integrations.
 ```
+
+## Configuration
+
+| Option | Behavior |
+| --- | --- |
+| `purposes` | Select and order `analytics`, `replay`, `preferences`, `marketing`. Defaults to analytics and replay. Omitted purposes stay off. |
+| `locale` | English by default. Set `auto` for browser language matching, or use `en`, `fr`, `es`, `de`, `zh-Hant`, `ja`, `ko`. |
+| `messages` | Override any built-in text, e.g. `{ title: 'Privacy choices' }`. Translate your own `vendors` string separately. |
+| `position` | `left`, `center` or `right` along the bottom of the viewport. |
+| `theme` | `auto`, `light` or `dark`. Override `--cu-bg`, `--cu-fg`, `--cu-line` and `--cu-accent` on `.consentui`. |
+| `expiresInDays` | Defaults to 180. Choose a duration appropriate for your deployment. |
+| `storageKey` | Per-origin key, default `consentui`. Use distinct keys for independent notices. |
+
+**Global Privacy Control** forces the marketing purpose off when the browser reports the signal. Route relevant vendors through that purpose and review separate obligations for other data processing. Language selection does not select laws or jurisdictions.
+
+### Headless API
+
+Use this in place of the built-in banner when you already have a preference center. Run in the browser after your controls exist.
+
+```js
+import { createConsent } from 'consentui/core'
+
+const consent = createConsent({
+  policyVersion: '2026-01',
+  purposes: ['analytics', 'preferences'],
+  onChange(choice) {
+    // Called immediately and on changes. Stop services when permission is false.
+    document.documentElement.dataset.analytics = String(choice.analytics)
+  }
+})
+document.querySelector('#accept').onclick = consent.acceptAll
+document.querySelector('#reject').onclick = consent.rejectAll
+```
+
+Use `save({ preferences: true })` to replace the whole selection. Unspecified values become false. `hasChoice()` distinguishes rejection from no decision. `getChoice()` reads the current permissions. `reset()` removes the choice. `destroy()` detaches listeners and sends a final denied state without deleting stored preferences.
+
+### Upgrading from 0.1
+
+The 0.2 storage format records the selected purposes. Older records trigger a fresh prompt. Adding or removing a purpose also reopens the notice. Update `policyVersion` for material changes such as new vendors. TypeScript users constructing a complete `Choice` must now include `marketing` and `preferences`.
 
 ## Integration checklist
 

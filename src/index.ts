@@ -1,107 +1,60 @@
-export type Choice = Readonly<{ analytics: boolean; replay: boolean }>;
-export type Options = {
-  policyVersion: string;
-  locale?: "en" | "fr";
+import { createConsent, type ConsentOptions, type Purpose } from "./core.js";
+import {
+  translations,
+  resolveLocale,
+  type Locale,
+  type Messages,
+} from "./messages.js";
+export * from "./core.js";
+export * from "./messages.js";
+export type Options = ConsentOptions & {
+  locale?: Locale | "auto";
+  messages?: Partial<Messages>;
   vendors: string;
   privacyUrl: string;
-  storageKey?: string;
-  onChange: (choice: Choice) => void;
+  position?: "left" | "right" | "center";
+  theme?: "light" | "dark" | "auto";
 };
 
-const copy = {
-  en: [
-    "Your privacy",
-    "May we use optional cookies and tracking tools?",
-    "Accept all",
-    "Reject all",
-    "Customize",
-    "Save choices",
-    "Privacy settings",
-    "Privacy policy",
-    "Analytics — measure visits and feature use",
-    "Session replay — record screen activity and interactions",
-  ],
-  fr: [
-    "Votre confidentialité",
-    "Acceptez-vous les cookies et traceurs facultatifs ?",
-    "Tout accepter",
-    "Tout refuser",
-    "Personnaliser",
-    "Enregistrer",
-    "Confidentialité",
-    "Politique de confidentialité",
-    "Statistiques — mesurer les visites et les usages",
-    "Relecture de session — enregistrer l’écran et les interactions",
-  ],
-};
-const lifetime = 180 * 86400000;
-const denied = Object.freeze({ analytics: false, replay: false });
-
-/** Mount once per document. The host owns vendor initialization and teardown. */
 export function mountConsent(
   options: Options,
   container: HTMLElement = document.body,
 ) {
-  const key = options.storageKey ?? "consentui";
-  const version = options.policyVersion;
-  const lang = options.locale ?? "en";
-  const [
-    title,
-    intro,
-    accept,
-    reject,
-    edit,
-    save,
-    settings,
-    policy,
-    stats,
-    replay,
-  ] = copy[lang];
   const url = new URL(options.privacyUrl, location.href);
   if (!["https:", "http:"].includes(url.protocol))
     throw new Error("Invalid privacy URL");
-
-  function read() {
-    try {
-      const data = JSON.parse(localStorage.getItem(key) ?? "null");
-      if (
-        data?.version === version &&
-        Number.isSafeInteger(data.time) &&
-        data.time <= Date.now() &&
-        data.time + lifetime > Date.now() &&
-        typeof data.analytics === "boolean" &&
-        typeof data.replay === "boolean"
-      )
-        return data;
-    } catch {
-      /* Blocked storage or invalid data starts with no permission. */
-    }
-    return null;
-  }
-
+  const lang = resolveLocale(options.locale);
+  const copy = { ...translations[lang], ...options.messages };
+  const store = createConsent(options);
   const root = document.createElement("div");
   root.className = "consentui";
   root.lang = lang;
+  root.dataset.position = options.position ?? "left";
+  root.dataset.theme = options.theme ?? "auto";
   const dialog = document.createElement("dialog");
-  dialog.setAttribute("aria-label", title);
+  dialog.setAttribute("aria-label", copy.title);
   const heading = document.createElement("strong");
-  heading.textContent = title;
+  heading.textContent = copy.title;
   const info = document.createElement("p");
-  info.textContent = intro + " " + options.vendors;
+  info.textContent = copy.intro + " " + options.vendors;
   const link = document.createElement("a");
   link.href = url.href;
-  link.textContent = policy;
+  link.textContent = copy.policy;
   const fields = document.createElement("div");
-  function checkbox(text: string) {
+  fields.className = "cu-fields";
+  const inputs = new Map<Purpose, HTMLInputElement>();
+  for (const purpose of store.purposes) {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
-    label.append(input, text);
+    input.name = purpose;
+    label.append(input, copy[purpose]);
+    inputs.set(purpose, input);
     fields.append(label);
-    return input;
   }
-  const analyticsInput = checkbox(stats);
-  const replayInput = checkbox(replay);
+  const notice = document.createElement("p");
+  notice.textContent = copy.locked;
+  notice.className = "cu-notice";
   function button(text: string, run: () => void) {
     const el = document.createElement("button");
     el.type = "button";
@@ -109,123 +62,75 @@ export function mountConsent(
     el.onclick = run;
     return el;
   }
-
-  let current = denied as Choice;
-  let timer: number | undefined;
-  function customize() {
-    fields.hidden = false;
-    editButton.hidden = true;
-    saveButton.hidden = false;
-    analyticsInput.focus();
+  function details(show: boolean) {
+    fields.hidden = save.hidden = !show;
+    edit.hidden = show;
+    cancel.hidden = !show;
   }
-  function open(details = true) {
-    analyticsInput.checked = current.analytics;
-    replayInput.checked = current.replay;
-    fields.hidden = saveButton.hidden = !details;
-    editButton.hidden = details;
+  function open(customize = true) {
+    const locked = store.isMarketingLocked();
+    for (const [p, input] of inputs) {
+      input.disabled = p === "marketing" && locked;
+      input.checked = !input.disabled && store.getChoice()[p];
+    }
+    notice.hidden = !locked || !inputs.has("marketing");
+    details(customize);
     launcher.hidden = true;
     if (!dialog.open) dialog.show();
+    if (customize)
+      (fields.querySelector<HTMLInputElement>("input:enabled") ?? save).focus();
   }
-  function apply(data: ReturnType<typeof read>) {
-    window.clearTimeout(timer);
-    current = data
-      ? Object.freeze({ analytics: data.analytics, replay: data.replay })
-      : denied;
-    if (data) {
-      // Browser timers have a signed 32-bit millisecond limit.
-      function checkExpiry() {
-        const remaining = data.time + lifetime - Date.now();
-        if (remaining <= 0) apply(null);
-        else
-          timer = window.setTimeout(
-            checkExpiry,
-            Math.min(remaining, 2_147_483_647),
-          );
-      }
-      checkExpiry();
-      dialog.close();
-      launcher.hidden = false;
-    } else open(false);
-    options.onChange(current);
+  function close() {
+    const returnFocus = dialog.contains(document.activeElement);
+    dialog.close();
+    launcher.hidden = false;
+    if (returnFocus) launcher.focus();
   }
-  function choose(analytics: boolean, replay: boolean) {
-    const data = { version, time: Date.now(), analytics, replay };
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch {
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        /* session only */
-      }
-    }
-    apply(data);
+  function dismiss() {
+    if (store.hasChoice()) close();
+    else if (!fields.hidden) {
+      details(false);
+      edit.focus();
+    } else close();
+  }
+  function render() {
+    if (store.hasChoice()) close();
+    else open(false);
   }
   const actions = document.createElement("div");
   actions.className = "cu-actions";
-  const editButton = button(edit, customize);
-  const saveButton = button(save, () =>
-    choose(analyticsInput.checked, replayInput.checked),
+  const edit = button(copy.edit, () => open());
+  const save = button(copy.save, () =>
+    store.save(Object.fromEntries([...inputs].map(([p, i]) => [p, i.checked]))),
   );
+  const cancel = button(copy.cancel, dismiss);
+  cancel.className = "cu-cancel";
   actions.append(
-    button(reject, () => choose(false, false)),
-    button(accept, () => choose(true, true)),
-    editButton,
-    saveButton,
+    button(copy.reject, store.rejectAll),
+    button(copy.accept, store.acceptAll),
+    edit,
+    save,
+    cancel,
   );
-  const launcher = button(settings, () => open());
-  dialog.append(heading, info, link, fields, actions);
+  const launcher = button(copy.settings, () => open());
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss();
+    }
+  });
+  dialog.append(heading, info, link, notice, fields, actions);
   root.append(launcher, dialog);
   container.append(root);
-  function sync(event: StorageEvent) {
-    if (event.key === key || event.key === null) apply(read());
-  }
-  function restore(event: PageTransitionEvent) {
-    if (event.persisted) apply(read());
-  }
-  window.addEventListener("pageshow", restore);
-  window.addEventListener("storage", sync);
-  apply(read());
+  store.subscribe(render);
+  render();
   return {
+    ...store,
     open: () => open(),
-    getChoice: () => current,
     destroy() {
-      window.clearTimeout(timer);
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("pageshow", restore);
       root.remove();
-      options.onChange(denied);
+      store.destroy();
     },
-  };
-}
-
-/** Start each enabled integration once. Abort pending imports and run cleanup on withdrawal. */
-export function integrations(
-  providers: {
-    purpose: keyof Choice;
-    start: (signal: AbortSignal) => void;
-  }[],
-) {
-  const active = new Map<(typeof providers)[number], AbortController>();
-  return (choice: Choice) => {
-    for (const [provider, controller] of active) {
-      if (!choice[provider.purpose]) {
-        active.delete(provider);
-        controller.abort();
-      }
-    }
-    for (const provider of providers) {
-      if (choice[provider.purpose] && !active.has(provider)) {
-        const controller = new AbortController();
-        active.set(provider, controller);
-        try {
-          provider.start(controller.signal);
-        } catch (error) {
-          active.delete(provider);
-          controller.abort();
-          throw error;
-        }
-      }
-    }
   };
 }

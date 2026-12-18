@@ -88,3 +88,54 @@
     grid-template-columns: 1fr;
   }
 }
+.consentui[data-theme="dark"] {
+  color-scheme: dark;
+}
+.consentui[data-theme="light"] {
+  color-scheme: light;
+}
+.consentui[data-position="right"] > :is(dialog, button) {
+  left: auto;
+  right: 1rem;
+}
+.consentui[data-position="center"] > :is(dialog, button) {
+  inset-inline: 0;
+  margin-inline: auto;
+}
+.consentui dialog {
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.consentui .cu-fields {
+  margin-top: 1rem;
+  border-top: 1px solid var(--cu-line);
+}
+.consentui .cu-fields label {
+  margin: 0;
+  cursor: pointer;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--cu-line);
+  font-size: 0.94em;
+}
+.consentui .cu-fields input {
+  margin: 0.12rem 0 0;
+}
+.consentui .cu-fields label:has(:disabled) {
+  cursor: not-allowed;
+}
+.consentui .cu-actions button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.consentui .cu-actions .cu-cancel {
+  border: 0;
+  text-decoration: underline;
+  font-weight: 400;
+}
+.consentui .cu-notice {
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.consentui > button {
+  width: fit-content;
+}

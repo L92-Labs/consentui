@@ -1,54 +1,100 @@
-import { mountConsent } from "./index.js";
-
+import { mountConsent, purposes } from "./index.js";
 const get = (id) => document.getElementById(id);
 const output = document.querySelector("output");
-const storageKey = "consentui-playground";
+const controls = [...get("purposes").querySelectorAll("input")];
+const disclosures = {
+  en: "Local simulation only. No screen recording.",
+  fr: "Simulation locale, sans enregistrement.",
+  de: "Lokale Simulation ohne Bildschirmaufzeichnung.",
+  es: "Simulación local sin grabación de pantalla.",
+  "zh-Hant": "僅供本機模擬，不會錄製畫面。",
+  ja: "ローカルのデモです。画面録画は行いません。",
+  ko: "로컬 시뮬레이션입니다. 화면 녹화는 하지 않습니다.",
+};
 let consent,
   count = 0;
-
+function snippet() {
+  const config = {
+    policyVersion: "1",
+    locale: get("lang").value,
+    purposes: consent.purposes,
+    theme: get("stage").classList.contains("dark") ? "dark" : "light",
+    privacyUrl: "/privacy",
+    vendors: "REPLACE WITH YOUR VENDORS AND PURPOSES",
+  };
+  get("snippet").textContent = `<link rel="stylesheet" href="./consentui.css">
+<script type="module">
+  import { mountConsent } from "./consentui.js"
+  const config = ${JSON.stringify(config, null, 2).replaceAll("\n", "\n  ")}
+  const consent = mountConsent({
+    ...config,
+    onChange(choice) {
+      // Start allowed services and stop revoked ones here.
+      console.log("Consent", choice)
+    }
+  })
+</script>`;
+  get("copy").textContent = "Copy HTML";
+}
 function mount() {
   consent?.destroy();
-  const fr = get("lang").value === "fr";
+  const locale = get("lang").value;
+  const selected = controls.filter((c) => c.checked).map((c) => c.value);
+  for (const c of controls) c.disabled = selected.length === 1 && c.checked;
   consent = mountConsent(
     {
-      locale: fr ? "fr" : "en",
-      storageKey,
-      policyVersion: "1",
-      vendors: fr
-        ? "Simulation locale, sans enregistrement."
-        : "Local simulation only. No screen recording.",
+      locale,
+      purposes: selected,
+      storageKey: "consentui-playground",
+      policyVersion: "2",
+      vendors: disclosures[locale],
       privacyUrl: "#privacy",
       onChange(choice) {
-        for (const key of ["analytics", "replay"]) {
-          get(key).textContent = choice[key] ? "Allowed" : "Blocked";
+        for (const key of purposes) {
+          get(key).textContent = !selected.includes(key)
+            ? "Unused"
+            : choice[key]
+              ? "Allowed"
+              : "Blocked";
           get(key).classList.toggle("off", !choice[key]);
         }
+        if (!choice.analytics) count = 0;
         output.textContent = "Ready for a test event.";
       },
     },
     get("stage"),
   );
-  const root = document.querySelector(".consentui");
-  root.querySelector("a").onclick = () => {
+  get("stage").querySelector("a").onclick = () => {
     get("privacy").open = true;
   };
+  snippet();
 }
 get("send").onclick = () => {
-  const { analytics, replay } = consent.getChoice();
-  output.textContent =
-    (analytics ? "Counted locally · " + ++count : "Analytics blocked") +
-    (replay ? " / Replay simulated" : " / Replay blocked");
+  const choice = consent.getChoice();
+  output.textContent = consent.purposes
+    .map((p) =>
+      !choice[p]
+        ? p + " blocked"
+        : p === "analytics"
+          ? "Counted locally · " + ++count
+          : p + " simulated",
+    )
+    .join(" / ");
 };
 get("theme").onclick = (e) => {
   const dark = get("stage").classList.toggle("dark");
   e.target.textContent = dark ? "Light mode" : "Dark mode";
+  snippet();
 };
-get("lang").onchange = mount;
-get("reset").onclick = () => {
+get("copy").onclick = async () => {
   try {
-    localStorage.removeItem(storageKey);
-  } catch {}
-  count = 0;
-  mount();
+    await navigator.clipboard.writeText(get("snippet").textContent);
+    get("copy").textContent = "Copied";
+  } catch {
+    window.getSelection().selectAllChildren(get("snippet"));
+    get("copy").textContent = "Press Ctrl/Cmd + C";
+  }
 };
+get("purposes").onchange = get("lang").onchange = mount;
+get("reset").onclick = () => consent.reset();
 mount();

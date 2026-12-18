@@ -14,4 +14,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm test
+      - run: cmp dist/index.js docs/index.js && cmp dist/style.css docs/style.css
       - run: npm pack --dry-run
