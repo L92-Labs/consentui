@@ -35,22 +35,39 @@ function track(event) {
   if (choice.replay) replayActions++;
 }
 function show(title, body) {
-  content.innerHTML = "<h2>" + title + "</h2>" + body;
+  content.innerHTML = '<h2 id="panel-title">' + title + "</h2>" + body;
   if (!panel.open) panel.showModal();
 }
 function inspect() {
   show(
     "Consent inspector",
     `
-    <p>Google Consent Mode v2 · local queue only. No Google or PostHog scripts loaded.</p>
-    <pre>${Object.entries(signals)
-      .map(([k, v]) => k.padEnd(21) + v)
-      .join("\n")}</pre>
-    <b>Recent analytics events</b>
-    <p>${events.join(" · ") || (consent.getChoice().analytics ? "Try adding a print." : "Blocked")}</p>
-    <b>Replay simulation</b>
-    <p>${consent.getChoice().replay ? replayActions + " actions · no recordings" : "Blocked"}</p>
-    <button class="solid" id="change">Edit choices</button> <button id="reset">Reset demo</button>`,
+    <p class="inspector-note">Google Consent Mode v2 runs locally in this demo. No Google or PostHog scripts load.</p>
+    <dl class="signals">${Object.entries(signals)
+      .map(
+        ([name, state]) =>
+          `<div><dt>${name}</dt><dd class="${state}">${state}</dd></div>`,
+      )
+      .join("")}</dl>
+    <div class="inspector-activity">
+      <h3>Recent analytics events</h3>
+      ${
+        events.length
+          ? "<ol>" +
+            events.map((event) => "<li>" + event + "</li>").join("") +
+            "</ol>"
+          : "<p>" +
+            (consent.getChoice().analytics
+              ? "Add a print to see the event here."
+              : "Blocked") +
+            "</p>"
+      }
+      <h3>Replay simulation</h3>
+      <p>${consent.getChoice().replay ? replayActions + " actions · no recordings" : "Blocked"}</p>
+    </div>
+    <div class="inspector-actions">
+      <button class="solid" id="change">Edit choices</button><button id="reset">Reset demo</button>
+    </div>`,
   );
   get("change").onclick = () => {
     panel.close();

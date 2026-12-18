@@ -25,6 +25,9 @@ test("cart works before opt-in and withdrawal clears the local log", async ({
   await click("Close");
   await click("Inspect consent ↗");
   await expect(page.locator("#content")).not.toContainText("add_to_cart");
+  await expect(
+    page.locator(".signals div").filter({ hasText: "analytics_storage" }),
+  ).toContainText("denied");
   await click("Edit choices");
   await page.getByLabel(/Analytics —/).check();
   await click("Save choices");
@@ -32,6 +35,9 @@ test("cart works before opt-in and withdrawal clears the local log", async ({
   await click("Close");
   await click("Inspect consent ↗");
   await expect(page.locator("#content")).toContainText("view_cart");
+  await expect(
+    page.locator(".signals div").filter({ hasText: "analytics_storage" }),
+  ).toContainText("granted");
   await click("Edit choices");
   await click("Reject all");
   await click("Inspect consent ↗");

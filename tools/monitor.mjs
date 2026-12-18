@@ -48,6 +48,8 @@ export async function monitor(env, scan = audit, request = fetch) {
         "/enterprise.js",
         "/import.js",
         "/status.js",
+        "/status.css",
+        "/workspace.css",
         "/index.js",
         "/style.css",
         "/dashboard.js",

@@ -45,7 +45,7 @@ export function local(env = process.env) {
       return {
         bind(...params) {
           return {
-            first: () => stmt.get(...params),
+            first: () => stmt.get(...params) ?? null,
             run: () => stmt.run(...params),
             all: () => ({ results: stmt.all(...params) }),
           };
@@ -95,7 +95,7 @@ export function local(env = process.env) {
         return;
       }
       const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-      if (!/^[a-z-]+\.(html|js|css)$/.test(name)) {
+      if (!/^[a-z-]+\.(html|js|css|svg)$/.test(name)) {
         res.writeHead(404).end();
         return;
       }
@@ -103,9 +103,12 @@ export function local(env = process.env) {
       res
         .writeHead(200, {
           "Content-Type":
-            { js: "text/javascript", html: "text/html", css: "text/css" }[
-              name.split(".").pop()
-            ] + "; charset=utf-8",
+            {
+              js: "text/javascript",
+              html: "text/html",
+              css: "text/css",
+              svg: "image/svg+xml",
+            }[name.split(".").pop()] + "; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
           "Cache-Control": "no-cache, no-transform",
           "Content-Security-Policy":

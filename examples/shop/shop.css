@@ -169,9 +169,119 @@ footer {
   border-top: 1px solid #ccc;
   padding: 12px 0;
 }
-#panel pre {
-  font-size: 13px;
-  white-space: pre-wrap;
+#panel form button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #d6d6ca;
+  border-radius: 50%;
+  margin: -6px -6px 0 8px;
+}
+#panel form button:hover {
+  background: #e7e7e0;
+}
+#panel {
+  padding: clamp(18px, 5vw, 30px);
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+#panel h2 {
+  font-size: clamp(22px, 5vw, 29px);
+  line-height: 1.2;
+  margin-bottom: 12px;
+}
+.inspector-note,
+.inspector-activity p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #575850;
+  margin: 6px 0;
+}
+.signals {
+  margin: 22px 0;
+  clear: both;
+}
+.signals div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-block: 9px;
+  border-top: 1px solid #d6d6ca;
+}
+.signals div:last-child {
+  border-bottom: 1px solid #d6d6ca;
+}
+.signals dt,
+.inspector-activity li {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.signals dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #635e58;
+  text-transform: capitalize;
+}
+.signals dd::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid;
+  border-radius: 50%;
+}
+.signals .granted {
+  color: #196344;
+}
+.signals .granted::before {
+  background: currentColor;
+}
+.inspector-activity h3 {
+  font-size: 16px;
+  margin: 16px 0 4px;
+}
+.inspector-activity ol {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inspector-activity li {
+  padding: 3px 7px;
+  background: #e9e9df;
+  border-radius: 5px;
+}
+.inspector-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+#panel #change {
+  margin: 0;
+}
+.inspector-actions button {
+  min-height: 44px;
+  font-size: 15px;
+}
+#reset {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:focus-visible {
+  outline: 3px solid #9c4328;
+  outline-offset: 3px;
 }
 .consentui {
   color-scheme: light;

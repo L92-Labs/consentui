@@ -30,118 +30,150 @@ export function center(project, instance, notice, tags) {
       .filter((r) => JSON.parse(r.payload).project === project)
       .slice(0, 20);
   } catch {}
+  // Keep the form and settings button mounted as signed receipts arrive.
+  const panels = targets.map((target) => {
+    const panel = node("div", "");
+    panel.className = "cu-center";
+    panel.dataset.theme = notice.theme || "auto";
+    const summary = node("div", "");
+    summary.className = "cu-center-summary";
+    const description = node("div", "");
+    const preference = node("p", "");
+    preference.setAttribute("role", "status");
+    description.append(node("h2", "Privacy center"), preference);
+    const edit = node("button", "Manage privacy settings");
+    edit.type = "button";
+    edit.onclick = instance.open;
+    summary.append(description, edit);
+    const services = node("div", "");
+    const policy = node("a", "Publisher privacy policy");
+    policy.href = notice.privacyUrl;
+    const receipts = node("div", "");
+    const clear = node("button", "Clear local history");
+    clear.type = "button";
+    clear.className = "cu-clear";
+    clear.onclick = () => {
+      history = [];
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+      render();
+      receipts.focus();
+    };
+    receipts.tabIndex = -1;
+    panel.append(
+      summary,
+      node("h3", "Cookies and services"),
+      node("p", notice.vendors),
+      services,
+      node(
+        "p",
+        "Your preferences last " +
+          notice.expiresInDays +
+          " days. Cookie names are examples. Check the publisher’s policy for actual usage and retention.",
+      ),
+      policy,
+      node("h3", "Recent signed decisions on this browser"),
+      receipts,
+      clear,
+    );
+    if (notice.privacyEmail) {
+      const form = node("form", "");
+      const typeLabel = node("label", "Request type");
+      const select = node("select", "");
+      for (const label of ["Access my data", "Delete my data"])
+        select.add(new Option(label, label));
+      typeLabel.append(select);
+      const details = node("label", "Request details");
+      const body = node("textarea", "");
+      body.placeholder = "Optional details";
+      body.rows = 3;
+      details.append(body);
+      const submit = node("button", "Prepare email");
+      submit.type = "submit";
+      form.append(typeLabel, details, submit);
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        location.href =
+          "mailto:" +
+          notice.privacyEmail +
+          "?subject=" +
+          encodeURIComponent(select.value) +
+          "&body=" +
+          encodeURIComponent(body.value);
+      };
+      panel.append(
+        node("h3", "Contact the publisher"),
+        node(
+          "p",
+          "Review and send the draft to " +
+            notice.privacyEmail +
+            " in your email app.",
+        ),
+        form,
+      );
+    }
+    target.replaceChildren(panel);
+    return { preference, services, receipts, clear };
+  });
+  function row(title, detail) {
+    const entry = node("div", "");
+    entry.className = "cu-entry";
+    const text = node("div", "");
+    text.append(node("strong", title), node("p", detail));
+    entry.append(text);
+    return entry;
+  }
   function render() {
-    for (const target of targets) {
-      const edit = node("button", "Manage privacy settings");
-      edit.type = "button";
-      edit.onclick = instance.open;
+    for (const { preference, services, receipts, clear } of panels) {
       const choice = instance.getChoice();
       const granted = notice.purposes.filter((p) => choice[p]);
-      target.replaceChildren(
-        node("h2", "Privacy center"),
-        node(
-          "p",
-          instance.hasChoice()
-            ? "Allowed purposes · " + (granted.join(", ") || "None")
-            : "No decision saved",
-        ),
-        edit,
-        node("h3", "Cookies and services"),
-        node("p", notice.vendors),
-        node(
-          "p",
-          "Consent preference lifetime · " +
-            notice.expiresInDays +
-            " days. Cookie names below are examples. See the publisher policy for retention and actual usage.",
-        ),
-      );
+      preference.textContent = instance.hasChoice()
+        ? "Allowed purposes · " + (granted.join(", ") || "None")
+        : "No decision saved";
+      services.replaceChildren();
       for (const [id, name] of Object.entries(names)) {
-        const s = notice.services?.find((s) => s.id === id);
-        if (!s && !tags[id]) continue;
-        const v = vendors.find((x) => x.name === name);
-        target.append(
-          node(
-            "p",
-            [
-              name,
-              s?.purpose || v?.purpose,
-              s?.basis || "consent",
-              s?.destination,
-              v?.cookies.join(", "),
-              s
-                ? instance.getPermissions().permissions?.[id]
-                  ? "Allowed"
-                  : "Off"
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          ),
+        const service = notice.services?.find((s) => s.id === id);
+        if (!service && !tags[id]) continue;
+        const vendor = vendors.find((v) => v.name === name);
+        const entry = row(
+          name,
+          [
+            service?.purpose || vendor?.purpose,
+            service?.basis || "consent",
+            service?.destination,
+            vendor?.cookies.join(", "),
+          ]
+            .filter(Boolean)
+            .join(" · "),
         );
+        if (service) {
+          const allowed = instance.getPermissions().permissions?.[id];
+          const badge = node("span", allowed ? "Allowed" : "Off");
+          badge.className = allowed ? "cu-allowed" : "cu-off";
+          entry.append(badge);
+        }
+        services.append(entry);
       }
-      const policy = node("a", "Publisher privacy policy");
-      policy.href = notice.privacyUrl;
-      target.append(
-        policy,
-        node("h3", "Recent signed decisions on this browser"),
-      );
-      if (!history.length) target.append(node("p", "No receipts saved here."));
-      for (const r of history) {
-        const d = JSON.parse(r.payload);
-        const b = node("button", "Download receipt");
-        b.type = "button";
-        b.onclick = () => download(r);
-        const row = node(
-          "p",
-          new Date(d.created).toLocaleString() +
-            " · " +
-            (Object.keys(d.choice)
-              .filter((k) => d.choice[k])
-              .join(", ") || "Declined") +
-            " ",
+      receipts.replaceChildren();
+      clear.hidden = !history.length;
+      if (!history.length)
+        receipts.append(node("p", "No receipts saved here."));
+      for (const receipt of history) {
+        const data = JSON.parse(receipt.payload);
+        const timestamp = new Date(data.created).toLocaleString();
+        const entry = row(
+          timestamp,
+          Object.keys(data.choice)
+            .filter((k) => data.choice[k])
+            .join(", ") || "Declined",
         );
-        row.append(b);
-        target.append(row);
-      }
-      const clear = node("button", "Clear local history");
-      clear.type = "button";
-      clear.onclick = () => {
-        history = [];
-        try {
-          localStorage.removeItem(key);
-        } catch {}
-        render();
-      };
-      target.append(clear);
-      if (notice.privacyEmail) {
-        const form = node("form", ""),
-          select = node("select", "");
-        select.setAttribute("aria-label", "Request type");
-        for (const label of ["Access my data", "Delete my data"])
-          select.add(new Option(label, label));
-        const body = node("textarea", "");
-        body.setAttribute("aria-label", "Request details");
-        body.placeholder = "Optional details";
-        form.append(select, body, node("button", "Prepare email"));
-        form.onsubmit = (e) => {
-          e.preventDefault();
-          location.href =
-            "mailto:" +
-            notice.privacyEmail +
-            "?subject=" +
-            encodeURIComponent(select.value) +
-            "&body=" +
-            encodeURIComponent(body.value);
-        };
-        target.append(
-          node("h3", "Contact the publisher"),
-          node(
-            "p",
-            "Review and send the draft in your email app. Recipient · " +
-              notice.privacyEmail,
-          ),
-          form,
-        );
+        const button = node("button", "Download receipt");
+        button.type = "button";
+        button.setAttribute("aria-label", "Download receipt · " + timestamp);
+        button.onclick = () => download(receipt);
+        entry.append(button);
+        receipts.append(entry);
       }
     }
   }

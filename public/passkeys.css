@@ -131,3 +131,127 @@ dialog.pk-dialog {
     display: table;
   }
 }
+#passkeyPanel .pk-heading,
+.pk-empty,
+.pk-bulk {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#passkeyPanel .pk-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 22px 0 12px;
+  border-bottom: 1px solid var(--rule);
+}
+#passkeyPanel .pk-heading h3 {
+  font: 600 16px/1.4 var(--sans);
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+.pk-heading span {
+  font-size: 14px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.pk-empty {
+  padding: 32px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.pk-empty p,
+.pk-bulk p {
+  max-width: 58ch;
+  color: var(--ink-2);
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.pk-bulk {
+  justify-content: space-between;
+  margin-top: 28px;
+  flex-wrap: wrap;
+}
+.pk-bulk > div {
+  flex: 1 1 280px;
+}
+.pk-bulk strong {
+  font-weight: 600;
+}
+.pk-bulk #revoke {
+  border-color: color-mix(in srgb, var(--pk-danger) 35%, var(--rule));
+}
+#passkeyPanel button:has(.pk-glyph) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+}
+#passkeyPanel button .pk-glyph {
+  width: 16px;
+  height: 16px;
+}
+.pk-icon .pk-glyph {
+  width: 22px;
+  height: 22px;
+}
+#passkeyPanel .pk-controls button {
+  padding: 7px 11px;
+}
+#passkeyPanel .pk-controls .pk-remove {
+  border-color: transparent;
+}
+#passkeyPanel .pk-controls .pk-remove:hover,
+#passkeyPanel #revoke:hover {
+  background: color-mix(in srgb, var(--pk-danger) 8%, var(--sheet));
+}
+#passkeyPanel .pk-note:not(:empty) {
+  margin: 18px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+#passkeyPanel .pk-note[data-tone="error"] {
+  color: var(--pk-danger);
+}
+#passkeyPanel .pk-note[data-tone="success"] {
+  color: var(--accept);
+}
+.pk-retry {
+  margin-top: 12px;
+}
+.pk-dialog .pk-icon {
+  margin-bottom: 16px;
+}
+.pk-dialog:has(.pk-danger) .pk-icon {
+  color: var(--pk-danger);
+  background: color-mix(in srgb, var(--pk-danger) 9%, var(--sheet));
+}
+.pk-dialog h2 {
+  font: 400 28px/1.18 var(--serif);
+  letter-spacing: -0.022em;
+}
+.pk-dialog .pk-controls button {
+  min-height: 44px;
+}
+.pk-dialog input[type="password"] {
+  font-family: var(--mono);
+}
+@media (max-width: 640px) {
+  #passkeyPanel .pk-heading {
+    gap: 4px 12px;
+  }
+  #passkeyPanel .pk-controls {
+    padding-left: 0;
+    justify-content: flex-start;
+  }
+  .pk-empty {
+    align-items: start;
+  }
+  .pk-dialog .pk-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .pk-dialog button {
+    white-space: normal;
+  }
+}

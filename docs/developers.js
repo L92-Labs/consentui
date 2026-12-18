@@ -1,7 +1,10 @@
 const $ = (id) => document.getElementById(id);
 $("key").value = crypto.randomUUID();
 $("sign").onclick = async () => {
-  if ($("key").value.length < 32) {
+  const invalid = $("key").value.length < 32;
+  $("key").setAttribute("aria-invalid", String(invalid));
+  if (invalid) {
+    $("key").focus();
     $("result").textContent = "Enter at least 32 characters.";
     return;
   }
@@ -28,3 +31,9 @@ $("sign").onclick = async () => {
     "\nX-ConsentUI-Signature: sha256=" +
     hex;
 };
+for (const id of ["body", "key"]) {
+  $(id).oninput = () => {
+    $("result").textContent = "";
+    if (id === "key") $("key").removeAttribute("aria-invalid");
+  };
+}

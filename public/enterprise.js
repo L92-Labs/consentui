@@ -2,175 +2,191 @@ export function enterprisePanel({
   api,
   add,
   action,
+  feedback,
+  showKey,
   role,
   status,
   workspace,
   switchWorkspace,
   panel,
 }) {
-  const details = add("details", "", panel);
+  const details = add("details", "", panel, "ws-enterprise");
   add("summary", "Organization and publishing controls", details);
   const content = add("div", "", details);
   const input = (name, group, type = "text") => {
-    const el = add("input", "", add("label", name + " ", group));
+    const el = add("input", "", add("label", name, group));
     el.type = type;
+    el.required = true;
+    if (type === "text") el.maxLength = 80;
     return el;
   };
   const select = (name, options, group) => {
-    const el = add("select", "", add("label", name + " ", group));
+    const el = add("select", "", add("label", name, group));
     for (const [value, text] of options) el.add(new Option(text, value));
     return el;
   };
-  const section = (title) => {
-    const block = add("fieldset", "", content);
-    add("legend", title, block);
-    return block;
+  const row = (list, label, description) => {
+    const item = add("li", "", list);
+    const info = add("div", "", item);
+    add("strong", label, info);
+    add("p", description, info);
+    return item;
   };
-  const display = (block, text) => {
-    block.textContent = text;
-  };
-  async function render() {
-    content.replaceChildren();
-    if (switchWorkspace) {
-      // Temporary invitations and gateway sessions have no personal workspace.
-      const memberships = await api("account/workspaces").catch(() => []);
-      if (memberships.length) {
-        const block = section("Account workspaces");
-        add("p", "Account ID for team access: " + memberships[0].id, block);
-        const to = select(
-          "Workspace",
-          memberships.map((w) => [w.id, w.label + " · " + w.role]),
-          block,
-        );
-        to.value = workspace || memberships[0].id;
-        action(
-          "Switch workspace",
-          () => switchWorkspace(to.value === memberships[0].id ? "" : to.value),
-          block,
-        );
-      }
+  const projectName = (projects, id) =>
+    projects.find((p) => p.id === id)?.config.name || id;
+  async function publishing(section, projects, options) {
+    const block = section(
+      "Project publishing",
+      "Review submitted changes before publishing. You can’t approve your own submission.",
+    );
+    const project = select("Project", options, block);
+    const url = (suffix) => "projects/" + project.value + "/" + suffix;
+    const info = add("p", "", block, "ws-notice");
+    const modes = add("div", "", block, "ws-actions");
+    const drafts = add("div", "", block, "ws-actions");
+    const review = add("pre", "", block);
+    review.tabIndex = 0;
+    review.setAttribute("aria-label", "Submitted notice");
+    const approvals = add("div", "", block, "ws-actions");
+    let reviewed, approve, inherit;
+    function clearReview() {
+      reviewed = null;
+      review.textContent = "";
+      if (approve) approve.hidden = true;
     }
-    const projects = await api("projects");
-    if (projects.length) {
-      const block = section("Project publishing");
-      const project = select(
-        "Project",
-        projects.map((p) => [p.id, p.config.name]),
-        block,
-      );
-      const url = (suffix) => "projects/" + project.value + "/" + suffix;
-      const info = add("p", "", block),
-        review = add("pre", "", block);
-      let reviewed;
-      async function refresh() {
-        reviewed = null;
-        review.textContent = "";
-        const controls = await api(url("controls"));
-        display(
-          info,
-          controls.approvals
-            ? "Independent approval required."
-            : "Direct publication enabled.",
+    async function refresh() {
+      const id = project.value;
+      clearReview();
+      if (inherit) inherit.hidden = true;
+      modes.hidden = true;
+      info.textContent = "Checking publishing rules…";
+      const controls = await api(url("controls"));
+      if (id !== project.value) return;
+      info.textContent = controls.approvals
+        ? "Independent approval required."
+        : "Direct publication enabled.";
+      if (controls.parent)
+        info.append(
+          " Inherits from " + projectName(projects, controls.parent) + ".",
         );
-        if (controls.parent)
-          info.append(" Inherits from " + controls.parent + ".");
-      }
-      project.onchange = () => refresh().catch((e) => status(e.message));
-      await refresh();
-      if (role === "owner") {
-        for (const [approvals, label] of [
-          [true, "Require approval"],
-          [false, "Allow direct publication"],
-        ])
-          action(
-            label,
-            async () => {
-              await api(url("controls"), "PUT", { approvals });
-              await refresh();
-            },
-            block,
-          );
-        const name = input("Copy name", block);
-        action(
-          "Duplicate project",
-          async () => {
-            await api(url("duplicate"), "POST", { name: name.value });
-            await render();
-            status("Project duplicated.");
-          },
-          block,
+      if (inherit) inherit.hidden = !controls.parent;
+      modes.hidden = false;
+      for (const button of modes.children)
+        button.setAttribute(
+          "aria-pressed",
+          String(button.value === String(controls.approvals)),
         );
-      }
-      if (role !== "viewer") {
+    }
+    project.onchange = () =>
+      refresh().catch((e) => {
+        info.textContent = e.message;
+      });
+    if (role === "owner") {
+      for (const [required, label] of [
+        [true, "Require approval"],
+        [false, "Allow direct publication"],
+      ])
         action(
-          "Inherit parent settings as draft",
+          label,
           async () => {
-            const p = projects.find((p) => p.id === project.value);
-            await api(url("inherit"), "POST", { revision: p.revision });
-            status("Parent settings copied to a new draft.");
-          },
-          block,
-        );
-        action(
-          "Submit saved draft for approval",
-          async () => {
-            const draft = await api(url("draft"));
-            if (!draft) throw Error("Save a draft first.");
-            await api(url("proposal"), "POST", { updated: draft.updated });
-            status("Submitted for review.");
-          },
-          block,
-        );
-      }
-      action(
-        "Review submitted notice",
-        async () => {
-          const id = project.value,
-            proposal = await api(url("proposal"));
-          if (id !== project.value) return;
-          reviewed = proposal;
-          display(
-            review,
-            proposal
-              ? JSON.stringify(JSON.parse(proposal.config), null, 2)
-              : "No pending proposal.",
-          );
-        },
-        block,
-      );
-      if (role === "owner")
-        action(
-          "Approve reviewed notice and publish",
-          async () => {
-            if (!reviewed) throw Error("Review the submitted notice first.");
-            await api(url("approve"), "POST", {
-              review_id: reviewed.review_id,
-            });
+            await api(url("controls"), "PUT", { approvals: required });
             await refresh();
-            status("Approved notice published.");
           },
-          block,
-        );
+          modes,
+        ).value = String(required);
+      const copy = add("form", "", block, "ws-row ws-divider");
+      const name = input("Copy name", copy);
+      action(
+        "Duplicate project",
+        async () => {
+          await api(url("duplicate"), "POST", { name: name.value });
+          await render();
+          status("Project duplicated.");
+        },
+        copy,
+      );
     }
-    if (role !== "owner") return;
-    const team = section("Permanent team access");
+    if (role !== "viewer") {
+      inherit = action(
+        "Inherit parent settings as draft",
+        async () => {
+          const p = projects.find((p) => p.id === project.value);
+          await api(url("inherit"), "POST", { revision: p.revision });
+          status("Parent settings copied to a new draft.");
+        },
+        drafts,
+      );
+      action(
+        "Submit saved draft for approval",
+        async () => {
+          const id = project.value;
+          const draft = await api(url("draft"));
+          if (id !== project.value) return;
+          if (!draft) throw Error("Save a draft first.");
+          await api(url("proposal"), "POST", { updated: draft.updated });
+          clearReview();
+          status("Submitted for review.");
+        },
+        drafts,
+      );
+    }
+    action(
+      "Review submitted notice",
+      async () => {
+        const id = project.value;
+        clearReview();
+        const proposal = await api(url("proposal"));
+        if (id !== project.value) return;
+        review.textContent = proposal
+          ? JSON.stringify(JSON.parse(proposal.config), null, 2)
+          : "No pending proposal.";
+        reviewed = proposal;
+        if (approve) approve.hidden = !reviewed;
+        review.focus();
+      },
+      drafts,
+    );
+    if (role === "owner")
+      approve = action(
+        "Approve reviewed notice and publish",
+        async () => {
+          if (!reviewed) throw Error("Review the submitted notice first.");
+          await api(url("approve"), "POST", { review_id: reviewed.review_id });
+          await refresh();
+          status("Approved notice published.");
+        },
+        approvals,
+        "primary",
+      );
+    await refresh().catch((e) => {
+      info.textContent = e.message;
+    });
+  }
+
+  async function grantsPanel(section, projects, options) {
+    const team = section(
+      "Permanent team access",
+      "Give an account or trusted gateway access until you revoke it.",
+    );
+    const form = add("form", "", team, "ws-form");
     const kind = select(
       "Identity",
       [
         ["account", "ConsentUI account"],
         ["sso", "Trusted gateway subject"],
       ],
-      team,
+      form,
     );
-    const who = input("Account ID or gateway subject", team),
-      name = input("Name", team);
+    const who = input("Account ID or gateway subject", form);
+    who.maxLength = 200;
+    const name = input("Name", form);
     const access = select(
       "Role",
       [
         ["viewer", "Viewer"],
         ["editor", "Editor"],
       ],
-      team,
+      form,
     );
     action(
       "Grant team access",
@@ -181,84 +197,136 @@ export function enterprisePanel({
           label: name.value,
           role: access.value,
         });
-        await render();
+        form.reset();
+        await listGrants();
         status("Team access granted.");
       },
-      team,
+      form,
+      "primary",
     );
+
     if (projects.length) {
-      const block = section("Project API keys");
-      const project = select(
-          "Project",
-          projects.map((p) => [p.id, p.config.name]),
-          block,
-        ),
-        label = input("Key name", block);
-      const checks = ["config:read", "draft:write", "receipts:read"].map(
-        (scope) => [scope, input(scope, block, "checkbox")],
+      const block = section(
+        "Project API keys",
+        "Select only the permissions this key needs. You can copy it once.",
       );
-      const reveal = add("div", "", block);
-      action(
+      const form = add("form", "", block, "ws-form");
+      const project = select("Project", options, form);
+      const label = input("Key name", form);
+      const permissions = add("fieldset", "", form, "ws-scopes");
+      add("legend", "Permissions", permissions);
+      const checks = [
+        ["config:read", "Read history, status and drafts"],
+        ["draft:write", "Save or delete drafts"],
+        ["receipts:read", "Read consent receipts"],
+      ].map(([scope, description]) => {
+        const line = add("label", "", permissions);
+        const box = add("input", "", line);
+        box.type = "checkbox";
+        add("code", scope, line);
+        add("span", description, line);
+        return [scope, box];
+      });
+      const reveal = add("div", "", block, "ws-key");
+      const issue = action(
         "Issue scoped key",
         async () => {
+          const scopes = checks
+            .filter(([, box]) => box.checked)
+            .map(([scope]) => scope);
+          if (!scopes.length) {
+            checks[0][1].focus();
+            throw Error("Select at least one permission.");
+          }
           const result = await api("workspace/grants", "POST", {
             kind: "api",
             label: label.value,
             project: project.value,
-            scopes: checks
-              .filter(([, el]) => el.checked)
-              .map(([scope]) => scope),
+            scopes,
           });
-          reveal.replaceChildren();
-          const field = input("Copy key now", reveal);
-          field.readOnly = true;
-          field.value = result.key;
-          field.select();
-          action("Hide and refresh keys", render, reveal);
+          issue.disabled = true;
+          showKey(
+            reveal,
+            "Copy key now",
+            result.key,
+            "Hide and refresh keys",
+            async () => {
+              reveal.replaceChildren();
+              form.reset();
+              issue.disabled = false;
+              label.focus();
+              await listGrants();
+            },
+          );
+          await listGrants();
         },
-        block,
+        form,
+        "primary",
       );
     }
-    const grants = await api("workspace/grants");
-    if (grants.length) {
-      const block = section("Active access grants");
-      for (const grant of grants) {
-        const row = add(
-          "p",
-          grant.label +
-            " · " +
-            (grant.kind === "api" ? grant.scopes.join(", ") : grant.role) +
-            " ",
-          block,
-        );
+    const grants = section(
+      "Active access grants",
+      "Manage permanent team access and project API keys.",
+    );
+    const list = add("ul", "", grants, "ws-list");
+    async function listGrants() {
+      const entries = await api("workspace/grants");
+      list.replaceChildren();
+      if (!entries.length) add("li", "No active grants.", list);
+      for (const grant of entries) {
+        const detail =
+          grant.kind === "api"
+            ? projectName(projects, grant.project) +
+              " · " +
+              grant.scopes.join(", ")
+            : (grant.kind === "sso" ? "Gateway" : "Account") +
+              " · " +
+              grant.role;
+        const item = row(list, grant.label, detail);
         action(
           "Revoke",
           async () => {
+            if (!confirm("Revoke access for " + grant.label + "?")) return;
             await api("workspace/grants/" + grant.id, "DELETE");
-            await render();
+            await listGrants();
+            status("Access revoked.");
           },
-          row,
+          item,
+          "danger",
         );
       }
     }
-    const org = section("Organization");
+    await listGrants();
+  }
+
+  async function organization(section) {
+    const org = section(
+      "Organization",
+      "Link workspaces you own to share their names and IDs. Project access requires a separate grant.",
+    );
     const group = await api("workspace/organization");
-    add("p", "Organization " + group.organization, org);
+    add("code", "Organization ID: " + group.organization, org, "ws-id");
+    const linked = add("ul", "", org, "ws-list");
     for (const member of group.workspaces) {
-      const row = add("p", member.label + " · " + member.workspace + " ", org);
+      const item = row(linked, member.label, member.workspace);
       action(
         "Unlink workspace",
         async () => {
+          if (!confirm("Unlink " + member.label + " from this organization?"))
+            return;
           await api("workspace/organization", "DELETE", {
             workspace: member.workspace,
           });
           await render();
+          status("Workspace unlinked.");
         },
-        row,
+        item,
+        "danger",
       );
     }
-    const workspaceName = input("Workspace label", org);
-    const key = input("Workspace recovery key", org, "password");
+    const linkForm = add("form", "", org, "ws-form");
+    const workspaceName = input("Workspace label", linkForm);
+    const key = input("Workspace recovery key", linkForm, "password");
     key.autocomplete = "off";
     action(
       "Link owned workspace",
@@ -270,10 +338,18 @@ export function enterprisePanel({
           label: workspaceName.value,
         });
         await render();
+        status("Workspace linked.");
       },
-      org,
+      linkForm,
+      "primary",
     );
-    const backups = section("Configuration backup");
+  }
+
+  function backup(section) {
+    const backups = section(
+      "Configuration backup",
+      "Download published notices as JSON. Drafts, history, receipts, credentials and access rules are excluded.",
+    );
     action(
       "Download workspace configuration",
       async () => {
@@ -288,44 +364,160 @@ export function enterprisePanel({
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       },
       backups,
+      "primary",
     );
-    const file = input("Backup file", backups, "file");
+    add(
+      "p",
+      "Restore up to 100 projects from a JSON file (2 MiB max). Existing projects stay intact.",
+      backups,
+      "ws-divider",
+    );
+    const restore = add("form", "", backups, "ws-row");
+    const file = input("Backup file", restore, "file");
     file.accept = ".json";
     action(
       "Restore as new projects",
       async () => {
-        if (!file.files[0]) throw Error("Select a backup file.");
-        const data = JSON.parse(await file.files[0].text());
+        let data;
+        try {
+          data = JSON.parse(await file.files[0].text());
+        } catch {
+          throw Error("Choose a readable JSON backup file.");
+        }
         const result = await api("workspace/restore", "POST", data);
         await render();
         status(result.ids.length + " new projects restored.");
       },
-      backups,
+      restore,
     );
-    const audit = section("Admin audit trail");
-    const entries = add("ol", "", audit);
+  }
+
+  function auditTrail(section) {
+    const audit = section(
+      "Admin audit trail",
+      "Inspect the latest 100 change attempts, newest first. Each entry shows the actor, time and HTTP result.",
+    );
+    const entries = add("ol", "", audit, "ws-list ws-audit");
+    entries.tabIndex = 0;
+    entries.setAttribute("aria-label", "Latest actions");
     action(
       "Load latest actions",
       async () => {
+        const actions = await api("workspace/audit");
         entries.replaceChildren();
-        for (const e of await api("workspace/audit"))
-          add(
-            "li",
-            new Date(e.created).toLocaleString() +
-              " · " +
-              e.actor +
-              " · " +
-              e.action +
-              " · " +
-              (e.status ?? "pending"),
+        if (!actions.length) add("li", "No actions recorded yet.", entries);
+        for (const e of actions) {
+          const item = row(
             entries,
+            e.action,
+            new Date(e.created).toLocaleString() + " · " + e.actor,
           );
+          add("code", e.status ?? "pending", item);
+        }
+        entries.focus();
       },
       audit,
+      "primary",
     );
   }
+
+  let active = "";
+  let generation = 0;
+  async function render() {
+    const request = ++generation;
+    const layout = document.createElement("div");
+    layout.className = "ws-layout";
+    const menu = add("fieldset", "", layout, "ws-menu");
+    add("legend", "Settings", menu, "sr");
+    const tools = add("div", "", layout, "ws-tools");
+    const section = (title, hint) => {
+      const label = add("label", "", menu);
+      const option = add("input", "", label);
+      option.type = "radio";
+      option.name = "workspace-setting";
+      option.value = title;
+      add("span", title, label);
+      const block = add("div", "", tools, "ws-tool");
+      add("h3", title, block);
+      add("p", hint, block);
+      option.onchange = () => {
+        active = title;
+        for (const child of tools.children) child.hidden = child !== block;
+      };
+      return block;
+    };
+    const projects = await api("projects");
+    if (switchWorkspace) {
+      // Temporary invitations and gateway sessions have no personal workspace.
+      const memberships = await api("account/workspaces").catch(() => []);
+      if (memberships.length) {
+        const block = section(
+          "Account workspaces",
+          "Share your account ID with a workspace owner to request permanent team access.",
+        );
+        const identity = add("div", "", block, "ws-actions");
+        const id = add("code", memberships[0].id, identity, "ws-id");
+        const copyId = action(
+          "Copy account ID",
+          async () => {
+            try {
+              await navigator.clipboard.writeText(id.textContent);
+              copyId.textContent = "Copied";
+            } catch {
+              window.getSelection()?.selectAllChildren(id);
+              throw Error("Copy the selected account ID manually.");
+            }
+          },
+          identity,
+        );
+        const line = add("div", "", block, "ws-row");
+        const to = select(
+          "Workspace",
+          memberships.map((w) => [w.id, w.label + " · " + w.role]),
+          line,
+        );
+        to.value = workspace || memberships[0].id;
+        action(
+          "Switch workspace",
+          () => switchWorkspace(to.value === memberships[0].id ? "" : to.value),
+          line,
+          "primary",
+        );
+      }
+    }
+    const options = projects.map((p) => [p.id, p.config.name]);
+    if (projects.length) await publishing(section, projects, options);
+    if (role === "owner") {
+      await grantsPanel(section, projects, options);
+      await organization(section);
+      backup(section);
+      auditTrail(section);
+    }
+
+    if (!details.open || request !== generation) return;
+    for (const block of tools.children) feedback(block);
+    if (!tools.children.length) {
+      content.textContent = "No projects available for review.";
+      return;
+    }
+    const optionsList = Array.from(menu.querySelectorAll("input"));
+    const selected =
+      optionsList.find((item) => item.value === active) || optionsList[0];
+    selected.checked = true;
+    selected.onchange();
+    const restoreFocus = content.contains(document.activeElement);
+    content.replaceChildren(layout);
+    if (restoreFocus) selected.focus();
+  }
   details.ontoggle = () => {
-    if (details.open) render().catch((e) => status(e.message));
-    else content.replaceChildren();
+    if (details.open) {
+      content.textContent = "Loading settings…";
+      render().catch((e) => {
+        content.textContent = e.message;
+      });
+    } else {
+      generation++;
+      content.replaceChildren();
+    }
   };
 }

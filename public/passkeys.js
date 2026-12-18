@@ -14,6 +14,20 @@ function button(label, action, className) {
   return b;
 }
 
+function glyph(path) {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("class", "i pk-glyph");
+  const stroke = document.createElementNS(icon.namespaceURI, "path");
+  stroke.setAttribute("d", path);
+  icon.append(stroke);
+  return icon;
+}
+const keyPath = "M14 14a6 6 0 1 0-4-4l-8 8v4h4v-3h3v-3h3zM16 8h.01";
+const removePath = "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7";
+const editPath = "M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z";
+
 const date = (time) =>
   new Date(time).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -32,8 +46,20 @@ export function managePasskeys({
   const revoke = document.getElementById("revoke");
   const banner = node("p", "", "pk-note");
   banner.setAttribute("role", "status");
-  const rows = node("div");
-  list.append(banner, rows);
+  const rows = node("div", "", "pk-rows");
+  const bulk = node("div", "", "pk-bulk");
+  const help = node("div");
+  help.append(
+    node("strong", "Lost access to a device?"),
+    node(
+      "p",
+      "Remove its passkey above, or revoke all passkeys across every dashboard domain. Keep your recovery key handy.",
+    ),
+  );
+  bulk.append(help, revoke);
+  const retry = button("Try again", () => load(active), "pk-retry");
+  list.append(banner, retry, rows, bulk);
+  add.prepend(glyph("M12 5v14M5 12h14"));
   let active, dialog;
   function reset() {
     active = null;
@@ -42,11 +68,14 @@ export function managePasskeys({
     dialog = null;
     banner.textContent = "";
     rows.replaceChildren();
-    add.hidden = revoke.hidden = true;
+    add.hidden = revoke.hidden = bulk.hidden = retry.hidden = true;
+    list.removeAttribute("aria-busy");
+    delete banner.dataset.tone;
     add.disabled = revoke.disabled = false;
   }
 
-  function message(text) {
+  function message(text, tone = "success") {
+    banner.dataset.tone = tone;
     banner.textContent = text;
     status(text);
   }
@@ -62,7 +91,17 @@ export function managePasskeys({
       const hint = node("p", text);
       hint.id = "pk-hint";
       box.setAttribute("aria-describedby", hint.id);
-      form.append(head, hint);
+      const mark = node("span", "", "pk-icon");
+      mark.append(
+        glyph(
+          submit.startsWith("Remove")
+            ? removePath
+            : field === "text"
+              ? editPath
+              : keyPath,
+        ),
+      );
+      form.append(mark, head, hint);
       const input = node("input");
       if (field) {
         const label = node(
@@ -70,6 +109,8 @@ export function managePasskeys({
           field === "password" ? "Workspace recovery key" : "Passkey name",
         );
         input.type = field;
+        if (field === "text") input.placeholder = "e.g. Work laptop";
+        else input.autocapitalize = "none";
         input.required = true;
         input.autocomplete = "off";
         input.spellcheck = false;
@@ -121,20 +162,33 @@ export function managePasskeys({
     if (active !== account) return;
     account.count = items.length;
     // The recovery key can revoke credentials from previous domains too.
-    revoke.hidden = account.session;
+    revoke.hidden = bulk.hidden = account.session;
     rows.replaceChildren();
-    if (!items.length)
-      rows.append(
+    const header = node("div", "", "pk-heading");
+    header.append(
+      node("h3", items.length === 1 ? "1 passkey" : items.length + " passkeys"),
+      node("span", location.hostname),
+    );
+    rows.append(header);
+    if (!items.length) {
+      const empty = node("div", "", "pk-empty");
+      const icon = node("span", "", "pk-icon");
+      icon.append(glyph(keyPath));
+      const copy = node("div");
+      copy.append(
+        node("strong", "No passkeys yet"),
         node(
           "p",
-          "No passkeys yet on this domain. Keep your recovery key somewhere safe.",
+          "Add one to sign in with a fingerprint, face scan or device PIN. Keep your recovery key in a safe place.",
         ),
       );
+      empty.append(icon, copy);
+      rows.append(empty);
+    }
     for (const item of items) {
       const row = node("div", "", "pk-row");
       const icon = node("span", "", "pk-icon");
-      icon.innerHTML =
-        '<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M14 14a6 6 0 1 0-4-4l-8 8v4h4v-3h3v-3h3z"/><circle cx="16" cy="8" r="1"/></svg>';
+      icon.append(glyph(keyPath));
       const info = node("div", "", "pk-info");
       const duplicate = items.some(
         (other) => other.id !== item.id && other.label === item.label,
@@ -171,6 +225,8 @@ export function managePasskeys({
       );
       rename.setAttribute("aria-label", "Rename " + item.displayName);
       remove.setAttribute("aria-label", "Remove " + item.displayName);
+      rename.prepend(glyph(editPath));
+      remove.prepend(glyph(removePath));
       controls.append(rename, remove);
       row.append(icon, info, controls);
       rows.append(row);
@@ -181,6 +237,7 @@ export function managePasskeys({
   async function act(account, action, item) {
     if (!account || account !== active || account.busy) return;
     account.busy = true;
+    list.setAttribute("aria-busy", "true");
     account.focus = null;
     let proof;
     const confirmKey = account.session ? "password" : null;
@@ -208,6 +265,9 @@ export function managePasskeys({
           );
           if (active !== account || !proof) return;
         }
+        banner.textContent = "Follow the prompt on your device…";
+        delete banner.dataset.tone;
+        list.removeAttribute("aria-busy");
         const result = await passkey((path, method, data) => {
           if (active !== account) throw Error("Account changed.");
           return api(path, method, proof ? { ...data, recovery: proof } : data);
@@ -279,33 +339,36 @@ export function managePasskeys({
             : error.name === "InvalidStateError"
               ? "This authenticator is already registered. Choose a different device."
               : error.message,
+        "error",
       );
     } finally {
       proof = null;
       account.busy = false;
+      if (active === account) list.removeAttribute("aria-busy");
       if (active === account && saved) (account.focus || add).focus();
     }
   }
   add.onclick = () => act(active, "add");
   revoke.onclick = () => act(active, "all");
-  return {
-    reset,
-    async load({ session, supported }) {
-      reset();
-      const account = (active = { session });
-      banner.textContent = "Checking passkeys…";
-      try {
-        await refresh(account);
-        if (active !== account) return;
-        add.hidden = !supported;
-        banner.textContent = supported
-          ? ""
-          : "Use a passkey-capable browser to register another device.";
-      } catch {
-        if (active === account)
-          banner.textContent =
-            "Passkeys unavailable. Check your connection and the dashboard origin.";
+  async function load({ session, supported }) {
+    reset();
+    const account = (active = { session, supported });
+    banner.textContent = "Checking passkeys…";
+    try {
+      await refresh(account);
+      if (active !== account) return;
+      add.hidden = !supported;
+      banner.textContent = supported
+        ? ""
+        : "Use a passkey-capable browser to register another device.";
+    } catch {
+      if (active === account) {
+        banner.dataset.tone = "error";
+        banner.textContent =
+          "Could not load passkeys. Check your connection and try again.";
+        retry.hidden = false;
       }
-    },
-  };
+    }
+  }
+  return { reset, load };
 }

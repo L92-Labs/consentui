@@ -1,0 +1,327 @@
+/* Scoped to the account panel. Preserve dashboard colors in both themes. */
+#accessPanel {
+  padding: 0 clamp(16px, 2.4vw, 28px);
+  container-type: inline-size;
+}
+#accessPanel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 17px;
+  margin: 0;
+  list-style: none;
+  font-size: 15px;
+  scroll-margin-top: 120px;
+}
+#accessPanel summary::-webkit-details-marker {
+  display: none;
+}
+#accessPanel summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 5px 4px;
+}
+#accessPanel[open] > summary::after,
+#governance details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+#accessPanel summary:hover,
+#accessPanel summary:focus-visible,
+#governance details[open] > summary {
+  color: var(--accept);
+}
+#governance section {
+  display: block;
+  overflow-wrap: anywhere;
+  padding-block: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+#governance :is(p, h2, h3, form, pre, fieldset, details) {
+  margin: 0;
+}
+#governance :is(p, .ws-scopes span) {
+  font-size: 14px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+#governance :is(input, select, button) {
+  max-width: 100%;
+  min-height: 44px;
+  margin-bottom: 0;
+  scroll-margin-top: 120px;
+}
+#governance :is(input, select):not([type="radio"], [type="checkbox"]) {
+  border-color: color-mix(in srgb, var(--ink-3) 50%, var(--field));
+}
+#governance :is(input, select):hover {
+  border-color: var(--accept);
+}
+#governance button[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+#governance button.danger:hover {
+  background: var(--alert-wash);
+  border-color: currentColor;
+}
+#governance .ws-header,
+#governance .ws-delete,
+#governance .ws-row,
+#governance .ws-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#governance :is(.ws-header, .ws-delete) {
+  justify-content: space-between;
+}
+#governance .ws-header {
+  margin-bottom: 14px;
+}
+#governance .ws-header h2 {
+  font: 400 25px/1.22 var(--serif);
+}
+#governance .ws-role {
+  color: var(--accept);
+  background: var(--wash);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#governance .ws-row {
+  align-items: end;
+  gap: 14px;
+}
+#governance .ws-row label {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+#governance .ws-invite .ws-row label:first-child {
+  flex-grow: 2;
+}
+#governance :is(.ws-invite, .ws-tool, .ws-form, .ws-key, .ws-recovery[open]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+#governance :is(.ws-invite, .ws-tool) h3 + p {
+  margin-top: -12px;
+  max-width: 85ch;
+}
+#governance .ws-invite {
+  padding-block: 4px 22px;
+}
+#governance :is(.ws-key, .ws-notice, .ws-id, .ws-error) {
+  display: block;
+  padding: 12px 15px;
+  border-radius: 9px;
+  background: var(--wash);
+}
+#governance .ws-key {
+  display: grid;
+  gap: 12px;
+}
+#governance .ws-key input {
+  font: 14px/1.5 var(--mono);
+}
+#governance .ws-error {
+  color: var(--alert);
+  background: var(--alert-wash);
+  scroll-margin: 120px 0 20px;
+}
+#governance :is(.ws-key, .ws-error, .ws-list, .ws-actions, pre):empty,
+#governance .ws-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+#governance details {
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+}
+#governance :is(.ws-layout, .ws-recovery[open]) {
+  padding-bottom: 22px;
+}
+#governance .ws-layout {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  gap: 24px;
+}
+#governance .ws-menu {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  border: 0;
+  padding: 0;
+}
+#governance .ws-menu label {
+  position: relative;
+  cursor: pointer;
+}
+#governance .ws-menu input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  clip-path: inset(50%);
+}
+#governance .ws-menu span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+#governance .ws-menu label:hover span {
+  background: var(--paper);
+  color: var(--ink);
+}
+#governance .ws-menu input:focus-visible + span {
+  outline: 2px solid var(--accept);
+  outline-offset: 1px;
+}
+#governance .ws-menu input:checked + span,
+#governance button[aria-pressed="true"] {
+  color: var(--accept);
+  background: var(--wash);
+  font-weight: 650;
+  box-shadow: inset 3px 0 var(--accept);
+}
+#governance .ws-tools {
+  padding: 8px 0 8px 24px;
+  border-left: 1px solid var(--rule);
+}
+#governance .ws-tool h3 {
+  font-size: 18px;
+}
+#governance .ws-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#governance .ws-form :is(button, fieldset) {
+  grid-column: 1 / -1;
+}
+#governance .ws-id {
+  user-select: all;
+  width: fit-content;
+  max-width: 100%;
+}
+#governance .ws-scopes {
+  padding: 0;
+  border: none;
+}
+#governance .ws-scopes label {
+  display: grid;
+  grid-template-columns: auto 120px 1fr;
+  align-items: center;
+  gap: 0 10px;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--rule-2);
+}
+#governance .ws-scopes input {
+  min-height: 0;
+}
+#governance .ws-scopes span {
+  font-weight: 400;
+}
+#governance .ws-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+#governance .ws-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--rule-2);
+  padding: 12px 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+#governance .ws-list li > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+#governance :is(pre, .ws-audit) {
+  max-height: min(50dvh, 400px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-margin-top: 120px;
+}
+#governance :is(.ws-divider, .ws-delete) {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+#governance .ws-recovery > summary {
+  color: var(--alert);
+}
+#governance .ws-recovery > summary::after {
+  color: inherit;
+}
+#governance .ws-recovery[open] > summary {
+  padding-bottom: 0;
+}
+#governance .ws-recovery > label {
+  max-width: 580px;
+}
+@container (max-width: 800px) {
+  #governance .ws-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  #governance .ws-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #governance .ws-tools {
+    padding: 18px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+@container (max-width: 540px) {
+  #governance .ws-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #governance .ws-row > *,
+  #governance .ws-actions > button {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  #governance .ws-menu span {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  #governance .ws-scopes label {
+    grid-template-columns: auto 1fr;
+  }
+  #governance .ws-scopes span {
+    grid-column: 2;
+  }
+  #governance :is(input, select) {
+    font-size: 16px;
+  }
+}
+@media (forced-colors: active) {
+  #governance .ws-menu input:checked + span {
+    border: 2px solid Highlight;
+  }
+}

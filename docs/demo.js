@@ -28,7 +28,9 @@ function snippet() {
     policyVersion: "1",
     locale: get("lang").value,
     purposes: consent.purposes,
-    theme: get("stage").classList.contains("dark") ? "dark" : "light",
+    theme: document.documentElement.classList.contains("night")
+      ? "dark"
+      : "light",
     privacyUrl: get("url").value || "/privacy",
     position: get("position").value,
     messages: get("title").value ? { title: get("title").value } : {},
@@ -54,6 +56,9 @@ function mount() {
   const locale = get("lang").value;
   const selected = controls.filter((c) => c.checked).map((c) => c.value);
   for (const c of controls) c.disabled = selected.length === 1 && c.checked;
+  // The embedded dialog must not move focus away from the page or its controls.
+  const stage = get("stage");
+  stage.inert = true;
   consent = mountConsent(
     {
       locale,
@@ -71,14 +76,16 @@ function mount() {
               ? "Allowed"
               : "Blocked";
           get(key).classList.toggle("off", !choice[key]);
+          get(key).classList.toggle("unused", !selected.includes(key));
         }
         if (!choice.analytics) count = 0;
         output.textContent = "Ready for a test event.";
       },
     },
-    get("stage"),
+    stage,
   );
-  get("stage").querySelector("a").onclick = () => {
+  stage.inert = false;
+  stage.querySelector("a").onclick = () => {
     get("privacy").open = true;
   };
   for (const b of rootButtons()) {
@@ -99,11 +106,7 @@ get("send").onclick = () => {
     )
     .join(" / ");
 };
-get("theme").onclick = (e) => {
-  const dark = get("stage").classList.toggle("dark");
-  e.target.textContent = dark ? "Light mode" : "Dark mode";
-  snippet();
-};
+document.documentElement.addEventListener("themechange", snippet);
 get("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(get("snippet").textContent);

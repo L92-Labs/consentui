@@ -56,9 +56,12 @@ test("One script, age check, independent transfers, privacy history and ephemera
     });
     await page.goto(origin);
     await expect(page.getByText("Example notice")).toBeVisible();
+    const draft = page.getByRole("textbox", { name: "Request details" });
+    await draft.fill("Please send a copy");
     await page.getByText("Accept all", { exact: true }).click();
     await page.getByText("Save choices").click();
     await expect(page.getByText("Download receipt")).toHaveCount(1);
+    await expect(draft).toHaveValue("Please send a copy");
     expect(
       await page.evaluate(
         async () => (await window.ConsentUI.ready).getChoice().analytics,
