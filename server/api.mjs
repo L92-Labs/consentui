@@ -1,3 +1,4 @@
+import { reports } from "./reports.mjs";
 import { notice, evidence, insights } from "./notice.mjs";
 import {
   enterprise,
@@ -217,15 +218,20 @@ async function handle(req, env, identify) {
       method = req.method,
       path = url.pathname;
     const db = (q, ...args) => env.DB.prepare(q).bind(...args);
+    if (
+      method === "GET" &&
+      (path === "/api/regions" || path === "/api/bulletins")
+    )
+      return reply(await reports(env, path.slice(5)));
     if (path === "/api/health" && method === "GET") {
       try {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports')",
           "table",
         ).first();
-        check(ready?.n === 46, 503);
+        check(ready?.n === 47, 503);
         return reply({ status: "ready", version: "1.3.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);

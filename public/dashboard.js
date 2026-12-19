@@ -1,3 +1,4 @@
+import { bulletins } from "./bulletins.js";
 import { inventory } from "./import.js";
 import { studio, report } from "./studio.js";
 import { governance } from "./governance.js";
@@ -79,6 +80,7 @@ async function loadOverview() {
     canCreate: role !== "viewer",
   };
   renderOverview($("overview"), options);
+  if (!sample) void bulletins($("bulletins"));
   renderDecisions($("decisions"), options);
 }
 function openProject(project, section) {
@@ -1035,6 +1037,7 @@ form.addEventListener("input", (e) => {
       "viewport",
       "framework",
       "copyLang",
+      "translateTo",
       "loadStyle",
     ].includes(e.target.id)
   )

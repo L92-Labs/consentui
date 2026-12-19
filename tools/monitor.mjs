@@ -42,6 +42,7 @@ export async function monitor(env, scan = audit, request = fetch) {
     const assets = await Promise.all(
       [
         "/client.js",
+        "/bulletins.js",
         "/consent.js",
         "/center.js",
         "/studio.js",

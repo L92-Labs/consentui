@@ -1,7 +1,8 @@
 import { expireReceipts } from "./retention.mjs";
+import { refreshReports } from "./reports.mjs";
 import { api } from "./api.mjs";
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (!new URL(req.url).pathname.startsWith("/api/"))
       return env.ASSETS.fetch(req);
     if (
@@ -23,9 +24,21 @@ export default {
       ).success
     )
       return new Response(null, { status: 429 });
+    const path = new URL(req.url).pathname;
+    if (
+      req.method === "GET" &&
+      ["/api/regions", "/api/bulletins"].includes(path)
+    )
+      ctx.waitUntil(refreshReports(env, path.slice(5)));
     return api(req, env);
   },
   async scheduled(event, env) {
+    if (event.cron === "27 */6 * * *") {
+      await Promise.all(
+        ["regions", "bulletins"].map((group) => refreshReports(env, group)),
+      );
+      return;
+    }
     await env.DB.prepare(expireReceipts).bind(event.scheduledTime).run();
     for (const table of [
       "sessions",

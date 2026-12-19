@@ -41,6 +41,7 @@
   --topbar: 64px;
   color-scheme: light;
 }
+html:has(> body.night),
 body.night {
   --paper: #0f1714;
   --sheet: #17221e;
@@ -3819,3 +3820,7 @@ meter {
   background: var(--accept);
   color: var(--sheet);
 }
+#bulletins ul {max-height:22rem;overflow:auto;list-style:none;padding:0}
+#bulletins li {padding:.8rem 0;border-top:1px solid var(--rule);font-size:.9rem;color:var(--ink-2)}
+#bulletins a {color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
+#translationReview {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}

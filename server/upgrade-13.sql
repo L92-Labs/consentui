@@ -28,3 +28,8 @@ END;
 CREATE TRIGGER IF NOT EXISTS reset_notice_counts AFTER UPDATE ON projects BEGIN
  DELETE FROM notice_counts WHERE project=OLD.id;
 END;
+
+-- Global public news and synthetic demo checks. No visitor or workspace data.
+CREATE TABLE IF NOT EXISTS service_reports(
+ name TEXT PRIMARY KEY, attempted INTEGER NOT NULL, updated INTEGER, payload TEXT
+);

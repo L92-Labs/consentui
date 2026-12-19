@@ -163,9 +163,16 @@ test("theme toggle is icon-only, follows the system and persists", async ({
   const bg = () =>
     page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const light = await bg();
+  await page.setViewportSize({ width: 1600, height: 1450 });
+  const canvas = () =>
+    page.evaluate(
+      () => getComputedStyle(document.documentElement).backgroundColor,
+    );
+  expect(await canvas()).toBe(light);
   await night.click();
   await expect(page.locator("body")).toHaveClass(/night/);
   expect(await bg()).not.toBe(light);
+  expect(await canvas()).toBe(await bg());
   await page.reload();
   await expect(page.locator("body")).toHaveClass(/night/);
 });

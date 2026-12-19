@@ -49,3 +49,39 @@ async function check() {
 }
 byId("retry").onclick = check;
 check();
+
+async function regionalChecks() {
+  const panel = byId("regions");
+  if (!panel) return;
+  try {
+    const response = await fetch("/api/regions", {
+      credentials: "omit",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return;
+    const results = await response.json();
+    if (!Array.isArray(results) || !results.length) return;
+    for (const { name, data, updated, attempted } of results) {
+      const p = document.createElement("p");
+      const state =
+        !updated || updated < attempted
+          ? "Pending or unavailable"
+          : Date.now() - updated > 12 * 3600000
+            ? "Overdue"
+            : data?.state === "pass"
+              ? "Passed"
+              : "Needs review";
+      p.textContent = [
+        { EU: "Europe", ASIA: "Asia", US: "United States" }[name],
+        data?.location || "Unknown",
+        state,
+        updated ? new Date(updated).toLocaleString() : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      panel.append(p);
+    }
+    panel.hidden = false;
+  } catch {}
+}
+void regionalChecks();

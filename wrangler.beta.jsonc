@@ -16,7 +16,12 @@
       "database_id": "51cec28d-b4a8-4792-ad1f-542a55f28053",
     },
   ],
-  "triggers": { "crons": ["15 3 * * *"] },
+  "services": [
+    { "binding": "EU", "service": "consentui-check-eu" },
+    { "binding": "ASIA", "service": "consentui-check-asia" },
+    { "binding": "US", "service": "consentui-check-us" }
+  ],
+  "triggers": { "crons": ["15 3 * * *", "27 */6 * * *"] },
   "ratelimits": [
     { "name": "AUTH_LIMIT", "namespace_id": "8094", "simple": { "limit": 6, "period": 60 } },
     {

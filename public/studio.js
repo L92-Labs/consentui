@@ -17,6 +17,12 @@ export function studio(changed) {
  <label>Heading<input maxlength="120" id="copyTitle"></label>
  <label>Introduction<textarea maxlength="500" id="copyIntro"></textarea></label>
  <button id="restoreCopy" type="button">Use default wording</button>
+ <details class="fold"><summary>Translate custom wording</summary>
+ <p>Use this browser’s on-device translator. The first use may download a language pack. Review the draft before applying it.</p>
+ <label>Translate into<select id="translateTo"></select></label>
+ <button id="translate" type="button">Generate translation</button>
+ <p id="translationReview" role="status"></p>
+ <button id="applyTranslation" type="button" hidden>Apply to editor</button></details>
  <h3 class="sub-h">Decision reports</h3>
  <label class="check"><input id="reportCountry" type="checkbox"><span>Include country code in receipts when available</span></label>
  <label class="check"><input id="reportDevice" type="checkbox"><span>Include viewport size group with each decision</span></label>
@@ -32,7 +38,92 @@ export function studio(changed) {
   let copy = {};
   for (const lang of Object.keys(translations))
     $("copyLang").add(new Option(lang, lang));
+  for (const lang of Object.keys(translations))
+    $("translateTo").add(new Option(lang, lang));
+  let generation = 0;
+  function clearTranslation() {
+    generation++;
+    $("applyTranslation").hidden = true;
+    $("translationReview").textContent = "";
+    $("translate").disabled = false;
+  }
+  $("translateTo").onchange = clearTranslation;
+  $("translate").onclick = async () => {
+    clearTranslation();
+    const seq = generation;
+    const sourceLanguage = $("copyLang").value,
+      targetLanguage = $("translateTo").value;
+    const note = $("translationReview");
+    if (sourceLanguage === targetLanguage) {
+      note.textContent = "Choose a different target language.";
+      return;
+    }
+    if (!globalThis.Translator?.create) {
+      note.textContent =
+        "On-device translation is unavailable in this browser. Use the language selector to edit translations manually.";
+      return;
+    }
+    const title = $("copyTitle").value.trim(),
+      intro = $("copyIntro").value.trim();
+    if (!title || !intro) {
+      note.textContent = "Both source fields are required.";
+      return;
+    }
+    let translator;
+    $("translate").disabled = true;
+    note.textContent = "Preparing local translation…";
+    try {
+      translator = await globalThis.Translator.create({
+        sourceLanguage,
+        targetLanguage,
+      });
+      if (seq !== generation) return;
+      const result = {
+        title: (await translator.translate(title)).trim(),
+        intro: (await translator.translate(intro)).trim(),
+      };
+      if (seq !== generation) return;
+      if (
+        !result.title ||
+        !result.intro ||
+        result.title.length > 120 ||
+        result.intro.length > 500
+      ) {
+        note.textContent =
+          "Translation is empty or too long. Shorten the source wording and retry.";
+        return;
+      }
+      note.textContent =
+        targetLanguage +
+        " · Suggested wording\n" +
+        result.title +
+        "\n" +
+        result.intro;
+      $("applyTranslation").hidden = false;
+      $("applyTranslation").onclick = () => {
+        if (
+          generation !== seq ||
+          (copy[targetLanguage] &&
+            !confirm("Replace the existing custom translation?"))
+        )
+          return;
+        copy[targetLanguage] = result;
+        $("copyLang").value = targetLanguage;
+        show();
+        changed();
+      };
+    } catch {
+      if (seq === generation)
+        note.textContent =
+          "Could not translate this language pair. Try another pair or edit manually.";
+    } finally {
+      if (seq === generation) $("translate").disabled = false;
+      translator?.destroy?.();
+    }
+  };
   function show() {
+    clearTranslation();
+    $("translateTo").value = $("copyLang").value === "en" ? "fr" : "en";
     const lang = $("copyLang").value;
     const v = copy[lang] || translations[lang];
     $("copyTitle").value = v.title;
@@ -40,6 +131,7 @@ export function studio(changed) {
   }
   $("copyLang").onchange = show;
   $("copyTitle").oninput = $("copyIntro").oninput = () => {
+    clearTranslation();
     copy[$("copyLang").value] = {
       title: $("copyTitle").value.trim(),
       intro: $("copyIntro").value.trim(),

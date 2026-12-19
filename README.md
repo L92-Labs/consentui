@@ -5,7 +5,7 @@
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 33 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
 
-**1.3.0 · development** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**1.3.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
 [Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#13-dashboard-and-reporting)
 
 [Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md)
@@ -25,7 +25,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 
 [Open the workspace](https://consentui-beta.loiu92.workers.dev/) or select **Explore a sample project** without a key. The [operator guide](PLATFORM.md) covers Docker, the SQLite API, Cloudflare, versioned notices, HMAC receipts, regional rules, tracker audits and MCP.
 
-Install the SDK from the [GitHub release](https://github.com/L92-Labs/consentui/releases/tag/v1.2.0). The full source checkout also includes the dashboard and scanner.
+The previous SDK is available from the [1.2 GitHub release](https://github.com/L92-Labs/consentui/releases/tag/v1.2.0). The full source checkout also includes the dashboard and scanner.
 
 ## Install without a build tool
 

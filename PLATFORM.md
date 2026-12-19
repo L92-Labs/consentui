@@ -196,3 +196,11 @@ Ctrl or Command + K finds projects and actions. Folders and favorites are browse
 Decision details cover the current revision among the latest 100 submissions. Outcomes describe granted purposes and vendors rather than button clicks. Withdrawal indicates a client-reported reduction in permissions. Layout intervals describe submitted choices only. A viewport group is optional and does not identify hardware.
 
 Initial-prompt counting is off by default. Enabling it sends an aggregate event before the first choice and a second event for the first answer on that page. ConsentUI stores two counters per published project revision, cleared on publication or deletion. No per-visitor identifier is stored for these events. Open tabs, network loss, repeated loads and synthetic events affect counts. Review your deployment's request logs and privacy requirements before enabling it.
+
+### Regulator news and translations
+
+Overview shows recent items from the [European Data Protection Board](https://www.edpb.europa.eu/feed/news_en), [CNIL](https://www.cnil.fr/fr/rss.xml) and [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/en/rss/news/). These are agency announcements in their original languages. Coverage is limited to these sources. Publication of a news item does not determine which laws apply or alter existing rules. Read state stays in the browser. Refresh failures keep the last successful results and display a warning.
+
+The hosted Worker refreshes news and demo checks every six hours and after a stale report request. A database lease limits refresh attempts. Node installations without scheduled refreshes show no news by default. To enable news on a Worker, include the `27 */6 * * *` trigger from the beta configuration. Keep the daily retention trigger.
+
+Under Privacy center → Notice translations, choose the source language, edit the heading and introduction, then open Translate custom wording. Choose a target and generate a draft. The [browser's Translator API](https://developer.chrome.com/docs/ai/translator-api) may request a language pack download. The dashboard sends no wording to a translation service. Review terminology before applying or publishing. Browser and language support varies. Manual editing remains available.
