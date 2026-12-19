@@ -23,6 +23,7 @@
 }
 #app:has(#projectsView:not([hidden])) .headline-title {
   position: absolute;
+  inset: 0 auto auto 0;
   clip-path: inset(50%);
   width: 1px;
   height: 1px;
@@ -494,7 +495,9 @@
     --rail-width: 100%;
   }
   #projectsView .workspace {
-    grid-template-columns: 100%;
+    contain: inline-size;
+    overflow: clip;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 72px 54px 54px minmax(0, 1fr) 52px;
     height: calc(100dvh - 106px);
     min-height: 510px;
@@ -558,11 +561,17 @@
   }
   #projectsView .pane {
     grid-area: 2/1/5/2;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   #projectsView #tabs button .i {
     display: none;
   }
+  #projectsView:not([data-section="settings"]) .top,
   #projectsView .top {
+    grid-column: 1 / -1;
+    width: auto;
+    min-width: 0;
     padding-left: 14px;
   }
 }

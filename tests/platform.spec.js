@@ -229,11 +229,16 @@ test("guided sample keeps preview events local and fits a phone", async ({
   await page.click("#next");
   await expect(page.locator("#rows")).toContainText("Rejected all");
   expect(calls).toEqual([base + "/api/auth/options"]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBeTruthy();
+  const dimensions = await page.evaluate(() => ({
+    width: innerWidth,
+    page: document.documentElement.scrollWidth,
+    records: document.querySelector("#audit").scrollWidth,
+    overflow: [...document.querySelectorAll("body *")]
+      .filter((el) => el.getBoundingClientRect().right > innerWidth)
+      .map((el) => el.id || el.tagName),
+  }));
+  expect(dimensions.page, JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.width);
+  expect(dimensions.records).toBeLessThanOrEqual(dimensions.width);
 });
 
 test("ready probe, decision deduplication, project monitoring and revision isolation", async ({
