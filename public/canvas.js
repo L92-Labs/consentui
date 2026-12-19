@@ -17,6 +17,15 @@ export function projectCanvas(field, extra, api) {
     accent: "Action color",
   };
   const background = websitePreview(api);
+  const photo = $("siteImage");
+  // Zoom the editor replica with the capture. The separate review dialog
+  // renders the real notice at native resolution, including media queries.
+  new ResizeObserver(() => {
+    notice.style.zoom =
+      photo.hidden || !photo.width || !photo.clientWidth
+        ? ""
+        : String(Math.min(1, photo.clientWidth / photo.width));
+  }).observe(photo);
   $("quickFind").querySelector("kbd").textContent = /Mac|iPhone|iPad/.test(
     navigator.platform,
   )

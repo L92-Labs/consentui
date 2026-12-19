@@ -561,11 +561,11 @@
                     </div>
                   </div>
                 </div>
-                <div class="canvasFoot"><span id="captureState" role="status"></span><span id="canvasFacts"></span> · <span id="canvasHint">Click the notice to edit</span></div>
+                <div class="canvasFoot"><button id="compareNotice" class="link" type="button">Compare</button> <span id="captureState" role="status"></span><span id="canvasFacts"></span> <span id="canvasHint">Click the notice to edit</span></div>
               </div>
             </section>
             <div id="publishBar">
-              <span id="saveState" class="save-state"></span>
+              <span id="shortState" aria-hidden="true"></span><span id="saveState" class="save-state"></span>
               <button type="button" id="historyLink" title="Drafts and previous versions" aria-label="Drafts and previous versions"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button>
               <button type="button" id="draftLink">Save draft</button>
               <button class="primary" id="save" aria-describedby="saveState">Publish notice</button>
@@ -582,6 +582,7 @@
                 >Preview installed notice on site ↗</a
               >
             </header>
+            <p><a class="out" href="/tcf-lab.html" target="_blank" rel="noopener">Try IAB TCF 2.3 ↗</a> · Preview only</p>
             <ol class="checklist">
               <li>
                 <b>Paste the snippet</b>

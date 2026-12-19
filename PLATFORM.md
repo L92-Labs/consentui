@@ -213,3 +213,9 @@ Overview shows recent items from the [European Data Protection Board](https://ww
 The hosted Worker refreshes news and demo checks every six hours and after a stale report request. A database lease limits refresh attempts. Node installations without scheduled refreshes show no news by default. To enable news on a Worker, include the `27 */6 * * *` trigger from the beta configuration. Keep the daily retention trigger.
 
 Under Privacy center → Notice translations, choose the source language, edit the heading and introduction, then open Translate custom wording. Choose a target and generate a draft. The [browser's Translator API](https://developer.chrome.com/docs/ai/translator-api) may request a language pack download. The dashboard sends no wording to a translation service. Review terminology before applying or publishing. Browser and language support varies. Manual editing remains available.
+
+## 1.4 Notice review and TCF preview
+
+In Projects → Notice, choose Compare under the canvas. On phones open Show canvas first. Compare the published and draft notice at the same viewport and region. Expand changed fields to see the values. The existing screenshot is reused only at its captured width. Other widths show a neutral surface. Review uses temporary notices and leaves the draft unchanged.
+
+Projects → Install links to the [TCF web preview](TCF.md). Existing embeds keep their current behavior. No database changes are needed from 1.3. Rebuild and deploy the Worker and public assets together.

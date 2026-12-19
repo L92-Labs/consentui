@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TCF 2.3 preview · ConsentUI</title>
+  <link rel="stylesheet" href="/dashboard.css" />
+  <link rel="stylesheet" href="/tcf.css" />
+  <body>
+    <script src="/theme.js"></script>
+    <main>
+      <a href="/">ConsentUI</a>
+      <h1>TCF 2.3 preview</h1>
+      <section class="sec">
+        <h2>Try a visitor decision</h2>
+        <p>
+          Two fictional partners. No ads, stored choices or live TCF signals.
+          ConsentUI has no assigned CMP ID in this build.
+        </p>
+        <button id="tryTCF" class="primary">Open privacy choices</button>
+        <p id="result" role="status">No choice yet.</p>
+      </section>
+      <section class="sec">
+        <h2>Preview your own vendor list</h2>
+        <p>
+          Use an English Global Vendor List v3 file and comma-separated partner
+          IDs. Your file stays in this tab. Reload to reset the preview.
+        </p>
+        <label>Vendor list<input type="file" id="gvl" accept=".json" /></label>
+        <label>Vendor IDs<input id="ids" placeholder="e.g. 755" /></label>
+        <button id="customTCF">Preview selected partners</button>
+        <p id="error" role="alert"></p>
+      </section>
+    </main>
+    <script type="module" src="/tcf-lab.js"></script>
+  </body>
+</html>

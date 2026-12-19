@@ -1,3 +1,4 @@
+import { compareNotices } from "./compare.js";
 import { projectCanvas } from "./canvas.js";
 import { bulletins } from "./bulletins.js";
 import { inventory } from "./import.js";
@@ -133,6 +134,13 @@ function saveState() {
       : dirty
         ? "Unpublished changes"
         : "Live · revision " + current.revision;
+  $("shortState").textContent = dirty
+    ? "Unsaved"
+    : sample
+      ? "Sample"
+      : current
+        ? "Live"
+        : "New";
   if (current && !sample) {
     $("save").textContent = dirty ? "Publish revision" : "Published";
     $("save").setAttribute(
@@ -1018,6 +1026,16 @@ $("example").onclick = () => {
   $("region").dispatchEvent(new Event("input"));
   setDirty(true);
 };
+$("compareNotice").onclick = run(() => {
+  if (!form.reportValidity()) return;
+  compareNotices(
+    current && { ...base, ...current.config },
+    config(),
+    $("region").value.trim().toUpperCase(),
+    $("viewport").value,
+    $("siteImage"),
+  );
+});
 $("preview").onclick = run(() => {
   if (!form.reportValidity()) return;
   const c = config();
@@ -1102,6 +1120,7 @@ form.onsubmit = run(async () => {
   publishing = $("save").disabled = form.inert = true;
   form.setAttribute("aria-busy", "true");
   $("saveState").textContent = "Publishing…";
+  $("shortState").textContent = "Saving…";
   try {
     const result = sample
       ? {

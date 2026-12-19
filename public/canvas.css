@@ -1364,3 +1364,155 @@ fieldset.insight {
     grid-column: 1 / -1;
   }
 }
+
+#canvasPane .canvasFoot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+#canvasPane .canvasFoot span:empty {
+  display: none;
+}
+#compareNotice {
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--accept);
+}
+#shortState {
+  display: none;
+}
+@media (max-width: 599px), (min-width: 901px) and (max-width: 1160px) {
+  #publishBar #shortState {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-right: auto;
+  }
+  #publishBar #saveState {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  #canvasHint {
+    display: none;
+  }
+  #canvasFacts {
+    text-wrap: balance;
+  }
+}
+@media (max-width: 360px) {
+  #publishBar {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  #publishBar button {
+    padding-inline: 5px;
+  }
+  #publishBar #shortState {
+    font-size: 11px;
+  }
+}
+@media (min-width: 600px) and (max-width: 900px) {
+  #projectsView .workspace:has(#settings:not([hidden])) {
+    grid-template-rows: 56px 48px minmax(0, 45%) minmax(0, 1fr) 48px;
+  }
+  #settings #canvasPane {
+    display: contents;
+  }
+  #settings #canvasStage {
+    grid-area: 3/1;
+  }
+  #settings .canvasBar {
+    grid-area: 2/1;
+    justify-self: start;
+    gap: 6px;
+    z-index: 1;
+  }
+  #settings .canvasBar strong {
+    display: none;
+  }
+  #settings #publishBar {
+    padding-left: 248px;
+  }
+  #settings #publishBar .save-state {
+    font-size: 12px;
+  }
+  #settings .canvasFoot #canvasHint {
+    display: none;
+  }
+}
+.notice-compare {
+  width: min(1280px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: clamp(12px, 2vw, 26px);
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  overscroll-behavior: contain;
+}
+.notice-compare::backdrop {
+  background: #081612b5;
+}
+.notice-compare header,
+.compare-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.notice-compare h2,
+.notice-compare h3 {
+  margin: 0;
+}
+.compare-controls select {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.compare-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.compare-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  margin: 8px auto;
+  max-width: 100%;
+}
+.compare-stage iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  border: 0;
+  max-width: none;
+  pointer-events: none;
+}
+.compare-list details {
+  border-bottom: 1px solid var(--rule);
+  padding-block: 12px;
+}
+.compare-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.compare-list pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.try-site > canvas {
+  height: auto;
+  object-fit: contain;
+}

@@ -18,7 +18,9 @@
   system.addEventListener("change", apply);
   document.addEventListener("DOMContentLoaded", () => {
     apply();
-    document.getElementById("night").onclick = () => {
+    const toggle = document.getElementById("night");
+    if (!toggle) return;
+    toggle.onclick = () => {
       saved = document.body.classList.contains("night") ? "light" : "dark";
       try {
         localStorage.setItem("consentui-theme", saved);

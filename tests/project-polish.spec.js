@@ -167,3 +167,47 @@ test("Monitoring keeps report actions beside the heading and names languages", a
   expect(cards[0]).toBeGreaterThan(cards[1] * 1.8);
   expect(Math.abs(cards[1] - cards[2])).toBeLessThanOrEqual(1);
 });
+test("Compare renders both revisions, keeps edits and fits device controls", async ({
+  page,
+}) => {
+  await open(page, 1280, 850);
+  await page.fill("[name=vendors]", "New disclosure");
+  await expect(page.locator("#shortState")).toHaveText("Unsaved");
+  for (const width of [1280, 1024, 901, 820, 600, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    if (width < 600) await page.click("#canvasToggle");
+    expect(
+      await page
+        .locator("#publishBar")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+      String(width),
+    ).toBeLessThanOrEqual(1);
+    if (width >= 600 && width <= 900)
+      expect(
+        await page
+          .locator("#preview")
+          .evaluate(
+            (el) =>
+              el.getBoundingClientRect().right <=
+              document.querySelector("#saveState").getBoundingClientRect().left,
+          ),
+      ).toBe(true);
+    await page.click("#compareNotice");
+    await expect(page.locator(".notice-compare iframe")).toHaveCount(2);
+    await expect(
+      page.frameLocator('[title="Draft notice"]').locator(".consentui"),
+    ).toContainText("New disclosure");
+    await expect(
+      page.frameLocator('[title="Published notice"]').locator(".consentui"),
+    ).toContainText("Anonymous site analytics");
+    await page.getByLabel("Comparison device").selectOption("375");
+    await expect(
+      page.locator(".notice-compare iframe").first(),
+    ).toHaveAttribute("width", "375");
+    if (width === 1280) await page.keyboard.press("Escape");
+    else await page.locator(".notice-compare header button").click();
+    await expect(page.locator(".notice-compare")).toHaveCount(0);
+    if (width < 600) await page.click("#canvasToggle");
+  }
+  await expect(page.locator("[name=vendors]")).toHaveValue("New disclosure");
+});
