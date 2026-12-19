@@ -193,7 +193,7 @@ test("wizard, region editor, branding, staging, draft and restoration", async ({
   }))
     await page.fill("[name=" + name + "]", value);
   await page.selectOption("[name=environment]", "staging");
-  await page.locator("#settings summary").first().click();
+  await page.locator("#regional summary").first().click();
   await page.click("#allMarkets");
   await page.selectOption("#market", "BR");
   await page.fill("#localText", "Exemplo");
@@ -212,7 +212,9 @@ test("wizard, region editor, branding, staging, draft and restoration", async ({
   await expect(page.locator("#code")).toContainText("G-123456");
   await page.click('[data-tab="settings"]');
   await page.locator("#versions summary").click();
+  await page.click("#g-site > summary");
   await page.fill("[name=name]", "Staged change");
+  await page.click("#versions > summary");
   await page.click("#saveDraft");
   await expect(page.locator("#status")).toContainText("Draft saved");
   await page.click("#restore");

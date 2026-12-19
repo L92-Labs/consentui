@@ -175,6 +175,7 @@ test("Editor keeps preview settings separate and locks the submitted revision un
     await page.click("#projectsNav");
     const form = page.locator("#settings");
     await page.selectOption("#viewport", "375");
+    await page.click("#appearance > summary");
     await page.getByLabel("Dark", { exact: true }).check();
     await page.getByLabel("Right", { exact: true }).check();
     await expect(page.locator("#gScreen")).toHaveAttribute(

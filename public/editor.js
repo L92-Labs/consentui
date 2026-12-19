@@ -39,7 +39,7 @@ export function editor({ field, run, status, changed }) {
   };
   scope.onchange = () => {
     $("region").value = scope.value || $("market").value;
-    describe();
+    $("region").dispatchEvent(new Event("input"));
     const selected = marketFor($("region").value);
     $("suggestCopy").hidden = !selected || selected.locale === "auto";
     if (!$("suggestCopy").hidden) {

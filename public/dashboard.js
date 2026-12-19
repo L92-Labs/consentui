@@ -1,3 +1,4 @@
+import { projectCanvas } from "./canvas.js";
 import { bulletins } from "./bulletins.js";
 import { inventory } from "./import.js";
 import { studio, report } from "./studio.js";
@@ -89,7 +90,7 @@ function openProject(project, section) {
       if (!switchProject(project || undefined)) return;
     await view("projects", true);
     if (section) await tab(section);
-    else if (!project) field("name").focus();
+    else if (!project) canvas.focusField(field("name"));
   })(new Event("open"));
 }
 for (const b of $("views").children)
@@ -110,7 +111,7 @@ function icon(name) {
   s.append(use);
   return s;
 }
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
 
 // ---------- Editor chrome: save state, live glance, counters ----------
 function setDirty(value) {
@@ -140,38 +141,9 @@ function rulesCount() {
   }
 }
 function glance() {
-  const on = [...$("purposes").querySelectorAll("input:checked")].map(
-    (i) => purposeCopy[i.name]?.[0] || i.name,
-  );
-  $("gPurposes").replaceChildren(
-    ...(on.length
-      ? on.map((name) => el("span", name, "g-chip"))
-      : [el("span", "None selected", "g-none")]),
-  );
-  $("gLocale").textContent =
-    field("locale").selectedOptions[0]?.textContent.split(" · ")[0] || "—";
-  const days = Number(field("expiresInDays").value);
-  $("gExpiry").textContent = days
-    ? days + (days === 1 ? " day" : " days")
-    : "—";
+  canvas.render();
   const rules = rulesCount();
-  $("gRules").textContent =
-    rules === null
-      ? "Check the rules JSON"
-      : rules
-        ? rules + (rules === 1 ? " market rule" : " market rules")
-        : "Default notice everywhere";
   $("ruleCount").textContent = rules ? String(rules) : "";
-  const screen = $("gScreen");
-  screen.dataset.position = field("position").value || "left";
-  screen.dataset.layout = $("layout").value || "panel";
-  screen.dataset.theme = field("theme").value || "auto";
-  const notice = $("gNotice");
-  notice.style.setProperty("--g-accent", $("accent").value || "#173e32");
-  notice.style.setProperty(
-    "--g-radius",
-    Math.round(Number($("radius").value || 16) * 0.45) + "px",
-  );
   $("swatchDot").style.backgroundColor = $("accent").value || "#173e32";
   const length = field("vendors").value.length;
   $("vendorCount").textContent = length + " / 800";
@@ -201,7 +173,7 @@ function renderRail(project) {
       el("small", "Not published yet"),
     );
     draft.append(mark, text);
-    draft.onclick = () => field("name").focus();
+    draft.onclick = () => canvas.focusField(field("name"));
     list.append(draft);
   }
   let shownCount = 0;
@@ -273,44 +245,6 @@ function header(project) {
   );
 }
 
-// ---------- Section jump nav with scroll tracking ----------
-$("jump").onclick = (e) => {
-  const link = e.target.closest("a");
-  if (!link) return;
-  e.preventDefault();
-  const target = document.querySelector(link.getAttribute("href"));
-  if (!target || target.hidden) return;
-  if (target.tagName === "DETAILS") target.open = true;
-  target.scrollIntoView({
-    behavior: calm.matches ? "auto" : "smooth",
-    block: "start",
-  });
-  const focusable =
-    target.tagName === "DETAILS" ? target.querySelector("summary") : target;
-  if (focusable === target) target.tabIndex = -1;
-  focusable.focus({ preventScroll: true });
-};
-if ("IntersectionObserver" in window) {
-  const links = [...$("jump").children];
-  const spy = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        for (const a of links)
-          if (a.getAttribute("href") === "#" + entry.target.id)
-            a.setAttribute("aria-current", "true");
-          else a.removeAttribute("aria-current");
-      }
-    },
-    { rootMargin: "-18% 0px -70% 0px" },
-  );
-  queueMicrotask(() => {
-    for (const a of links) {
-      const target = document.querySelector(a.getAttribute("href"));
-      if (target) spy.observe(target);
-    }
-  });
-}
 let dirty = false,
   requestId = 0,
   snapshot;
@@ -341,7 +275,7 @@ function guide() {
           "Create a notice",
           "Enter the site origin, explain who receives data and choose the purposes you use.",
           "Start setup",
-          () => field("name").focus(),
+          () => canvas.focusField(field("name")),
         ]
       : !data?.latest
         ? [
@@ -565,6 +499,7 @@ for (const p of purposes) {
   $("purposes").append(label);
 }
 const extra = studio(() => setDirty(true));
+const canvas = projectCanvas(field, extra);
 $("template").onchange = () => {
   const templates = {
     ga: [
@@ -735,7 +670,7 @@ function edit(project) {
   $("versions").hidden = sample || !project;
   populate(project?.config || base);
   renderRail(project);
-  $("jump").querySelector('[href="#versions"]').hidden = $("versions").hidden;
+  canvas.reset(project, sample);
   $("save").textContent = sample
     ? "Save in memory"
     : project
@@ -1156,6 +1091,7 @@ form.onsubmit = run(async () => {
   }
 });
 async function tab(name) {
+  $("projectsView").dataset.section = name;
   if (name !== "settings") {
     preview?.destroy();
     preview = null;
@@ -1271,6 +1207,7 @@ document.addEventListener("keydown", (e) => {
     !$("projectFilter").hidden
   ) {
     e.preventDefault();
+    $("sitePicker").showPopover();
     $("projectQuery").focus();
   }
 });

@@ -46,6 +46,8 @@ export async function monitor(env, scan = audit, request = fetch) {
         "/consent.js",
         "/center.js",
         "/studio.js",
+        "/canvas.js",
+        "/canvas.css",
         "/enterprise.js",
         "/import.js",
         "/status.js",

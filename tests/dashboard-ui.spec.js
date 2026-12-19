@@ -258,3 +258,39 @@ test("recovery-key owner lands on Passkeys with the shared panel", async ({
     other.close();
   }
 });
+
+test("Canvas edits notice fields without saving a visitor choice", async ({
+  page,
+}) => {
+  await page.goto(base);
+  await page.click("#sample");
+  await page.click("[data-edit=copyTitle]");
+  await expect(page.locator("#copyTitle")).toBeFocused();
+  await page.fill("#copyTitle", "Your privacy at Fold");
+  await expect(page.locator("[data-edit=copyTitle]")).toHaveText(
+    "Your privacy at Fold",
+  );
+  await page.locator("[data-edit=vendors]").press("Enter");
+  await expect(page.locator("[name=vendors]")).toBeFocused();
+  await page.fill("[name=vendors]", "Only analytics");
+  await expect(page.locator("[data-edit=vendors]")).toHaveText(
+    "Only analytics",
+  );
+  await page.click("[data-edit=accent]");
+  await expect(page.locator("#accent")).toBeFocused();
+  await page.click("[data-edit=purposes]");
+  await expect(page.locator("#purposes input").first()).toBeFocused();
+  await page.click("[data-tab=audit]");
+  await expect(page.locator("#rows")).toContainText("No sample choices yet");
+  await page.click("[data-tab=settings]");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.click("#canvasToggle");
+  await page.click("[data-edit=privacyUrl]");
+  await expect(page.locator("[name=privacyUrl]")).toBeFocused();
+  await expect(page.locator("#canvasStage")).toBeHidden();
+  await page.fill("[name=privacyUrl]", "invalid");
+  await page.click("#appearance summary");
+  await page.click("#preview");
+  await expect(page.locator("[name=privacyUrl]")).toBeFocused();
+  expect(await fits(page)).toBeTruthy();
+});

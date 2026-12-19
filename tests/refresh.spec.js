@@ -81,6 +81,7 @@ test("Recovery sign-in survives refresh without storing the recovery key or exte
     await page.click("#passkeyNav");
     await expect(page.locator("#passkeyList")).toContainText("No passkeys yet");
     await page.click("#projectsNav");
+    await page.click("#chooseSite");
     await page.fill("#projectQuery", "studio-4.example");
     await expect(page.locator("#projects button")).toHaveCount(1);
     const owner = db.prepare("SELECT id FROM workspaces").get().id;

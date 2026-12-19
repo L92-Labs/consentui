@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/dashboard.css" />
   <link rel="stylesheet" href="/passkeys.css" />
   <link rel="stylesheet" href="/workspace.css" />
+  <link rel="stylesheet" href="/canvas.css" />
 <body>
   <script src="/theme.js"></script>
   <svg width="0" height="0" class="sprite" aria-hidden="true">
@@ -210,7 +211,7 @@
       </section>
       <section id="projectsView" class="view" aria-label="Projects" hidden>
       <div class="layout">
-        <aside class="rail" aria-labelledby="railTitle">
+        <aside id="sitePicker" popover class="rail" aria-labelledby="railTitle">
           <div class="rail-head">
             <h2 id="railTitle">Sites</h2>
             <span id="projectCount" class="count num"></span>
@@ -221,6 +222,11 @@
             ><input id="projectQuery" type="search" placeholder="Filter sites" autocomplete="off" spellcheck="false"
           /></label>
           <button id="quickFind" type="button" aria-keyshortcuts="Control+k Meta+k">Find &amp; organize <kbd>⌘ K</kbd></button>
+          <div id="projects"></div>
+          <p class="rail-keys" id="keyHints">
+            <kbd>N</kbd> new project <kbd>1</kbd>–<kbd>4</kbd> switch view
+          </p>
+        </aside>
           <dialog id="finder" aria-label="Find and organize projects">
             <form method="dialog"><button>Close</button></form>
             <h2>Find a project</h2>
@@ -229,30 +235,16 @@
             <p class="hint">Select projects to file together. Stars and folders stay in this browser.</p>
             <div class="actions"><input id="folderName" aria-label="Folder name" placeholder="Folder name" maxlength="35"><button type="button" id="fileProjects">Move selected</button></div>
           </dialog>
-          <div id="projects"></div>
-          <p class="rail-keys" id="keyHints">
-            <kbd>N</kbd> new project <kbd>1</kbd>–<kbd>4</kbd> switch view
-          </p>
-        </aside>
         <section class="card workspace">
           <div class="top">
             <div class="top-id">
               <span id="siteMark" class="site-mark" aria-hidden="true"></span>
               <div class="top-text">
-                <h2 id="projectTitle">Projects</h2>
+                <button id="chooseSite" popovertarget="sitePicker" type="button"><span id="projectTitle">Projects</span> ▾</button>
                 <div id="subtitle"></div>
               </div>
             </div>
             <div id="projectState" class="pills"></div>
-          </div>
-          <div id="guide">
-            <ol id="steps" class="steps" aria-hidden="true"></ol>
-            <div class="guide-copy">
-              <small id="step"></small>
-              <h2 id="guideTitle"></h2>
-              <p id="guideText"></p>
-            </div>
-            <button id="next"></button>
           </div>
           <nav id="tabs" aria-label="Project sections">
             <button data-tab="settings" class="selected"><svg class="i" aria-hidden="true"><use href="#i-doc" /></svg>Notice</button
@@ -263,11 +255,158 @@
           <form id="settings" class="editor">
             <div class="editor-grid">
             <div class="editor-main">
-            <section id="g-site" class="group" aria-labelledby="g-site-h">
-              <header class="group-head">
-                <h2 id="g-site-h">Site details</h2>
-                <p>Where the notice appears and how long receipts are kept.</p>
-              </header>
+            <details id="g-disclosure" class="fold" aria-labelledby="g-disclosure-h">
+              <summary id="g-disclosure-h"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg>Disclosure</summary>
+              <label class="counted"
+                >Vendor disclosure<textarea
+                  name="vendors"
+                  rows="3"
+                  required
+                  maxlength="800"
+                ></textarea
+                ><span id="vendorCount" class="counter num" aria-hidden="true"></span>
+              </label>
+              <label
+                >Privacy policy URL<input name="privacyUrl" type="url" spellcheck="false" required
+              /></label>
+              <fieldset class="purposes">
+                <legend>Optional purposes</legend>
+                <p class="hint">Off until opt-in. Drag or use ↑ to reorder.</p>
+                <div id="purposes"></div>
+              </fieldset>
+            </details>
+            <details id="appearance" class="fold">
+              <summary><span class="fold-title">Appearance &amp; layout<span class="fold-sub">Action color, corners, type and logo</span></span><span id="swatchDot" class="swatch-dot" aria-hidden="true"></span></summary>
+              <div class="pair">
+                <fieldset class="choice">
+                  <legend>Appearance</legend>
+                  <div class="segmented">
+                    <label><input type="radio" name="theme" value="auto" /><span>Auto</span></label
+                    ><label><input type="radio" name="theme" value="light" /><span>Light</span></label
+                    ><label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="choice">
+                  <legend>Placement</legend>
+                  <div class="segmented place">
+                    <label><input type="radio" name="position" value="left" /><span><i class="pos l" aria-hidden="true"></i>Left</span></label
+                    ><label><input type="radio" name="position" value="center" /><span><i class="pos c" aria-hidden="true"></i>Center</span></label
+                    ><label><input type="radio" name="position" value="right" /><span><i class="pos r" aria-hidden="true"></i>Right</span></label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="pair">
+                <label>Action color<input id="accent" type="color" /></label>
+                <label
+                  >Corner radius<input
+                    id="radius"
+                    type="range"
+                    min="0"
+                    max="32"
+                /></label>
+                <label
+                  >Typography<select id="font">
+                    <option>system</option>
+                    <option>serif</option>
+                    <option>mono</option>
+                  </select></label
+                >
+                <label
+                  >Layout<select id="layout">
+                    <option>panel</option>
+                    <option>bar</option><option>modal</option><option>drawer</option>
+                  </select></label>
+                  <label>Spacing<select id="spacing"><option>compact</option><option selected>regular</option><option>airy</option></select></label>
+                  <label>Shadow<select id="shadow"><option>none</option><option selected>soft</option><option>deep</option>
+                  </select></label
+                >
+              </div>
+              <label
+                >Site logo path<input id="logo" placeholder="/assets/logo.svg" spellcheck="false"
+              /></label>
+              <p class="hint">
+                The logo loads only on the installed site. Add custom CSS to the
+                host stylesheet under .consentui.
+              </p>
+              <div id="swatch">Privacy settings</div>
+              <p id="contrast" class="hint"></p>
+              <div class="actions"><button type="button" id="saveStyle">Export template</button>
+              <label>Reuse a template<input type="file" id="loadStyle" accept=".json"></label></div>
+              <p class="hint">Templates include design settings only. Check the logo path on each site.</p>
+            </details>
+            <details id="regional" class="fold">
+              <summary><span class="fold-title">Language &amp; regions<span class="fold-sub">Market rules, local wording and test regions</span></span><span id="ruleCount" class="tag num"></span></summary>
+              <div class="pair">
+                <label>Language<select name="locale"></select></label
+                ><label
+                  >Remember for<span class="unit"
+                    ><input
+                      name="expiresInDays"
+                      type="number"
+                      min="1"
+                      max="3650"
+                      inputmode="numeric"
+                      required
+                    /><span aria-hidden="true">days</span></span
+                  ></label
+                >
+              </div>
+
+              <p>
+                Exact subdivision first, then country. Missing regions use the
+                default notice. All purposes require opt-in.
+              </p>
+              <label
+                >Market<select id="market">
+                  <option value="">Choose a market</option>
+                </select></label
+              >
+              <label>Apply to<select id="marketScope"><option value="">Whole market</option></select></label>
+              <p id="review" class="hint"></p>
+              <button id="suggestCopy" type="button" hidden>Review suggested language</button>
+              <label
+                >Regional vendor disclosure<textarea
+                  id="localText"
+                  maxlength="800"
+                  placeholder="Defaults to your site disclosure"
+                ></textarea>
+              </label>
+              <label
+                >Regional privacy link<input
+                  id="localUrl"
+                  type="url"
+                  placeholder="Defaults to your privacy policy"
+              /></label>
+              <div class="btns">
+                <button id="applyMarket" type="button">
+                  Apply selected market
+                </button>
+                <button id="allMarkets" type="button">
+                  Use all market templates
+                </button>
+              </div>
+              <p class="hint">
+                Templates copy the current purposes and duration. Apply changes
+                before preview. Review the local wording and legal basis
+                separately.
+                <a
+                  href="https://github.com/L92-Labs/consentui/blob/main/MARKETS.md"
+                  >Market guide ↗</a
+                >
+              </p>
+              <label
+                >Rules (JSON)<textarea name="rules" rows="5" class="code" spellcheck="false"></textarea>
+              </label>
+              <div class="pair end">
+                <label
+                  >Preview region<input id="region" placeholder="US-CA" spellcheck="false" autocomplete="off"
+                /></label>
+                <div><button type="button" id="example">Insert example</button></div>
+              </div>
+            </details>
+            <details id="g-site" class="fold" aria-labelledby="g-site-h">
+              <summary id="g-site-h"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Site settings</summary>
               <div class="pair">
                 <label
                   >Project name<input
@@ -347,171 +486,6 @@
                   </button>
                 </div>
               </div>
-            </section>
-            <section id="g-disclosure" class="group" aria-labelledby="g-disclosure-h">
-              <header class="group-head">
-                <h2 id="g-disclosure-h">Disclosure</h2>
-                <p>What visitors read before they choose.</p>
-              </header>
-              <label
-                >Privacy policy URL<input name="privacyUrl" type="url" spellcheck="false" required
-              /></label>
-              <label class="counted"
-                >Vendor disclosure<textarea
-                  name="vendors"
-                  rows="3"
-                  required
-                  maxlength="800"
-                ></textarea
-                ><span id="vendorCount" class="counter num" aria-hidden="true"></span>
-              </label>
-              <p class="hint">
-                Describe who receives data and why. Only enable services that you
-                use.
-              </p>
-              <fieldset class="purposes">
-                <legend>Optional purposes</legend>
-                <p class="hint">Every purpose stays off until the visitor opts in. Drag or use the arrow to set the order.</p>
-                <div id="purposes"></div>
-              </fieldset>
-            </section>
-            <section id="g-experience" class="group" aria-labelledby="g-experience-h">
-              <header class="group-head">
-                <h2 id="g-experience-h">Visitor experience</h2>
-                <p>Language, memory and where the notice sits.</p>
-              </header>
-              <div class="pair">
-                <label>Language<select name="locale"></select></label
-                ><label
-                  >Remember for<span class="unit"
-                    ><input
-                      name="expiresInDays"
-                      type="number"
-                      min="1"
-                      max="3650"
-                      inputmode="numeric"
-                      required
-                    /><span aria-hidden="true">days</span></span
-                  ></label
-                >
-              </div>
-              <div class="pair">
-                <fieldset class="choice">
-                  <legend>Appearance</legend>
-                  <div class="segmented">
-                    <label><input type="radio" name="theme" value="auto" /><span>Auto</span></label
-                    ><label><input type="radio" name="theme" value="light" /><span>Light</span></label
-                    ><label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
-                  </div>
-                </fieldset>
-                <fieldset class="choice">
-                  <legend>Placement</legend>
-                  <div class="segmented place">
-                    <label><input type="radio" name="position" value="left" /><span><i class="pos l" aria-hidden="true"></i>Left</span></label
-                    ><label><input type="radio" name="position" value="center" /><span><i class="pos c" aria-hidden="true"></i>Center</span></label
-                    ><label><input type="radio" name="position" value="right" /><span><i class="pos r" aria-hidden="true"></i>Right</span></label>
-                  </div>
-                </fieldset>
-              </div>
-            </section>
-            <div class="more-head">
-              <h2>Advanced</h2>
-              <p>Open only what this site needs.</p>
-            </div>
-            <details id="regional" class="fold">
-              <summary><span class="fold-title">Regional overrides<span class="fold-sub">Market rules, local wording and test regions</span></span><span id="ruleCount" class="tag num"></span></summary>
-              <p>
-                Exact subdivision first, then country. Missing regions use the
-                default notice. All purposes require opt-in.
-              </p>
-              <label
-                >Market<select id="market">
-                  <option value="">Choose a market</option>
-                </select></label
-              >
-              <label>Apply to<select id="marketScope"><option value="">Whole market</option></select></label>
-              <p id="review" class="hint"></p>
-              <button id="suggestCopy" type="button" hidden>Review suggested language</button>
-              <label
-                >Regional vendor disclosure<textarea
-                  id="localText"
-                  maxlength="800"
-                  placeholder="Defaults to your site disclosure"
-                ></textarea>
-              </label>
-              <label
-                >Regional privacy link<input
-                  id="localUrl"
-                  type="url"
-                  placeholder="Defaults to your privacy policy"
-              /></label>
-              <div class="btns">
-                <button id="applyMarket" type="button">
-                  Apply selected market
-                </button>
-                <button id="allMarkets" type="button">
-                  Use all market templates
-                </button>
-              </div>
-              <p class="hint">
-                Templates copy the current purposes and duration. Apply changes
-                before preview. Review the local wording and legal basis
-                separately.
-                <a
-                  href="https://github.com/L92-Labs/consentui/blob/main/MARKETS.md"
-                  >Market guide ↗</a
-                >
-              </p>
-              <label
-                >Rules (JSON)<textarea name="rules" rows="5" class="code" spellcheck="false"></textarea>
-              </label>
-              <div class="pair end">
-                <label
-                  >Preview region<input id="region" placeholder="US-CA" spellcheck="false" autocomplete="off"
-                /></label>
-                <div><button type="button" id="example">Insert example</button></div>
-              </div>
-            </details>
-            <details id="appearance" class="fold">
-              <summary><span class="fold-title">Brand and layout<span class="fold-sub">Action color, corners, type and logo</span></span><span id="swatchDot" class="swatch-dot" aria-hidden="true"></span></summary>
-              <div class="pair">
-                <label>Action color<input id="accent" type="color" /></label>
-                <label
-                  >Corner radius<input
-                    id="radius"
-                    type="range"
-                    min="0"
-                    max="32"
-                /></label>
-                <label
-                  >Typography<select id="font">
-                    <option>system</option>
-                    <option>serif</option>
-                    <option>mono</option>
-                  </select></label
-                >
-                <label
-                  >Layout<select id="layout">
-                    <option>panel</option>
-                    <option>bar</option><option>modal</option><option>drawer</option>
-                  </select></label>
-                  <label>Spacing<select id="spacing"><option>compact</option><option selected>regular</option><option>airy</option></select></label>
-                  <label>Shadow<select id="shadow"><option>none</option><option selected>soft</option><option>deep</option>
-                  </select></label
-                >
-              </div>
-              <label
-                >Site logo path<input id="logo" placeholder="/assets/logo.svg" spellcheck="false"
-              /></label>
-              <p class="hint">
-                The logo loads only on the installed site. Add custom CSS to the
-                host stylesheet under .consentui.
-              </p>
-              <div id="swatch">Privacy settings</div>
-              <p id="contrast" class="hint"></p>
-              <div class="actions"><button type="button" id="saveStyle">Export template</button>
-              <label>Reuse a template<input type="file" id="loadStyle" accept=".json"></label></div>
-              <p class="hint">Templates include design settings only. Check the logo path on each site.</p>
             </details>
             <details id="versions" class="fold" hidden>
               <summary><span class="fold-title">Drafts and previous versions<span class="fold-sub">Save privately, compare and restore</span></span></summary>
@@ -532,41 +506,58 @@
               </div>
               <div id="versionsList"></div>
             </details>
+            <details id="setupGuide" class="fold"><summary>Setup guide</summary>
+          <div id="guide">
+            <ol id="steps" class="steps" aria-hidden="true"></ol>
+            <div class="guide-copy">
+              <small id="step"></small>
+              <h2 id="guideTitle"></h2>
+              <p id="guideText"></p>
             </div>
-            <aside class="editor-side" aria-label="Notice summary and publishing">
-              <nav id="jump" class="jump" aria-label="Notice sections">
-              <a href="#g-site">Site</a
-              ><a href="#g-disclosure">Disclosure</a
-              ><a href="#g-experience">Experience</a
-              ><a href="#regional">Regions</a
-              ><a href="#appearance">Brand</a
-              ><a href="#center">Privacy center</a
-              ><a href="#versions">History</a>
-            </nav>
-              <div class="glance" id="glance" aria-hidden="true">
-                <div class="g-screen" id="gScreen">
-                  <span class="g-chrome"><i></i><i></i><i></i></span>
-                  <span class="g-page"><i></i><i></i><i class="s"></i></span>
-                  <span class="g-notice" id="gNotice"><b></b><i></i><i class="s"></i><em></em></span>
-                </div>
-                <dl class="g-facts">
-                  <dt>Purposes</dt><dd id="gPurposes"></dd>
-                  <dt>Language</dt><dd id="gLocale"></dd>
-                  <dt>Remembered</dt><dd id="gExpiry" class="num"></dd>
-                  <dt>Regions</dt><dd id="gRules" class="num"></dd>
-                </dl>
-              </div>
-              <div class="buttons">
-                <p id="saveState" class="save-state"></p>
+            <button type="button" id="next"></button>
+          </div>
+            </details>
+            </div>
+            <section id="canvasPane" aria-label="Editable preview">
+              <div class="canvasBar">
+                <strong>Live preview</strong>
+                <button type="button" id="canvasToggle" aria-expanded="false" aria-controls="canvasStage">Show canvas</button>
                 <select id="viewport" aria-label="Preview width">
                   <option value="">Full preview</option>
                   <option value="375">Mobile</option>
                   <option value="768">Tablet</option>
                   <option value="1024">Desktop</option></select
                 ><button id="preview" type="button"><svg class="i" aria-hidden="true"><use href="#i-eye" /></svg>Preview notice</button
-                ><button class="primary" id="save">Publish notice</button>
+                >
               </div>
-            </aside>
+              <div id="canvasStage">
+                <div id="gScreen">
+                  <div id="canvasHost"></div>
+                  <div class="land">
+                    <canvas id="hills" aria-hidden="true"></canvas>
+                    <div class="samplePage"><button type="button" data-edit="name" id="masthead"></button><span>FIELD NOTES　 /　 07</span></div>
+                    <div class="sampleTitle">Into the hills</div>
+                    <div id="gNotice">
+                      <button type="button" data-edit="copyTitle"></button>
+                      <div><button type="button" data-edit="copyIntro"></button> <button type="button" data-edit="vendors"></button></div>
+                      <button type="button" data-edit="privacyUrl"></button>
+                      <div class="canvasActions">
+                        <button type="button" data-edit="purposes"></button>
+                        <button type="button" data-edit="layout"></button>
+                        <button type="button" data-edit="accent"></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="canvasFoot"><span id="canvasFacts"></span> · <span id="canvasHint">Click the notice to edit</span></div>
+              </div>
+            </section>
+            <div id="publishBar">
+              <span id="saveState" class="save-state"></span>
+              <button type="button" id="historyLink" title="Drafts and previous versions" aria-label="Drafts and previous versions"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button>
+              <button type="button" id="draftLink">Save draft</button>
+              <button class="primary" id="save">Publish notice</button>
+            </div>
             </div>
           </form>
           <div id="install" class="pane" hidden>

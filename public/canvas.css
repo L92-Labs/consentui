@@ -1,0 +1,673 @@
+/* Projects uses the full window. Each pane scrolls independently. */
+#main:has(#app:not([hidden]) #projectsView:not([hidden])) {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  position: relative;
+  --rail-width: clamp(390px, 34vw, 540px);
+}
+#app:has(#projectsView:not([hidden])) .headline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--rail-width);
+  height: 74px;
+  align-items: center;
+  justify-content: end;
+  padding: 0 18px;
+  z-index: 2;
+  pointer-events: none;
+  margin: 0;
+}
+#app:has(#projectsView:not([hidden])) .headline-title {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#app:has(#projectsView:not([hidden])) .headline .actions {
+  pointer-events: auto;
+}
+#app:has(#projectsView:not([hidden])) #new {
+  font-size: 0;
+  gap: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+#projectsView .layout {
+  display: block;
+}
+#sitePicker {
+  position: fixed;
+  inset: 80px auto auto 16px;
+  margin: 0;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+  padding: 16px;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 16px 50px #0003;
+}
+#sitePicker:not(:popover-open) {
+  display: none;
+}
+#projectsView .workspace {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: 76px minmax(0, 1fr) 56px;
+  height: calc(100dvh - 64px);
+  min-height: 470px;
+}
+#settings,
+.workspace .editor-grid {
+  display: contents;
+}
+#projectsView .top {
+  grid-area: 1/1;
+  padding: 10px 64px 10px 22px;
+  gap: 6px;
+  border-bottom: 1px solid var(--rule);
+  flex-wrap: nowrap;
+}
+#siteMark {
+  display: none;
+}
+#projectsView .top-id {
+  flex: 1;
+  overflow: hidden;
+  display: block;
+}
+#chooseSite {
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  min-height: 0;
+  box-shadow: none;
+  display: flex;
+  justify-content: start;
+  font:
+    24px Georgia,
+    serif;
+  gap: 8px;
+}
+#projectTitle,
+#subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+#projectState {
+  flex-wrap: nowrap;
+  font-size: 12px;
+}
+#projectState .pill {
+  font-size: 11px;
+  padding: 2px 5px;
+}
+#projectState .pill:nth-child(n + 2) {
+  display: none;
+}
+#publishBar,
+.canvasBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px;
+}
+#publishBar {
+  grid-area: 1/2;
+  justify-content: end;
+  border-bottom: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+}
+#publishBar .save-state {
+  margin: 0 auto 0 0;
+}
+#historyLink {
+  padding: 8px;
+}
+#projectsView .editor-main {
+  grid-area: 2/1;
+  overflow: auto;
+  padding: 0 22px 16px;
+  border: 0;
+  scroll-padding: 12px;
+}
+#settings .editor-main > details {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+#settings .editor-main > details[open] {
+  padding-bottom: 10px;
+}
+#settings .editor-main > details > summary {
+  margin: 0;
+  border: none;
+  padding: 12px 0;
+  gap: 10px;
+  font-size: 14px;
+}
+#settings .editor-main > details[open] > summary {
+  color: var(--accept);
+}
+#settings .editor-main > details > summary .fold-sub {
+  display: none;
+}
+#settings .editor-main > details > :not(summary) {
+  margin-inline: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+#settings
+  .editor-main
+  :is(input, select, textarea, fieldset, .pair, .actions, button) {
+  min-width: 0;
+  max-width: 100%;
+}
+#settings .editor-main .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#settings .editor-main #appearance > .pair:first-of-type,
+#settings .editor-main #g-site > .pair:first-of-type {
+  grid-template-columns: 1fr;
+}
+#settings .editor-main .segmented label {
+  margin: 0;
+  display: flex;
+}
+#settings .editor-main .segmented span {
+  width: 100%;
+}
+#settings .editor-main label {
+  font-size: 13px;
+}
+#settings .editor-main textarea[name="vendors"] {
+  min-height: 78px;
+}
+#settings .editor-main .purposes {
+  padding: 0;
+  border: none;
+  margin-top: 12px;
+}
+#settings .editor-main .purposes .hint {
+  font-size: 12px;
+  margin: 4px 0 8px;
+}
+#settings #purposes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+#settings #purposes > div {
+  padding: 0;
+  gap: 2px;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  border: none;
+  background: none;
+}
+#settings #purposes .purpose {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  align-items: center;
+}
+#settings #purposes .purpose input {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+}
+#settings #purposes .purpose input:after,
+#purposes small {
+  display: none;
+}
+#purposes .p-text b {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+#settings #purposes .move {
+  width: 24px;
+  padding: 0;
+}
+#settings #guide {
+  display: block;
+  padding: 12px;
+}
+#settings #guide button {
+  margin-top: 8px;
+}
+#projectsView #tabs {
+  grid-area: 3/1;
+  position: static;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 12px;
+  gap: 2px;
+  border-top: 1px solid var(--rule);
+  overflow: auto;
+}
+#projectsView #tabs button {
+  font-size: 12px;
+  padding: 0 6px;
+  gap: 5px;
+  flex: none;
+}
+#projectsView:not([data-section="settings"]) .top {
+  grid-column: 1/3;
+  width: var(--rail-width);
+}
+#projectsView:not([data-section="settings"]) #tabs {
+  grid-column: 1/3;
+  justify-content: center;
+  gap: 18px;
+}
+#projectsView .pane {
+  grid-area: 2/1/3/3;
+  overflow: auto;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  border-top: 1px solid var(--rule);
+}
+#canvasPane {
+  grid-area: 2/2/4/3;
+  background: var(--paper);
+  border-left: 1px solid var(--rule);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+}
+.canvasBar {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.canvasBar strong {
+  margin-right: auto;
+}
+.canvasBar :is(select, button) {
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  padding-block: 6px;
+  min-height: 36px;
+}
+#canvasToggle {
+  display: none;
+}
+#canvasStage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: clamp(12px, 3vw, 50px) 6% 0;
+  background: radial-gradient(var(--rule) 1px, transparent 1px) 0 0/16px 16px;
+}
+.canvasFoot {
+  padding: 12px 0 18px;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: center;
+}
+#gScreen {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sheet);
+  container-type: inline-size;
+  box-shadow: var(--shadow);
+}
+#canvasHost {
+  text-align: center;
+  line-height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: 12px;
+  padding-inline: 16px;
+}
+.land {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: clamp(10px, 3cqw, 24px);
+  overflow: hidden;
+  color: #1c392f;
+}
+#hills {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.samplePage,
+.sampleTitle {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  top: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.samplePage {
+  padding-bottom: 2%;
+  border-bottom: 1px solid #193a3370;
+  font: 11px monospace;
+  letter-spacing: 1px;
+}
+.sampleTitle {
+  top: 22%;
+  font:
+    italic clamp(24px, 5.5cqw, 60px) Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+#gScreen button {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+  padding: 0;
+  display: inline;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 3px;
+  transition: none;
+}
+#gScreen #masthead {
+  font:
+    bold clamp(21px, 4cqw, 40px) Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 65%;
+}
+#gNotice {
+  position: relative;
+  background: white;
+  color: #192823;
+  max-height: 100%;
+  overflow: auto;
+  width: min(100%, 430px);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+#gScreen[data-theme="dark"] #gNotice {
+  background: #18231f;
+  color: white;
+}
+@media (prefers-color-scheme: dark) {
+  #gScreen[data-theme="auto"] #gNotice {
+    background: #18231f;
+    color: white;
+  }
+}
+#gScreen[data-position="left"] .land {
+  justify-content: start;
+}
+#gScreen[data-position="right"] .land {
+  justify-content: end;
+}
+#gScreen[data-layout="bar"] #gNotice {
+  width: 100%;
+}
+#gScreen[data-layout="modal"] .land {
+  align-items: center;
+  justify-content: center;
+}
+#gScreen[data-layout="drawer"] #gNotice {
+  height: 100%;
+}
+#gScreen [data-edit="copyTitle"] {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+#gScreen [data-edit="privacyUrl"] {
+  text-decoration: underline;
+  margin: 10px 0 18px;
+  font-size: 13px;
+}
+.canvasActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#gScreen .canvasActions button {
+  padding: 8px 4px;
+  border: 1px solid #89988f70;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+#gScreen .canvasActions [data-edit="accent"] {
+  background: var(--action);
+  color: white;
+}
+#gScreen button:is(:hover, :focus-visible) {
+  outline: 2px solid #25876d;
+  outline-offset: 2px;
+  background-color: #46b69525;
+  cursor: pointer;
+}
+@container (max-width:380px) {
+  .samplePage span {
+    display: none;
+  }
+  .canvasActions {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 900px) {
+  #main:has(#app:not([hidden]) #projectsView:not([hidden])) {
+    --rail-width: 100%;
+  }
+  #projectsView .workspace {
+    grid-template-columns: 100%;
+    grid-template-rows: 72px 54px 54px minmax(0, 1fr) 52px;
+    height: calc(100dvh - 106px);
+    min-height: 510px;
+  }
+  #publishBar {
+    grid-area: 2/1;
+    padding: 6px 12px;
+    gap: 6px;
+  }
+  #publishBar button {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  #publishBar .save-state {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  #canvasPane {
+    grid-area: 3/1;
+    display: block;
+    border: 0;
+  }
+  #canvasPane.expanded {
+    grid-row: 3/5;
+    display: grid;
+    z-index: 1;
+  }
+  #canvasToggle {
+    display: inline-flex;
+  }
+  .canvasBar {
+    padding: 7px 10px;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .canvasBar strong,
+  #canvasPane:not(.expanded) #canvasStage,
+  #settings:has(.expanded) .editor-main {
+    display: none;
+  }
+  .canvasBar :is(button, select) {
+    font-size: 12px;
+    padding-inline: 7px;
+    min-width: 0;
+  }
+  #canvasStage {
+    padding: 12px 10px 0;
+  }
+  #projectsView .editor-main {
+    grid-area: 4/1;
+    padding-inline: 14px;
+  }
+  #projectsView #tabs,
+  #projectsView:not([data-section="settings"]) #tabs {
+    grid-area: 5/1;
+    gap: 0;
+    justify-content: space-around;
+  }
+  #projectsView #tabs button {
+    padding: 0 4px;
+  }
+  #projectsView .pane {
+    grid-area: 2/1/5/2;
+  }
+  #projectsView #tabs button .i {
+    display: none;
+  }
+  #projectsView .top {
+    padding-left: 14px;
+  }
+}
+@media (max-width: 359px) {
+  #settings #purposes {
+    grid-template-columns: 1fr;
+  }
+  .canvasBar .i {
+    display: none;
+  }
+  #projectState {
+    display: none;
+  }
+}
+
+#settings .editor-main > details > summary::before {
+  order: 3;
+  margin-left: auto;
+}
+#settings .editor-main > details > summary .i {
+  margin-right: 0;
+}
+#settings .editor-main > details > summary .fold-title {
+  flex: 0 1 auto;
+}
+#settings .editor-main > details > summary .swatch-dot {
+  margin-left: auto;
+}
+#settings .editor-main > details > summary:has(.swatch-dot)::before {
+  margin-left: 0;
+}
+#settings .editor-main > details > summary:hover {
+  background: var(--wash);
+}
+#settings .editor-main > details > label:first-of-type {
+  margin-top: 4px;
+}
+#settings .editor-main > details > label :is(input, textarea) {
+  font-size: 14px;
+}
+#settings .editor-main > details :is(input, textarea, select):focus {
+  outline: 2px solid var(--accept);
+  outline-offset: 2px;
+}
+#settings .editor-main > details .purpose input:focus {
+  outline-offset: 0;
+}
+#settings .editor-main #services .serviceRow {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#settings .editor-main #services .serviceRow label:first-child {
+  grid-column: 1/-1;
+}
+#settings .editor-main #services .serviceHead {
+  display: none;
+}
+#settings .editor-main #services .serviceRow label {
+  display: block;
+}
+#settings .editor-main #services .serviceRow .check {
+  display: flex;
+}
+@media (max-width: 460px) {
+  #publishBar:has(#draftLink:not([hidden])) .save-state {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+  }
+  #publishBar:has(#draftLink:not([hidden])) {
+    justify-content: space-between;
+  }
+  #settings .editor-main > details > label :is(input, textarea) {
+    font-size: 16px;
+  }
+}
+
+#vendorCount {
+  inset: 0 0 auto auto;
+  background: transparent;
+}
+#settings #g-disclosure .purposes {
+  margin: 4px 0 0;
+}
+#settings #g-disclosure .purposes legend {
+  padding: 0;
+}
+#settings #g-disclosure :is(input[type="url"], textarea) {
+  margin-bottom: 10px;
+}
+#gScreen[data-layout="drawer"] .land {
+  padding: 0;
+}
+#gScreen[data-layout="drawer"]:not([data-position="left"]) .land {
+  justify-content: end;
+}
+#gScreen[data-layout="drawer"] #gNotice {
+  border-radius: 0 !important;
+}
+#gScreen[data-layout="modal"] .land::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #08181280;
+  z-index: 1;
+  pointer-events: none;
+}
+#gScreen[data-layout="modal"] #gNotice {
+  z-index: 2;
+}
