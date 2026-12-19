@@ -3,8 +3,10 @@
   width: 100%;
   max-width: none;
   padding: 0;
-  position: relative;
   --rail-width: clamp(390px, 34vw, 540px);
+}
+#app:has(#projectsView:not([hidden])) {
+  position: relative;
 }
 #app:has(#projectsView:not([hidden])) .headline {
   position: absolute;
