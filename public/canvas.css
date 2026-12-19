@@ -905,13 +905,12 @@ body:has(#app:not([hidden]) #projectsView:not([hidden])) #main {
 #siteControls[aria-busy] #updatePage {
   opacity: 0.5;
 }
+/* Fit the full capture width. The frame continues in the page's bottom color. */
 #siteImage {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
+  height: auto;
 }
 #siteImage:not([hidden]) ~ :is(#hills, .samplePage, .sampleTitle) {
   display: none;
@@ -1328,4 +1327,40 @@ fieldset.insight {
     font-size:12px;
   }
   #projectsView .top {padding-right:150px}
+}
+
+/* Section tabs keep the positions they have under the editor rail. */
+@media (min-width: 901px) {
+  #projectsView:not([data-section="settings"]) #tabs {
+    justify-content: space-between;
+    gap: 2px;
+    padding-right: calc(100% - var(--rail-width) + 12px);
+  }
+}
+@media (max-width: 900px) {
+  #projectsView:not([data-section="settings"]) .top-id {
+    max-width: none;
+  }
+}
+#projectsView .checklist li {
+  align-content: start;
+}
+#projectsView .insight-head .hint {
+  order: 3;
+  max-width: none;
+}
+@media (max-width: 599px) {
+  #projectsView .insight-head h3 {
+    flex-basis: 100%;
+  }
+  #projectsView .insight-head button {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  #projectsView #health {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #projectsView #health > :first-child {
+    grid-column: 1 / -1;
+  }
 }

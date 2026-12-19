@@ -262,6 +262,15 @@ export function studio(changed) {
     },
   };
 }
+// Locale codes read as names in the dashboard; the CSV keeps the codes.
+function language(code) {
+  try {
+    const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+    return name !== code ? name : "";
+  } catch {
+    return "";
+  }
+}
 export function report(data) {
   const el = $("insights");
   el.replaceChildren();
@@ -320,11 +329,13 @@ export function report(data) {
         count = document.createElement("b");
       row.className = "bar-row";
       csv.push([names[group], k, n].join(","));
-      name.textContent = k
-        .replace(/\breplay\b/g, "session replay")
-        .replace(/\bgranted\b/g, "opted in")
-        .replace(/\bdenied\b/g, "refused")
-        .replace(/^./, (c) => c.toUpperCase());
+      name.textContent =
+        (group === "languages" && language(k)) ||
+        k
+          .replace(/\breplay\b/g, "session replay")
+          .replace(/\bgranted\b/g, "opted in")
+          .replace(/\bdenied\b/g, "refused")
+          .replace(/^./, (c) => c.toUpperCase());
       bar.className = "bar";
       bar.setAttribute("aria-hidden", "true");
       fill.style.width = Math.round((n / data.total) * 100) + "%";

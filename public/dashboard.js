@@ -671,6 +671,7 @@ function edit(project) {
   $("subtitle").textContent = project
     ? project.config.origin
     : "Start with the domain where your notice will appear.";
+  $("subtitle").title = project?.config.origin || "";
   header(project);
   delete $("tabs").querySelector('[data-tab="monitor"]').dataset.alert;
   delete $("verification").dataset.state;

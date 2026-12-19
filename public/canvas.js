@@ -301,6 +301,7 @@ function websitePreview(api) {
     frame.removeAttribute("src");
     image.hidden = true;
     image.width = 0;
+    image.parentElement.style.removeProperty("background-color");
     loaded = "";
     state.textContent = "";
     controls.removeAttribute("aria-busy");
@@ -361,7 +362,11 @@ function websitePreview(api) {
         if (ticket !== sequence) return;
         image.width = bitmap.width;
         image.height = bitmap.height;
-        image.getContext("2d").drawImage(bitmap, 0, 0);
+        const context = image.getContext("2d");
+        context.drawImage(bitmap, 0, 0);
+        // Continue the page below a short capture in its own bottom-edge color.
+        const [r, g, b] = context.getImageData(1, bitmap.height - 1, 1, 1).data;
+        image.parentElement.style.backgroundColor = `rgb(${r} ${g} ${b})`;
         image.hidden = false;
         state.textContent = "Website snapshot · " + width + " px";
       } finally {
