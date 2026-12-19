@@ -28,7 +28,12 @@ export function headlines(xml, source) {
       date > Date.now() + 86400000
     )
       continue;
-    const url = URL.parse(link, base);
+    let url;
+    try {
+      url = new URL(link, base);
+    } catch {
+      continue;
+    }
     if (
       !url ||
       url.origin !== base.origin ||
@@ -45,10 +50,10 @@ export function headlines(xml, source) {
 }
 async function readFeed(source) {
   const response = await fetch(feeds[source], {
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw Error("Feed unavailable");
+  if (!response.ok) throw Error("Feed unavailable " + response.status);
   const reader = response.body.getReader(),
     decoder = new TextDecoder();
   let size = 0,
@@ -95,8 +100,8 @@ export async function refreshReports(env, group) {
         name,
         now,
       ).run();
-    } catch {
-      console.warn("Refresh failed", name);
+    } catch (error) {
+      console.warn("Refresh failed", name, error.message);
     }
   }
 }

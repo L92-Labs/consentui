@@ -47,7 +47,10 @@ async function check() {
     byId("retry").disabled = false;
   }
 }
-byId("retry").onclick = check;
+byId("retry").onclick = () => {
+  void check();
+  void regionalChecks();
+};
 check();
 
 async function regionalChecks() {
@@ -61,8 +64,10 @@ async function regionalChecks() {
     if (!response.ok) return;
     const results = await response.json();
     if (!Array.isArray(results) || !results.length) return;
+    for (const row of panel.querySelectorAll("[data-result]")) row.remove();
     for (const { name, data, updated, attempted } of results) {
       const p = document.createElement("p");
+      p.dataset.result = "";
       const state =
         !updated || updated < attempted
           ? "Pending or unavailable"
