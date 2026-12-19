@@ -288,6 +288,11 @@ test("Canvas edits notice fields without saving a visitor choice", async ({
   await page.click("[data-tab=settings]");
   await page.setViewportSize({ width: 390, height: 800 });
   await page.click("#canvasToggle");
+  const privacy = page.locator("[data-edit=privacyUrl]");
+  const before = await privacy.boundingBox();
+  await privacy.hover();
+  expect((await privacy.boundingBox()).y).toBeCloseTo(before.y, 0);
+  await page.mouse.move(0, 0);
   await page.click("[data-edit=privacyUrl]");
   await expect(page.locator("[name=privacyUrl]")).toBeFocused();
   await expect(page.locator("#canvasStage")).toBeHidden();

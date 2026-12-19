@@ -920,6 +920,10 @@ body:has(#app:not([hidden]) #projectsView:not([hidden])) #main {
   content: " · ";
 }
 #canvasHint {
+  /* Changing the hover hint must never move the target under the pointer. */
+  display: inline-block;
+  width: min(100%, 16em);
+  white-space: nowrap;
   font-weight: 600;
 }
 @container (max-width:500px) {
