@@ -168,7 +168,7 @@ dialog.pk-dialog {
 }
 .pk-bulk {
   justify-content: space-between;
-  margin-top: 28px;
+  margin-block: 24px;
   flex-wrap: wrap;
 }
 .pk-bulk > div {
@@ -254,4 +254,12 @@ dialog.pk-dialog {
   .pk-dialog button {
     white-space: normal;
   }
+}
+
+#passkeyPanel .pk-guide {
+  margin-top: 12px;
+}
+#passkeyPanel .pk-guide .pk-facts {
+  margin: 0;
+  border-bottom: 0;
 }

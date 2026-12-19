@@ -191,9 +191,8 @@
             <div>
               <h2 id="passkeyHeading">Sign in with the devices you trust</h2>
               <p class="hint">
-                Each passkey lives on one device or sync account. Keep at least
-                two so losing a device never locks you out. Your recovery key
-                still works if every passkey is removed.
+                Add a backup passkey on a second device. Your recovery key
+                still works if you remove every passkey.
               </p>
             </div>
             <div class="btns">
@@ -201,12 +200,15 @@
               <button id="revoke" class="danger" hidden>Revoke all passkeys</button>
             </div>
           </div>
-          <ul class="pk-facts" aria-label="How passkeys protect this workspace">
-            <li><svg class="i" aria-hidden="true"><use href="#i-device" /></svg><span><b>Stored on your device</b>Unlock your passkey with biometrics or a device PIN.</span></li>
-            <li><svg class="i" aria-hidden="true"><use href="#i-key" /></svg><span><b>Two or more</b>A second device keeps you in if one is lost or replaced.</span></li>
-            <li><svg class="i" aria-hidden="true"><use href="#i-check" /></svg><span><b>Recovery key stays valid</b>Keep it offline. It works even with no passkeys left.</span></li>
-          </ul>
           <div id="passkeyList"></div>
+          <details class="fold pk-guide">
+            <summary>How passkeys work</summary>
+            <ul class="pk-facts" aria-label="How passkeys protect this workspace">
+              <li><svg class="i" aria-hidden="true"><use href="#i-device" /></svg><span><b>Stored on your device</b>Unlock your passkey with biometrics or a device PIN.</span></li>
+              <li><svg class="i" aria-hidden="true"><use href="#i-key" /></svg><span><b>Two or more</b>A second device keeps you in if one is lost or replaced.</span></li>
+              <li><svg class="i" aria-hidden="true"><use href="#i-check" /></svg><span><b>Recovery key stays valid</b>Keep it offline. It works even with no passkeys left.</span></li>
+            </ul>
+          </details>
         </section>
       </section>
       <section id="projectsView" class="view" aria-label="Projects" hidden>

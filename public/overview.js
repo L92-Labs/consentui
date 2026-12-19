@@ -10,6 +10,8 @@ const dayLabel = new Intl.DateTimeFormat("en", {
   month: "short",
   timeZone: "UTC",
 });
+// A new workspace loads a fresh projects array. Keep navigation local to that list.
+const decisionViews = new WeakMap();
 let filter = "all";
 
 function node(tag, text, className) {
@@ -230,7 +232,13 @@ function trend(points) {
     chart,
   );
   const dot = node("span", null, "dot");
-  dot.hidden = cursor.hidden = true;
+  const reset = node("button", "Show 30 days", "trend-reset");
+  reset.type = "button";
+  reset.hidden = true;
+  reset.onclick = () => {
+    select(null);
+    chart.focus({ preventScroll: true });
+  };
   const yLabels = node("div", null, "ylabels");
   yLabels.setAttribute("aria-hidden", "true");
   yLabels.append(node("span", fmt.format(ceil)), node("span", "0"));
@@ -261,24 +269,47 @@ function trend(points) {
   const select = (i) => {
     sel = i;
     if (i === null) {
-      cursor.hidden = dot.hidden = true;
+      cursor.setAttribute("visibility", "hidden");
+      dot.hidden = reset.hidden = true;
       return describe(period, "30 days");
     }
     const [px, py] = pts[i];
     cursor.setAttribute("x1", px);
     cursor.setAttribute("x2", px);
-    cursor.hidden = dot.hidden = false;
+    cursor.setAttribute("visibility", "visible");
+    dot.hidden = false;
     dot.style.left = (px / W) * 100 + "%";
     dot.style.top = (py / H) * 100 + "%";
     describe(points[i], label(points[i].day));
   };
-  chart.addEventListener("pointermove", (e) => {
+  const indexAt = (e) => {
     const box = chart.getBoundingClientRect();
-    const i = Math.round(((e.clientX - box.left) / box.width) * 29);
-    select(Math.max(0, Math.min(29, i)));
+    const i = Math.round(
+      ((e.clientX - box.left) / box.width) * (points.length - 1),
+    );
+    return Math.max(0, Math.min(points.length - 1, i));
+  };
+  chart.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && reset.hidden) {
+      const index = indexAt(e);
+      if (index !== sel) select(index);
+    }
   });
-  chart.addEventListener("pointerleave", () => select(null));
-  chart.addEventListener("blur", () => select(null));
+  chart.addEventListener("pointerleave", () => {
+    if (reset.hidden) select(null);
+  });
+  // A tap produces a click after pointerleave. Keep the value visible while
+  // the reader scrolls down to the totals, without capturing swipe gestures.
+  chart.addEventListener("click", (e) => {
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    const i = indexAt(e);
+    if (!reset.hidden && i === sel) return select(null);
+    select(i);
+    reset.hidden = false;
+  });
+  chart.addEventListener("blur", () => {
+    if (reset.hidden) select(null);
+  });
   chart.addEventListener("keydown", (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1, Home: -99, End: 99 }[e.key];
     if (step === undefined) {
@@ -297,7 +328,7 @@ function trend(points) {
   );
   const frame = node("div", null, "frame");
   frame.append(yLabels, plot);
-  wrap.append(frame, xLabels, legend, readout);
+  wrap.append(frame, xLabels, legend, readout, reset);
   return wrap;
 }
 
@@ -653,7 +684,10 @@ export function renderDecisions(
   { rows, projects, sample, open, canCreate },
 ) {
   const data = model(rows, projects);
-  let site = "all";
+  const pageSize = 7;
+  const state = decisionViews.get(projects) || { site: "all", page: 0 };
+  decisionViews.set(projects, state);
+  if (!projects.some((p) => p.id === state.site)) state.site = "all";
   const draw = () => {
     root.replaceChildren();
     if (sample) {
@@ -676,9 +710,13 @@ export function renderDecisions(
       );
       return;
     }
+    const { site } = state;
+    const chosen = data.sites.filter(
+      (s) => site === "all" || s.project.id === site,
+    );
     const bar = node("div", null, "toolbar");
     const pick = node("label", null, "site-select");
-    pick.append(node("span", "Site", "sr"));
+    pick.append(node("span", "Filter decisions by site", "sr"));
     const select = document.createElement("select");
     select.id = "decisionSite";
     select.add(new Option("All sites", "all"));
@@ -686,24 +724,42 @@ export function renderDecisions(
       select.add(new Option(s.project.config.name, s.project.id));
     select.value = site;
     select.onchange = () => {
-      site = select.value;
+      state.site = select.value;
+      state.page = 0;
       draw();
-      root.querySelector("#decisionSite")?.focus();
+      root.querySelector("#decisionSite").focus({ preventScroll: true });
     };
     pick.append(select);
     bar.append(pick);
-    const chosen = data.sites.filter(
-      (s) => site === "all" || s.project.id === site,
-    );
     if (!sample) {
       const b = node("button", "Open signed records");
       b.type = "button";
       b.id = "decisionRecords";
-      b.disabled = site === "all";
+      b.hidden = b.disabled = site === "all" && projects.length > 1;
       b.onclick = () => open(chosen[0].project, "audit");
       bar.append(b);
     }
-    root.append(bar);
+    const entries = [];
+    for (const day of [...data.days].reverse()) {
+      for (const s of chosen) {
+        const d = s.byDay.get(day);
+        if (d?.total) entries.push({ day, s, d });
+      }
+    }
+    const total = chosen.reduce((n, s) => n + s.total, 0);
+    const granted = chosen.reduce((n, s) => n + s.granted, 0);
+    const summary = node("div", null, "decision-summary");
+    summary.setAttribute("role", "status");
+    for (const [title, value] of [
+      ["30-day decisions", fmt.format(total)],
+      ["Opted in", fmt.format(granted)],
+      ["Refused all", fmt.format(total - granted)],
+      ["Opt-in share", total ? pct(granted, total) + "%" : "—"],
+    ]) {
+      const item = node("div");
+      item.append(node("span", title), node("strong", value, "num"));
+      summary.append(item);
+    }
     const sum = (days) =>
       chosen.reduce(
         (n, s) =>
@@ -712,19 +768,72 @@ export function renderDecisions(
       );
     const week = sum(data.days.slice(-8, -1)),
       prior = sum(data.days.slice(-15, -8));
-    root.append(
-      node(
-        "p",
-        week +
-          " decisions in the last 7 complete UTC days · " +
-          prior +
-          " in the previous 7 · " +
-          (week > prior ? "+" : "") +
-          (week - prior) +
-          " change",
-        "hint",
-      ),
+    const comparison = node("p", null, "decision-week");
+    comparison.append(
+      node("b", fmt.format(week) + " decisions"),
+      " in the last 7 complete UTC days · ",
+      week === prior
+        ? "Same as the previous week"
+        : fmt.format(Math.abs(week - prior)) +
+            (week > prior ? " more" : " fewer") +
+            " than the previous week (" +
+            fmt.format(prior) +
+            ")",
     );
+    const wrap = node("section", null, "sec decision-log");
+    wrap.setAttribute("aria-label", "Daily decisions");
+    wrap.append(bar, summary);
+    if (total) wrap.append(comparison);
+    root.append(wrap);
+    const pages = Math.ceil(entries.length / pageSize);
+    state.page = Math.min(state.page, Math.max(pages - 1, 0));
+    const start = state.page * pageSize;
+    if (!entries.length) {
+      wrap.append(node("p", "No saved decisions in the last 30 days.", "hint"));
+      return;
+    }
+    const pager = (below = false) => {
+      const nav = node("nav", null, "decision-pages");
+      nav.setAttribute(
+        "aria-label",
+        below ? "Decision history below rows" : "Decision history",
+      );
+      const range = node(
+        "span",
+        start +
+          1 +
+          "–" +
+          Math.min(start + pageSize, entries.length) +
+          " of " +
+          entries.length +
+          " rows",
+        "num",
+      );
+      if (!below) range.setAttribute("aria-live", "polite");
+      nav.append(range);
+      for (const [label, step] of [
+        ["Newer", -1],
+        ["Older", 1],
+      ]) {
+        const button = node("button", label);
+        button.type = "button";
+        button.dataset.step = step;
+        button.disabled = state.page + step < 0 || state.page + step >= pages;
+        button.onclick = () => {
+          state.page += step;
+          draw();
+          const pager = root.querySelector(".decision-pages");
+          (
+            pager.querySelector('[data-step="' + step + '"]:enabled') ||
+            pager.querySelector("button:enabled")
+          ).focus({ preventScroll: true });
+          pager.scrollIntoView({ block: "nearest" });
+        };
+        nav.append(button);
+      }
+      return nav;
+    };
+    if (pages > 1) wrap.append(pager());
     const table = node("table", null, "tbl stack");
     const hr = node("tr");
     for (const [t, c] of [
@@ -742,49 +851,38 @@ export function renderDecisions(
     const thead = node("thead");
     thead.append(hr);
     const tbody = node("tbody");
-    let count = 0;
-    for (const day of [...data.days].reverse())
-      for (const s of chosen) {
-        const d = s.byDay.get(day);
-        if (!d?.total) continue;
-        count++;
-        const tr = node("tr");
-        const when = node("td", null, "wide");
-        const t = node("time", label(day));
-        t.dateTime = day;
-        when.append(t);
-        const cells = [
-          when,
-          node("td", s.project.config.name),
-          node("td", fmt.format(d.total), "r num"),
-          node("td", fmt.format(d.granted), "r num"),
-          node("td", fmt.format(d.total - d.granted), "r num"),
-          node("td"),
-        ];
-        cells[5].append(mix(d.total, d.granted));
-        for (const [i, l] of [
-          "",
-          "Site",
-          "Decisions",
-          "Opted in",
-          "Refused all",
-          "Share",
-        ].entries())
-          if (l) cells[i].dataset.l = l;
-        tr.append(...cells);
-        tbody.append(tr);
-      }
+    for (const { day, s, d } of entries.slice(start, start + pageSize)) {
+      const tr = node("tr");
+      const when = node("td", null, "wide");
+      const t = node("time", label(day));
+      t.dateTime = day;
+      when.append(t);
+      const cells = [
+        when,
+        node("td", s.project.config.name),
+        node("td", fmt.format(d.total), "r num"),
+        node("td", fmt.format(d.granted), "r num"),
+        node("td", fmt.format(d.total - d.granted), "r num"),
+        node("td"),
+      ];
+      cells[5].append(mix(d.total, d.granted));
+      for (const [i, l] of [
+        "",
+        "Site",
+        "Decisions",
+        "Opted in",
+        "Refused all",
+        "Share",
+      ].entries())
+        if (l) cells[i].dataset.l = l;
+      tr.append(...cells);
+      tbody.append(tr);
+    }
     table.append(thead, tbody);
-    const wrap = node("section", null, "sec");
-    wrap.setAttribute("aria-label", "Daily decisions");
     const scroll = node("div", null, "tbl-wrap");
     scroll.append(table);
-    wrap.append(
-      count
-        ? scroll
-        : node("p", "No saved decisions in the last 30 days.", "hint"),
-    );
-    root.append(wrap);
+    wrap.append(scroll);
+    if (pages > 1) wrap.append(pager(true));
   };
   draw();
 }

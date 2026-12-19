@@ -3527,3 +3527,257 @@ meter {
 #bulletins li {padding:.8rem 0;border-top:1px solid var(--rule);font-size:.9rem;color:var(--ink-2)}
 #bulletins a {color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
 #translationReview {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+
+/* Decision history: totals stay scoped to the filter, independent of pagination. */
+#decisions .decision-log .toolbar {
+  justify-content: space-between;
+  margin: 0 0 18px;
+}
+#decisions .site-select {
+  width: min(100%, 310px);
+  margin: 0;
+}
+#decisions #decisionSite {
+  width: 100%;
+}
+.decision-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 18px;
+  border-top: 1px solid var(--rule);
+}
+.decision-summary span {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.decision-summary strong {
+  font: 400 clamp(26px, 2.5vw, 36px)/1.2 var(--serif);
+  letter-spacing: -0.03em;
+}
+.decision-summary > div:last-child {
+  color: var(--accept);
+}
+.decision-week {
+  max-width: none;
+  font-size: 13px;
+  margin: 0 0 16px;
+  color: var(--ink-2);
+}
+.decision-pages {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  scroll-margin-top: calc(var(--topbar) + 8px);
+}
+.decision-pages span {
+  margin-right: auto;
+}
+.decision-pages button {
+  min-height: 38px;
+  padding: 6px 12px;
+}
+@media (max-width: 760px) {
+  #decisions .decision-log .toolbar {
+    margin-bottom: 12px;
+  }
+  #decisions .site-select,
+  #decisions #decisionRecords {
+    width: 100%;
+  }
+  .decision-summary {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 12px;
+    gap: 8px 12px;
+  }
+  .decision-summary > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #app:has(#decisionsView:not([hidden])) .headline {
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  #app:has(#decisionsView:not([hidden])) .headline-title {
+    gap: 6px;
+  }
+  #app:has(#decisionsView:not([hidden])) #new {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+  #decisionsView {
+    display: flex;
+    flex-direction: column;
+  }
+  #decisionsView .meta {
+    order: 1;
+    margin: 12px 0 0;
+  }
+  .decision-summary span {
+    font-size: 12px;
+  }
+  .decision-summary strong {
+    font-size: 24px;
+  }
+  .decision-log .decision-pages:last-child {
+    padding: 12px 0 0;
+  }
+  #decisionsView .tbl.stack td.num {
+    overflow-wrap: anywhere;
+  }
+  #decisionsView .tbl.stack td.num::before {
+    white-space: nowrap;
+  }
+  .decision-week {
+    margin-bottom: 12px;
+  }
+  .decision-pages {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .decision-pages button {
+    padding-inline: 8px;
+    min-height: 42px;
+  }
+  #decisionsView .tbl.stack,
+  .sites-sec .tbl.stack,
+  #decisionsView .tbl.stack tbody,
+  .sites-sec .tbl.stack tbody {
+    display: block;
+  }
+  #decisionsView .tbl.stack tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding-block: 13px;
+  }
+  #decisionsView .tbl.stack td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    color: var(--ink-2);
+  }
+  #decisionsView .tbl.stack td:nth-child(2) {
+    grid-column: 2/4;
+    grid-row: 1;
+    text-align: right;
+    font-weight: 600;
+  }
+  #decisionsView .tbl.stack td:nth-child(2)::before,
+  #decisionsView .tbl.stack td:last-child::before {
+    display: none;
+  }
+  #decisionsView .tbl.stack td.num::before {
+    display: block;
+  }
+  #decisionsView .tbl.stack td:last-child {
+    grid-column: 1/-1;
+  }
+  #decisionsView .mixcell {
+    display: flex;
+  }
+  #decisionsView .mix {
+    flex: 1;
+  }
+  #decisionsView .mixcell .num {
+    min-width: 4ch;
+    text-align: right;
+  }
+  #overview .sites-sec .tbl.stack tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  #overview .sites-sec .mixcell {
+    display: flex;
+    gap: 5px;
+  }
+  #overview .sites-sec .mix {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+  #overview .sites-sec td:nth-child(2)::before,
+  #overview .sites-sec td:nth-child(3)::before {
+    display: block;
+  }
+  #overview .sites-sec .status {
+    white-space: normal;
+  }
+  #overview .sites-sec .link {
+    overflow-wrap: anywhere;
+  }
+  #overview .history li {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  #overview .history .mix {
+    width: 38px;
+  }
+  #overview .seg {
+    flex-wrap: wrap;
+  }
+  #overview .seg button {
+    flex: 1;
+    min-height: 38px;
+  }
+}
+#overview .site-select {
+  width: min(100%, 310px);
+}
+#overview .trend-reset {
+  margin-top: 8px;
+  min-height: 40px;
+  color: var(--accept);
+}
+#overview .readout {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 380px) {
+  #app:has(#decisionsView:not([hidden])) .headline-title {
+    flex: 1;
+    min-width: 0;
+  }
+  #app:has(#decisionsView:not([hidden])) .headline {
+    align-items: center;
+  }
+}
+
+@media (max-width: 480px) {
+  #views {
+    margin-inline: 0;
+    justify-content: space-between;
+  }
+  #views button {
+    padding: 10px 4px;
+    min-height: 44px;
+    font-size: clamp(12px, 3.9vw, 14px);
+  }
+  #welcome {
+    margin: 4px auto 18px;
+    gap: 18px;
+  }
+  #welcome h1 {
+    font-size: clamp(34px, 10vw, 44px);
+    margin-bottom: 12px;
+  }
+  #welcome .lede {
+    font-size: 16px;
+    margin-bottom: 14px;
+  }
+  #sample {
+    padding: 10px 16px;
+    min-height: 44px;
+  }
+  .pk-intro {
+    gap: 8px;
+  }
+}

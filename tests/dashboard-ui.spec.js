@@ -241,8 +241,9 @@ test("recovery-key owner lands on Passkeys with the shared panel", async ({
   await new Promise((r) => other.listen(0, "127.0.0.1", r));
   try {
     const url = (env.PUBLIC_URL = "http://localhost:" + other.address().port);
-    await page.setViewportSize({ width: 360, height: 780 });
+    await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(url);
+    await expect(page.locator("#signin")).toBeInViewport({ ratio: 1 });
     await page.fill("#token", owner);
     await page.click("#login button");
     await expect(page.locator("#passkeyNav")).toHaveAttribute(
@@ -255,6 +256,18 @@ test("recovery-key owner lands on Passkeys with the shared panel", async ({
     await expect(page.locator("#passkeyPanel #passkeyList")).toBeAttached();
     await expect(page.locator("#new")).toBeHidden();
     expect(await fits(page)).toBe(true);
+    await expect(page.locator(".pk-bulk")).toBeVisible();
+    for (const width of [320, 390, 820, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await page
+          .locator("#views")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const bulk = await page.locator(".pk-bulk").boundingBox();
+      const sessions = await page.locator("#passkeyList details").boundingBox();
+      expect(sessions.y - bulk.y - bulk.height).toBeGreaterThanOrEqual(12);
+    }
     await page.click("#projectsNav");
     await expect(page.locator("[name=name]")).toBeVisible();
   } finally {
@@ -301,4 +314,116 @@ test("Canvas edits notice fields without saving a visitor choice", async ({
   await page.click("#preview");
   await expect(page.locator("[name=privacyUrl]")).toBeFocused();
   expect(await fits(page)).toBeTruthy();
+});
+
+test("Decision history keeps scope, totals and paging across device sizes and record visits", async ({
+  page,
+  request,
+}) => {
+  const site = await project(
+    request,
+    "Northwind Outdoor Supply Co. — European storefront",
+    "https://europe.example",
+  );
+  const rows = Array.from({ length: 16 }, (_, i) => ({
+    id: site.id,
+    day: day(i),
+    total: 100,
+    granted: 65,
+    revision: 1,
+    latestAudit: null,
+  }));
+  await page.route("**/api/overview", (r) => r.fulfill({ json: rows }));
+  await page.goto(base);
+  await page.fill("#token", token);
+  await page.click("#login button");
+  await expect(page.locator("#overviewView")).toBeVisible();
+  await page.click("#decisionsNav");
+  await page.selectOption("#decisionSite", site.id);
+  const body = page.locator("#decisions tbody tr");
+  const older = page.locator(".decision-pages").first().getByText("Older");
+  await expect(body).toHaveCount(7);
+  await expect(page.locator(".decision-summary")).toContainText("1,600");
+  await older.press("Enter");
+  await expect(body.first().locator("time")).toHaveAttribute(
+    "datetime",
+    day(7),
+  );
+  await page.click("#decisionRecords");
+  await expect(page.locator("#audit")).toBeVisible();
+  await page.click("#decisionsNav");
+  await expect(page.locator("#decisionSite")).toHaveValue(site.id);
+  await expect(body.first().locator("time")).toHaveAttribute(
+    "datetime",
+    day(7),
+  );
+  await page.locator(".decision-pages").last().getByText("Older").click();
+  await expect(body).toHaveCount(2);
+  await expect(older).toBeDisabled();
+  await expect(page.locator(".decision-summary")).toContainText("65%");
+  await page.selectOption("#decisionSite", "all");
+  await expect(body.first().locator("time")).toHaveAttribute(
+    "datetime",
+    day(0),
+  );
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("#night")).toHaveAttribute(
+      "aria-pressed",
+      String(colorScheme === "dark"),
+    );
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 768],
+      [901, 820],
+      [900, 820],
+      [820, 1180],
+      [768, 1024],
+      [390, 844],
+      [320, 640],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const id of ["overview", "decisions"]) {
+        await page.click("#" + id + "Nav");
+        await expect(page.locator("#" + id + " .tbl-wrap")).toBeVisible();
+        const issues = await page.evaluate(() =>
+          [
+            document.documentElement,
+            ...document.querySelectorAll(
+              ".tbl-wrap, .site-select, .decision-log, .history li, .sec",
+            ),
+          ]
+            .filter((e) => e.scrollWidth > e.clientWidth + 1)
+            .map((e) => e.className || e.tagName),
+        );
+        expect(issues, id + " at " + width).toEqual([]);
+      }
+    }
+  }
+});
+
+test("Touch readers can pin a chart day and return to the full period", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(base);
+    await page.click("#sample");
+    await page.click("#overviewNav");
+    const cursor = page.locator("#trend .cursor");
+    await expect(cursor).toHaveAttribute("visibility", "hidden");
+    await page.locator("#trend").tap();
+    await expect(cursor).toHaveAttribute("visibility", "visible");
+    await expect(page.locator(".readout b")).not.toHaveText("30 days");
+    await page.getByRole("button", { name: "Show 30 days" }).tap();
+    await expect(page.locator(".readout b")).toHaveText("30 days");
+    await expect(cursor).toHaveAttribute("visibility", "hidden");
+  } finally {
+    await context.close();
+  }
 });
