@@ -58,11 +58,61 @@ export function managePasskeys({
   );
   bulk.append(help, revoke);
   const retry = button("Try again", () => load(active), "pk-retry");
-  list.append(banner, retry, rows, bulk);
+  const sessions = node("details", "", "fold");
+  sessions.append(node("summary", "Active sessions"));
+  const log = node("div");
+  sessions.append(log);
+  async function showSessions(account) {
+    if (!account) return;
+    log.replaceChildren(node("p", "Checking sessions…"));
+    try {
+      const items = await api("auth/sessions");
+      if (active !== account) return;
+      log.replaceChildren();
+      for (const item of items)
+        log.append(
+          node(
+            "p",
+            item.label +
+              (item.current ? " · This session" : "") +
+              " · Expires " +
+              date(item.expires),
+          ),
+        );
+      if (!items.length) log.append(node("p", "No active browser sessions."));
+      if (items.some((s) => s.current) && items.some((s) => !s.current)) {
+        const revokeOthers = button("Sign out other sessions", async () => {
+          if (
+            active !== account ||
+            !confirm("Sign out all other dashboard sessions on this domain?")
+          )
+            return;
+          revokeOthers.disabled = true;
+          try {
+            await api("auth/sessions", "POST", { action: "revokeOthers" });
+            if (active === account) await showSessions(account);
+          } catch {
+            if (active === account)
+              log.textContent = "Session update failed. Reopen to retry.";
+          }
+        });
+        log.append(revokeOthers);
+      }
+    } catch {
+      if (active === account)
+        log.textContent = "Could not list active sessions. Reopen to retry.";
+    }
+  }
+  sessions.ontoggle = () => {
+    if (sessions.open) showSessions(active);
+  };
+  list.append(banner, retry, rows, bulk, sessions);
   add.prepend(glyph("M12 5v14M5 12h14"));
   let active, dialog;
   function reset() {
     active = null;
+    sessions.open = false;
+    log.replaceChildren();
     dialog?.close();
     dialog?.remove();
     dialog = null;

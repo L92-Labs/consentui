@@ -13,6 +13,7 @@ export function renderChecks(data, project) {
       .slice(index + 1)
       .find(
         (run) =>
+          run.runner === report.runner &&
           (run.coverage?.pages ?? 1) === (report.coverage?.pages ?? 1) &&
           Boolean(run.coverage?.inventory) ===
             Boolean(report.coverage?.inventory) &&
@@ -95,11 +96,56 @@ export function renderChecks(data, project) {
         "No report in 12 hours. Check the schedule and the current upload key.",
       ),
     );
+  if (latest) {
+    const recent = data.audits.filter(
+      (a) => a.created >= Date.now() - 7 * 86400000,
+    );
+    const problems = recent.filter((a) => a.state !== "pass");
+    const week = node("details", "", "run");
+    week.append(
+      node(
+        "summary",
+        "Last 7 days · " +
+          recent.length +
+          " retained checks · " +
+          problems.length +
+          " flagged",
+      ),
+    );
+    week.append(
+      node(
+        "p",
+        "Current revision, up to 30 checks. A later pass marks recovery for this check, without proving a permanent fix.",
+      ),
+    );
+    for (const issue of problems) {
+      const recovery = recent.findLast(
+        (a) =>
+          a.runner === issue.runner &&
+          a.created > issue.created &&
+          a.state === "pass",
+      );
+      week.append(
+        node(
+          "p",
+          date(issue.created) +
+            " · " +
+            issue.state +
+            " · " +
+            (recovery
+              ? "Passed again " + date(recovery.created)
+              : "Awaiting a passing check"),
+        ),
+      );
+    }
+    runs.append(week);
+  }
   for (const [index, report] of data.audits.entries()) {
     const { added, removed } = changes[index];
     const row = node("details", "", "run"),
       head = node("summary", "");
     head.append(node("time", date(report.created), "num"));
+    if (report.runner) head.append(node("span", report.runner, "badge"));
     head.append(
       node(
         "span",

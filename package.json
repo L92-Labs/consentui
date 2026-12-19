@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -14,6 +14,7 @@
     "tools/audit.mjs",
     "tools/scan-evidence.mjs",
     "tools/mcp.mjs",
+    "tools/agent.mjs",
     "server/monitor.mjs",
     "public/index.js"
   ],

@@ -54,6 +54,7 @@
       ><button type="button" data-view="passkeys" id="passkeyNav" aria-keyshortcuts="4">Passkeys</button>
     </nav>
     <div class="tools">
+      <select hidden id="switchAccount" aria-label="Switch account workspace"></select>
       <button
         id="night"
         class="icon-btn"
@@ -218,6 +219,15 @@
             ><span class="sr">Filter sites</span
             ><input id="projectQuery" type="search" placeholder="Filter sites" autocomplete="off" spellcheck="false"
           /></label>
+          <button id="quickFind" type="button" aria-keyshortcuts="Control+k Meta+k">Find &amp; organize <kbd>⌘ K</kbd></button>
+          <dialog id="finder" aria-label="Find and organize projects">
+            <form method="dialog"><button>Close</button></form>
+            <h2>Find a project</h2>
+            <input type="search" aria-label="Search commands, projects and folders" id="findText" placeholder="Search projects, folders or actions">
+            <div id="findResults"></div>
+            <p class="hint">Select projects to file together. Stars and folders stay in this browser.</p>
+            <div class="actions"><input id="folderName" aria-label="Folder name" placeholder="Folder name" maxlength="35"><button type="button" id="fileProjects">Move selected</button></div>
+          </dialog>
           <div id="projects"></div>
           <p class="rail-keys" id="keyHints">
             <kbd>N</kbd> new project <kbd>1</kbd>–<kbd>4</kbd> switch view
@@ -418,7 +428,9 @@
                   <option value="">Choose a market</option>
                 </select></label
               >
+              <label>Apply to<select id="marketScope"><option value="">Whole market</option></select></label>
               <p id="review" class="hint"></p>
+              <button id="suggestCopy" type="button" hidden>Review suggested language</button>
               <label
                 >Regional vendor disclosure<textarea
                   id="localText"
@@ -480,7 +492,10 @@
                 <label
                   >Layout<select id="layout">
                     <option>panel</option>
-                    <option>bar</option>
+                    <option>bar</option><option>modal</option><option>drawer</option>
+                  </select></label>
+                  <label>Spacing<select id="spacing"><option>compact</option><option selected>regular</option><option>airy</option></select></label>
+                  <label>Shadow<select id="shadow"><option>none</option><option selected>soft</option><option>deep</option>
                   </select></label
                 >
               </div>
@@ -493,6 +508,9 @@
               </p>
               <div id="swatch">Privacy settings</div>
               <p id="contrast" class="hint"></p>
+              <div class="actions"><button type="button" id="saveStyle">Export template</button>
+              <label>Reuse a template<input type="file" id="loadStyle" accept=".json"></label></div>
+              <p class="hint">Templates include design settings only. Check the logo path on each site.</p>
             </details>
             <details id="versions" class="fold" hidden>
               <summary><span class="fold-title">Drafts and previous versions<span class="fold-sub">Save privately, compare and restore</span></span></summary>
@@ -505,6 +523,11 @@
                 <button type="button" id="loadDraft">Load draft</button>
                 <button type="button" id="dropDraft" class="danger">Discard draft</button>
                 <button type="button" id="restore"><svg class="i" aria-hidden="true"><use href="#i-clock" /></svg>Browse history</button>
+              </div>
+              <div id="promote" hidden>
+                <label>Import settings from staging<select id="staged"></select></label>
+                <button type="button" id="promoteDraft">Load into editor</button>
+                <p class="hint">Keeps the production site, privacy URL, email and retention. Check regional links and disclosures before publishing.</p>
               </div>
               <div id="versionsList"></div>
             </details>
@@ -576,6 +599,8 @@
                 <span>HTML · once per page</span>
                 <button id="copy" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy" /></svg>Copy snippet</button>
               </div>
+              <label>Where will this run?<select id="framework"><option>HTML</option><option>Next.js</option><option>React / Vite</option><option>Astro</option><option>WordPress</option></select></label>
+              <p id="frameworkHelp" class="hint"></p>
               <pre id="code"></pre>
             </div>
             <fieldset id="integration">

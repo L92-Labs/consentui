@@ -46,6 +46,8 @@ export function mountConsent(
     root.style.setProperty("--cu-brand-text", "#fff");
     root.style.setProperty("--cu-radius", b.radius + "px");
     root.dataset.layout = b.layout;
+    if (b.spacing) root.dataset.spacing = b.spacing;
+    if (b.shadow) root.dataset.shadow = b.shadow;
     root.style.fontFamily =
       b.font === "serif"
         ? "Georgia,serif"
@@ -153,7 +155,10 @@ export function mountConsent(
     notice.hidden = !locked || !inputs.has("marketing");
     details(customize);
     launcher.hidden = true;
-    if (!dialog.open) dialog.show();
+    if (!dialog.open) {
+      if (options.brand?.layout === "modal") dialog.showModal();
+      else dialog.show();
+    }
     if (customize)
       (fields.querySelector<HTMLInputElement>("input:enabled") ?? save).focus();
   }

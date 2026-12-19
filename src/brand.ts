@@ -3,7 +3,9 @@ export type Brand = {
   radius: number;
   font: "system" | "serif" | "mono";
   logo?: string;
-  layout: "panel" | "bar";
+  layout: "panel" | "bar" | "modal" | "drawer";
+  spacing?: "compact" | "regular" | "airy";
+  shadow?: "none" | "soft" | "deep";
 };
 export function contrastWithWhite(hex: string) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return 0;
@@ -21,7 +23,10 @@ export function validBrand(b: Brand) {
     b.radius >= 0 &&
     b.radius <= 32 &&
     ["system", "serif", "mono"].includes(b.font) &&
-    ["panel", "bar"].includes(b.layout) &&
+    ["panel", "bar", "modal", "drawer"].includes(b.layout) &&
+    (b.spacing === undefined ||
+      ["compact", "regular", "airy"].includes(b.spacing)) &&
+    (b.shadow === undefined || ["none", "soft", "deep"].includes(b.shadow)) &&
     (b.logo === undefined ||
       (typeof b.logo === "string" &&
         /^\/[a-zA-Z0-9_.\/-]{1,250}$/.test(b.logo) &&

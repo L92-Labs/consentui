@@ -115,7 +115,11 @@ export async function monitor(env, scan = audit, request = fetch) {
           "Content-Type": "application/json",
           Authorization: "Bearer " + env.CONSENTUI_MONITOR_KEY,
         },
-        body: JSON.stringify({ origin: site.origin, ...report }),
+        body: JSON.stringify({
+          origin: site.origin,
+          ...report,
+          runner: env.CONSENTUI_RUNNER || undefined,
+        }),
       });
       checks.upload = res.status === 201;
     } catch {
@@ -178,9 +182,27 @@ export async function monitor(env, scan = audit, request = fetch) {
   await Promise.all(
     deliveries.map(async ([channel, url, body, secret]) => {
       if (!url) return;
-      const status = (await notifyFailure(url, request, body, channel, secret))
-        ? "sent"
-        : "failed";
+      const attempts =
+        env.CONSENTUI_ALERT_RETRIES === "2"
+          ? 3
+          : env.CONSENTUI_ALERT_RETRIES === "1"
+            ? 2
+            : 1;
+      let status = "failed";
+      for (let i = 0; i < attempts; i++) {
+        if (i) await new Promise((resolve) => setTimeout(resolve, i * 500));
+        const sent = await notifyFailure(url, request, body, channel, secret);
+        (result.deliveries ??= []).push({
+          channel,
+          attempt: i + 1,
+          sent,
+          time: new Date().toISOString(),
+        });
+        if (sent) {
+          status = "sent";
+          break;
+        }
+      }
       if (channel === "webhook") result.notification = status;
       else (result.notifications ??= {})[channel] = status;
     }),

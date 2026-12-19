@@ -79,6 +79,21 @@ export async function connect(
     return false;
   };
   invalidate();
+  let awaiting = false;
+  function count(noticeEvent) {
+    // Count once per displayed initial prompt. Never retry unkeyed counters.
+    void fetch(endpoint, {
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        policyVersion: config.policyVersion,
+        noticeEvent,
+      }),
+    }).catch(() => {});
+  }
   const instance = mountConsent({
     ...config,
     locale,
@@ -89,6 +104,17 @@ export async function connect(
     onChange,
     onDecision(decision) {
       if (options.preview) return;
+      if (awaiting) {
+        awaiting = false;
+        count("answered");
+      }
+      const device = config.reportDevice
+        ? innerWidth < 600
+          ? "Mobile"
+          : innerWidth < 1024
+            ? "Tablet"
+            : "Desktop"
+        : undefined;
       memoryTime = decision.time;
       if (
         shared &&
@@ -109,7 +135,13 @@ export async function connect(
         method: "POST",
         keepalive: true,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...decision, decisionId, locale, variant }),
+        body: JSON.stringify({
+          ...decision,
+          decisionId,
+          locale,
+          variant,
+          device,
+        }),
       })
         .then((receipt) =>
           window.dispatchEvent(
@@ -119,6 +151,10 @@ export async function connect(
         .catch(onError);
     },
   });
+  if (config.reportFunnel && !options.preview && !instance.hasChoice()) {
+    awaiting = true;
+    count("shown");
+  }
   if (shared) {
     const check = () => {
       if (invalidate()) instance.reset();

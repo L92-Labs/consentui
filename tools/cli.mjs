@@ -11,6 +11,7 @@ const usage = `Usage:
   consentui init --project UUID [--base HTTPS_URL] [--output FILE]
   consentui scan URL [--path /path] [--discover] [--max-pages N] [--inventory]
                     [--compare FILE] [--output FILE] [--suggest]
+  consentui mcp
   consentui doctor
   consentui deploy [--yes]
 `;
@@ -181,6 +182,10 @@ async function modelSuggestion(report) {
 }
 
 async function main([command, ...args]) {
+  if (command === "mcp" && !args.length) {
+    await import("./mcp.mjs");
+    return;
+  }
   if (!command || command === "--help" || args.includes("--help")) {
     process.stdout.write(usage);
     return;

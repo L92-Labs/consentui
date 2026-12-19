@@ -71,6 +71,7 @@ function days(d) {
   check(Number.isInteger(d) && d >= 1 && d <= 3650);
   return d;
 }
+const pendingDisclosure = "Unreviewed setup. Replace before installation.";
 function config(d) {
   check(d && typeof d === "object" && !Array.isArray(d));
   const origin = site(d.origin).origin;
@@ -96,6 +97,8 @@ function config(d) {
             radius: d.brand.radius,
             font: d.brand.font,
             layout: d.brand.layout,
+            spacing: d.brand.spacing,
+            shadow: d.brand.shadow,
             ...(d.brand.logo ? { logo: d.brand.logo } : {}),
           },
         }
@@ -103,6 +106,7 @@ function config(d) {
     origin,
     privacyUrl: site(d.privacyUrl).href,
     vendors: text(d.vendors, 800),
+    ...(d.vendors.trim() === pendingDisclosure ? { awaitingReview: true } : {}),
     locale: one(d.locale, locales),
     position: one(d.position, ["left", "right", "center"]),
     theme: one(d.theme, ["auto", "light", "dark"]),
@@ -218,11 +222,11 @@ async function handle(req, env, identify) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts')",
           "table",
         ).first();
-        check(ready?.n === 41, 503);
-        return reply({ status: "ready", version: "1.2.0" });
+        check(ready?.n === 46, 503);
+        return reply({ status: "ready", version: "1.3.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -244,6 +248,13 @@ async function handle(req, env, identify) {
       check(input.origin === JSON.parse(project.config).origin, 403);
       const report = summary(input);
       check(report, 400);
+      if (input.runner !== undefined) {
+        check(
+          typeof input.runner === "string" &&
+            /^[A-Za-z0-9_-]{1,32}$/.test(input.runner),
+        );
+        report.runner = input.runner;
+      }
       await db(
         "INSERT INTO audits(project,revision,created,report) VALUES(?,?,?,?)",
         id,
@@ -262,6 +273,7 @@ async function handle(req, env, identify) {
       ).first();
       check(row, 404);
       const c = JSON.parse(row.config);
+      check(!c.awaitingReview, 409);
       check(
         req.headers.get("origin") === c.origin ||
           (method === "GET" &&
@@ -304,6 +316,20 @@ async function handle(req, env, identify) {
       check(method === "POST", 405);
       const d = await body(req);
       check(d.policyVersion === policyVersion, 409);
+      if (d.noticeEvent) {
+        check(c.reportFunnel && ["shown", "answered"].includes(d.noticeEvent));
+        const shown = Number(d.noticeEvent === "shown");
+        await db(
+          `INSERT INTO notice_counts(project,revision,shown,answered)
+          SELECT id,revision,?,? FROM projects WHERE id=? AND revision=?
+          ON CONFLICT(project) DO UPDATE SET shown=shown+excluded.shown,answered=answered+excluded.answered`,
+          shown,
+          1 - shown,
+          id,
+          row.revision,
+        ).run();
+        return reply({ counted: true });
+      }
       check(
         typeof d.gpc === "boolean" && typeof d.choice === "object" && d.choice,
       );
@@ -343,6 +369,17 @@ async function handle(req, env, identify) {
         noticeHash,
         choice,
         ...evidence(c, d, choice, check),
+        outcome: !Object.values(choice).some(Boolean)
+          ? "Rejected"
+          : policy.purposes.every((p) => choice[p]) &&
+              (!c.services ||
+                c.services.every((s) => d.permissions?.[s.id] === true))
+            ? "Accepted"
+            : "Customized",
+        ...(d.withdrew === true ? { withdrew: true } : {}),
+        ...(c.reportDevice && ["Mobile", "Tablet", "Desktop"].includes(d.device)
+          ? { device: d.device }
+          : {}),
         ...(c.reportCountry === true && /^[A-Z]{2}(?:-|$)/.test(region)
           ? { market: region.slice(0, 2) }
           : {}),
@@ -388,6 +425,50 @@ async function handle(req, env, identify) {
       });
     const authorization = req.headers.get("authorization");
     let token = authorization?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
+    if (path === "/api/agent/enroll") {
+      check(method === "POST", 405);
+      check(token && !token.startsWith("cu_"), 401);
+      const hash = await digest(token);
+      check(
+        await db(
+          "SELECT name FROM sqlite_master WHERE type='trigger' AND name=?",
+          "agent_enroll",
+        ).first(),
+        503,
+      );
+      const ticket = await db(
+        "SELECT site,project FROM agent_enrollments WHERE agent_hash=? AND expires>?",
+        hash,
+        Date.now(),
+      ).first();
+      check(ticket, 403);
+      const origin = ticket.site;
+      const initial = config({
+        name: new URL(origin).hostname.slice(0, 80),
+        environment: "staging",
+        origin,
+        privacyUrl: origin + "/privacy",
+        vendors: pendingDisclosure,
+        purposes: ["analytics"],
+        locale: "auto",
+        position: "left",
+        theme: "auto",
+        expiresInDays: 30,
+      });
+      check(
+        await db(
+          "UPDATE agent_enrollments SET config=? WHERE agent_hash=? AND expires>? AND config IS NULL RETURNING project",
+          JSON.stringify(initial),
+          hash,
+          Date.now(),
+        ).first(),
+        409,
+      );
+      return reply(
+        { project: ticket.project, origin, environment: "staging" },
+        201,
+      );
+    }
     // A tab handle alone never authenticates. Require its matching HttpOnly
     // cookie and an explicit header, so ordinary cookie requests stay anonymous.
     const handle = authorization?.match(/^Session ([a-f0-9]{64})$/)?.[1];
@@ -640,7 +721,14 @@ async function handle(req, env, identify) {
       ).all();
       return reply({
         revision: project.revision,
-        insights: insights(recent),
+        insights: {
+          ...insights(recent),
+          funnel: await db(
+            "SELECT shown,answered FROM notice_counts WHERE project=? AND revision=?",
+            id,
+            project.revision,
+          ).first(),
+        },
         latest: recent[0]?.created ?? null,
         invalid: verified.filter((v) => !v).length,
         granted: recent.some((d) => Object.values(d.choice).some(Boolean)),
@@ -667,7 +755,8 @@ async function handle(req, env, identify) {
     check(method === "GET", 405);
     if (action === "history") {
       const { results } = await db(
-        "SELECT revision,config FROM history WHERE project=? ORDER BY revision DESC",
+        "SELECT revision,config FROM history WHERE project=? ORDER BY revision DESC" +
+          (url.searchParams.get("latest") === "1" ? " LIMIT 1" : ""),
         id,
       ).all();
       return reply(

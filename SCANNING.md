@@ -60,3 +60,9 @@ The hosted demo runs every six hours. For other approved public sites, the opera
 On self-hosted runners with local mail transport, set CONSENTUI_EMAIL_TO to a single mailbox. Failure alerts use /usr/sbin/sendmail -i -t. The result indicates local handoff only. GitHub-hosted runners should use a webhook relay or GitHub Actions notifications.
 
 Consent scenarios use synthetic choices. Accept and withdrawal tick age and transfer boxes when offered. Use a staging project to isolate synthetic receipts.
+
+## 1.3 operations
+
+- For an approved local scan, set `CONSENTUI_BANNER_FILE` to a new private PNG path. Only the first page's open notice is captured. The image can contain publisher content. Keep it local. A file collision or capture failure makes that page unavailable. Inventory suggests a high-contrast theme color from page metadata or controls when available.
+- Set `CONSENTUI_ALERT_RETRIES` to 1 or 2 for additional delivery attempts. The monitor JSON includes delivery times, channels and results. Consumers should tolerate duplicate events. Logs omit destination URLs and secrets.
+- Managed workflow operators can set repository variable `CONSENTUI_RUNNERS` to a JSON array of trusted runner labels, for example `["eu-west","asia-east"]`. Supply isolated machines in those locations with those labels. Labels are 1–32 letters, digits, underscores or hyphens. Default is one ubuntu-latest runner. Each runner handles every enrolled environment, so each must be trusted for all of them. No location is inferred or spoofed. Results are grouped by runner for recovery and vendor comparisons. The seven-day dashboard summary covers the last 30 retained checks for this revision. Additional runners shorten the available history.

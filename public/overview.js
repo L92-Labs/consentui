@@ -700,6 +700,27 @@ export function renderDecisions(
         bar.append(b);
       }
     root.append(bar);
+    const sum = (days) =>
+      chosen.reduce(
+        (n, s) =>
+          n + days.reduce((t, day) => t + (s.byDay.get(day)?.total || 0), 0),
+        0,
+      );
+    const week = sum(data.days.slice(-8, -1)),
+      prior = sum(data.days.slice(-15, -8));
+    root.append(
+      node(
+        "p",
+        week +
+          " decisions in the last 7 complete UTC days · " +
+          prior +
+          " in the previous 7 · " +
+          (week > prior ? "+" : "") +
+          (week - prior) +
+          " change",
+        "hint",
+      ),
+    );
     const table = node("table", null, "tbl stack");
     const hr = node("tr");
     for (const [t, c] of [

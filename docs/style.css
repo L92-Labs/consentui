@@ -429,3 +429,56 @@
     gap: 12px;
   }
 }
+
+.consentui[data-layout="modal"] dialog {
+  inset: 0;
+  margin: auto;
+}
+.consentui dialog::backdrop {
+  background: rgb(8 24 18 / 55%);
+}
+.consentui[data-layout="drawer"] dialog {
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+.consentui[data-layout="drawer"][data-position="left"] dialog {
+  inset: 0 auto 0 0;
+}
+.consentui[data-spacing="compact"] dialog {
+  padding-inline: 1rem;
+  padding-top: 1rem;
+}
+.consentui[data-spacing="airy"] dialog {
+  padding-inline: min(6vw, 2.25rem);
+  padding-top: 2rem;
+}
+.consentui[data-shadow="none"] dialog {
+  box-shadow: none;
+}
+.consentui[data-shadow="soft"] dialog {
+  box-shadow: 0 8px 28px rgb(8 24 18 / 14%);
+}
+.consentui[data-shadow="deep"] dialog {
+  box-shadow: 0 16px 56px rgb(8 24 18 / 32%);
+}
+.cu-debug {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 2147483645;
+  background: #142d25;
+  color: #fff;
+  font: 13px/1.5 monospace;
+  border-radius: 10px;
+  padding: 12px;
+  max-width: 90vw;
+  max-height: 50vh;
+  overflow: auto;
+}
+.cu-debug summary {
+  cursor: pointer;
+}

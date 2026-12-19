@@ -43,6 +43,42 @@
       { preview, shareDomain, onConfig: (value) => (notice = value) },
     );
     if (!preview) center(project, instance, notice, config);
+    if (
+      script.dataset.debug === "true" &&
+      ["localhost", "127.0.0.1"].includes(location.hostname)
+    ) {
+      const debug = document.createElement("details");
+      debug.className = "cu-debug";
+      const summary = document.createElement("summary"),
+        info = document.createElement("pre"),
+        edit = document.createElement("button");
+      summary.textContent = "ConsentUI · local debugger";
+      edit.type = "button";
+      edit.textContent = "Open settings";
+      edit.onclick = () => instance.open();
+      debug.append(summary, info, edit);
+      document.body.append(debug);
+      const update = () => {
+        info.textContent = JSON.stringify(
+          {
+            preview,
+            policy: notice.policyVersion,
+            locale: notice.locale,
+            choice: instance.getChoice(),
+            permissions: instance.getPermissions(),
+          },
+          null,
+          2,
+        );
+      };
+      instance.subscribe(update);
+      update();
+      const destroy = instance.destroy;
+      instance.destroy = () => {
+        debug.remove();
+        destroy();
+      };
+    }
     return instance;
   })();
   window.ConsentUI = {

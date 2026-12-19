@@ -10,6 +10,7 @@ import { passkey } from "./access.js";
 import { renderChecks } from "./monitor.js";
 import {
   mountConsent,
+  contrastWithWhite,
   vendors,
   translations,
   purposes,
@@ -202,7 +203,7 @@ function renderRail(project) {
     list.append(draft);
   }
   let shownCount = 0;
-  for (const item of projects) {
+  for (const item of ordered()) {
     const { name, origin, environment } = item.config;
     if (query && !(name + " " + origin).toLowerCase().includes(query)) continue;
     shownCount++;
@@ -217,7 +218,17 @@ function renderRail(project) {
       host = new URL(origin).host;
     } catch {}
     const text = el("span", null, "proj-text");
-    text.append(el("b", name), el("small", host + " · v" + item.revision));
+    const pref = preference(item);
+    text.append(
+      el("b", (pref.star ? "★ " : "") + name),
+      el(
+        "small",
+        (pref.folder ? pref.folder + " · " : "") +
+          host +
+          " · v" +
+          item.revision,
+      ),
+    );
     b.append(mark, text);
     if (environment === "staging") b.append(el("span", "Staging", "tag warn"));
     b.onclick = () => switchProject(item);
@@ -389,7 +400,8 @@ async function refresh() {
   report(data.insights);
   guide();
   const needsReview = renderChecks(data, project);
-  $("tabs").querySelector('[data-tab="monitor"]').dataset.alert = String(needsReview);
+  $("tabs").querySelector('[data-tab="monitor"]').dataset.alert =
+    String(needsReview);
   $("verification").textContent = data.latest
     ? "Signed receipt received " +
       new Date(data.latest).toLocaleString() +
@@ -472,7 +484,13 @@ async function api(path, method = "GET", body, credential = key) {
 }
 let role = "owner";
 const keys = managePasskeys({
-  api,
+  api: (path, method, body) =>
+    api(
+      path,
+      method,
+      body,
+      path === "auth/sessions" && tabHandle ? "cu_tab:" + tabHandle : key,
+    ),
   status,
   hasChanges: () => dirty,
   signingOut: (pending) => {
@@ -645,6 +663,51 @@ function populate(source) {
 function edit(project) {
   setDirty(false);
   current = project;
+  const staging = projects.filter(
+    (p) => p.config.environment === "staging" && p !== project,
+  );
+  $("promote").hidden =
+    !project ||
+    sample ||
+    role === "viewer" ||
+    project.config.environment !== "production" ||
+    !staging.length;
+  $("staged").replaceChildren(
+    ...staging.map(
+      (p) => new Option(p.config.name + " · " + p.config.origin, p.id),
+    ),
+  );
+  $("promoteDraft").onclick = run(() => {
+    const source = staging.find((p) => p.id === $("staged").value);
+    if (!source || publishing || project !== current || $("promote").hidden)
+      return;
+    if (
+      !confirm(
+        "Replace editor settings with " +
+          source.config.name +
+          " revision " +
+          source.revision +
+          "? Nothing will be published.",
+      )
+    )
+      return;
+    const config = structuredClone(source.config);
+    for (const k of [
+      "name",
+      "origin",
+      "environment",
+      "retentionDays",
+      "privacyUrl",
+      "privacyEmail",
+    ])
+      config[k] = project.config[k] ?? "";
+    populate(config);
+    setDirty(true);
+    glance();
+    status(
+      "Staging settings loaded. Review regional links and vendors before publishing.",
+    );
+  });
   $("templates").hidden = !!project;
   $("scanner").value = "";
   $("suggestions").hidden = true;
@@ -711,6 +774,7 @@ $("logout").onclick = run(async () => {
   $("app").hidden = true;
   $("views").hidden = true;
   $("governance").replaceChildren();
+  $("switchAccount").hidden = true;
   $("logout").hidden = true;
   const credential = key.startsWith("cu_")
     ? key
@@ -788,6 +852,10 @@ async function enter(token, fresh = false) {
   $("projectQuery").value = "";
   projects = await api("projects");
   $("token").value = "";
+  const picker = $("switchAccount");
+  picker.hidden = true;
+  picker.replaceChildren();
+  let switchTo;
   const access = await governance({
     api,
     run,
@@ -813,7 +881,8 @@ async function enter(token, fresh = false) {
       else renderRail(current);
       if (shown === "overview" || shown === "decisions") await loadOverview();
     },
-    switchWorkspace: async (id) => {
+    switchWorkspace: (switchTo = async (id) => {
+      if (generation !== workspaceGeneration) return;
       if (publishing)
         throw Error(
           "Wait for publishing to finish before switching workspaces.",
@@ -847,9 +916,23 @@ async function enter(token, fresh = false) {
         await enter(token);
         throw error;
       }
-    },
+    }),
   });
   role = access.role;
+  api("account/workspaces")
+    .then((groups) => {
+      if (generation !== workspaceGeneration || groups.length < 2) return;
+      for (const [index, g] of groups.entries())
+        picker.add(new Option(g.label + " · " + g.role, index ? g.id : ""));
+      picker.value = workspace;
+      picker.hidden = false;
+      picker.onchange = run(async () => {
+        const next = picker.value;
+        picker.value = workspace;
+        await switchTo(next);
+      });
+    })
+    .catch(() => {});
   $("accessPanel").hidden = false;
   for (const id of ["new", "save", "saveDraft", "dropDraft"])
     $(id).disabled = role === "viewer";
@@ -944,7 +1027,18 @@ $("upgrade").onclick = run(async () => {
 });
 $("new").onclick = () => openProject(null);
 form.addEventListener("input", (e) => {
-  if (!["region", "market", "viewport"].includes(e.target.id)) setDirty(true);
+  if (
+    ![
+      "region",
+      "market",
+      "marketScope",
+      "viewport",
+      "framework",
+      "copyLang",
+      "loadStyle",
+    ].includes(e.target.id)
+  )
+    setDirty(true);
 });
 window.addEventListener("beforeunload", (e) => {
   if (dirty) {
@@ -1289,6 +1383,12 @@ $("scanner").onchange = run(async () => {
       .slice(0, 100)
       .map((c) => String(c?.name).slice(0, 128)),
   ].join("\n");
+  const accent = suggestions.accent;
+  const useColor =
+    typeof accent === "string" &&
+    /^#[0-9a-f]{6}$/i.test(accent) &&
+    contrastWithWhite(accent) >= 4.5;
+  if (useColor) $("declaration").textContent += "\nSuggested color · " + accent;
   $("suggestions").hidden = false;
   $("useScan").disabled = !seen.length;
   $("useScan").onclick = run(() => {
@@ -1302,6 +1402,10 @@ $("scanner").onchange = run(async () => {
       !confirm("Replace the vendor disclosure and purposes?")
     )
       return;
+    if (useColor) $("accent").value = accent;
+    if (!field("name").value) field("name").value = url.hostname.slice(0, 80);
+    if (!field("privacyUrl").value)
+      field("privacyUrl").value = origin + "/privacy";
     field("origin").value = origin;
     field("vendors").value = names.join(", ");
     for (const purpose of purposes)
@@ -1353,3 +1457,119 @@ async function restoreTab() {
   }
 }
 restoreTab();
+
+function preference(item) {
+  try {
+    const value = JSON.parse(localStorage.getItem("cu-site-" + item.id));
+    return {
+      star: value?.star === true,
+      folder: typeof value?.folder === "string" ? value.folder : "",
+    };
+  } catch {
+    return {};
+  }
+}
+function ordered() {
+  return [...projects].sort(
+    (a, b) => Number(!!preference(b).star) - Number(!!preference(a).star),
+  );
+}
+function organize() {
+  if ($("app").hidden || document.querySelector("dialog[open]")) return;
+  const modal = $("finder"),
+    query = $("findText"),
+    results = $("findResults"),
+    selected = new Set();
+  const generation = workspaceGeneration;
+  function store(item, change) {
+    if (generation !== workspaceGeneration || !projects.includes(item)) return;
+    try {
+      localStorage.setItem(
+        "cu-site-" + item.id,
+        JSON.stringify({ ...preference(item), ...change }),
+      );
+    } catch {
+      status("Browser preferences unavailable.", "warn");
+    }
+  }
+  function show() {
+    const needle = query.value.trim().toLowerCase();
+    results.replaceChildren();
+    function action(label, fn) {
+      const button = el("button", label);
+      button.type = "button";
+      button.onclick = () => {
+        modal.close();
+        if (generation === workspaceGeneration) fn();
+      };
+      return button;
+    }
+    for (const p of ordered()) {
+      const pref = preference(p);
+      const label = [p.config.name, p.config.origin, pref.folder]
+        .filter(Boolean)
+        .join(" · ");
+      if (!label.toLowerCase().includes(needle)) continue;
+      const row = el("div"),
+        star = el("button", pref.star ? "★" : "☆"),
+        check = el("input");
+      check.type = "checkbox";
+      check.checked = selected.has(p);
+      check.setAttribute("aria-label", "Select " + p.config.name);
+      check.onchange = () =>
+        check.checked ? selected.add(p) : selected.delete(p);
+      star.type = "button";
+      star.setAttribute("aria-label", "Favorite " + p.config.name);
+      star.setAttribute("aria-pressed", String(!!pref.star));
+      star.onclick = () => {
+        store(p, { star: !pref.star });
+        renderRail(current);
+        show();
+        query.focus();
+      };
+      row.append(
+        check,
+        action(label, () => openProject(p)),
+        star,
+      );
+      results.append(row);
+    }
+    for (const button of [...$("views").children, $("new")]) {
+      if (
+        !button.hidden &&
+        !button.disabled &&
+        button.textContent.toLowerCase().includes(needle)
+      )
+        results.append(action(button.textContent.trim(), () => button.click()));
+    }
+    if (!results.childElementCount) results.append(el("p", "No matches."));
+    $("fileProjects").onclick = () => {
+      for (const p of selected)
+        store(p, { folder: $("folderName").value.trim() });
+      renderRail(current);
+      selected.clear();
+      show();
+      query.focus();
+    };
+  }
+  query.value = $("folderName").value = "";
+  query.oninput = show;
+  query.onkeydown = (e) => {
+    if (e.key === "Enter") results.querySelector("button")?.click();
+  };
+  show();
+  modal.showModal();
+  query.focus();
+}
+document.body.append($("finder"));
+$("quickFind").onclick = organize;
+document.addEventListener("keydown", (e) => {
+  if (
+    (e.metaKey || e.ctrlKey) &&
+    e.key.toLowerCase() === "k" &&
+    !$("app").hidden
+  ) {
+    e.preventDefault();
+    organize();
+  }
+});

@@ -789,3 +789,58 @@ th {
     font-size: 13px;
   }
 }
+.directory section {
+  margin-block: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--rule);
+}
+.directory h2 {
+  font: normal clamp(1.8rem, 4vw, 2.6rem)/1.1 var(--serif);
+  margin: 0.7rem 0;
+}
+.directory p {
+  max-width: 72ch;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.directory #search {
+  display: block;
+  width: min(100%, 46rem);
+  margin-top: 0.6rem;
+  padding: 1rem;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 0.8rem;
+  font: inherit;
+}
+.directory :is(#resources, #styles, .plans) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1rem;
+}
+.directory #resources {
+  max-height: 19rem;
+  overflow: auto;
+  background: var(--wash);
+  padding: 1.2rem;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.directory summary {
+  cursor: pointer;
+  font: 13px/1.6 var(--mono);
+}
+.directory article {
+  padding: 1.3rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+}
+.directory article h3 {
+  margin-top: 0;
+}
+.directory article a {
+  display: block;
+  margin-top: 1rem;
+}

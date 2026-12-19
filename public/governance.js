@@ -166,6 +166,14 @@ export async function governance({
           label.focus();
         },
       );
+      const inviteMail = add("a", "Draft invitation email", reveal);
+      inviteMail.href =
+        "mailto:?subject=ConsentUI%20workspace%20invitation&body=" +
+        encodeURIComponent(
+          "Open " +
+            location.origin +
+            " to join the workspace. I will share your seven-day access key separately.",
+        );
       await listMembers();
     },
     form,

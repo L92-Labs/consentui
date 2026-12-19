@@ -1,3 +1,4 @@
+import { agentTools, runAgent } from "./agent.mjs";
 import { createInterface } from "node:readline";
 import {
   vendors,
@@ -15,6 +16,11 @@ const policy = JSON.parse(
 const target = process.env.CONSENTUI_SITE;
 const noArgs = { type: "object", properties: {}, additionalProperties: false };
 const tools = [
+  ...agentTools,
+  [
+    "setup_guide",
+    "Choose an onboarding path and identify which actions need a human owner.",
+  ],
   ["list_markets", "List supported markets."],
   [
     "cookie_declaration",
@@ -27,7 +33,10 @@ const tools = [
   ],
   ["list_trackers", "List known vendor signatures and default purposes."],
   ["scan_site", "Inspect the configured site in isolated Chromium sessions."],
-  ["inventory_site", "Inspect the configured pages without acting on a consent banner."],
+  [
+    "inventory_site",
+    "Inspect the configured pages without acting on a consent banner.",
+  ],
   [
     "audit_consent",
     "Run consent checks and flag possible leaks on the configured site.",
@@ -61,6 +70,22 @@ const tools = [
 }));
 let last, previous;
 async function call(name, args) {
+  if (name === "setup_guide")
+    return {
+      enrollment: agentTools.some(([t]) => t === "create_account")
+        ? "Run get_project first. Only use create_account with an unused operator reservation."
+        : agentTools.length
+          ? "A project credential is configured in read-only mode."
+          : "Ask the owner to create a workspace with a passkey and issue a project key, or request an operator reservation. Never ask for the recovery key.",
+      siteConfigured: Boolean(target),
+      steps: [
+        "On a site you operate, run inventory_site and generate_policy. Review vendor matches and purposes.",
+        "Use get_project and save_draft with the exact revision and updated timestamp. Ask the owner to publish.",
+        "Install get_install output once, replacing direct trackers. Run audit_consent, then check_installation. Missing evidence is inconclusive.",
+      ],
+      tools: agentTools.map(([name]) => name),
+    };
+  if (agentTools.some(([tool]) => tool === name)) return runAgent(name, args);
   if (name === "list_markets") return markets;
   if (name === "cookie_declaration") {
     if (
@@ -102,11 +127,19 @@ async function call(name, args) {
     return diffScans(previous, last);
   }
   const issues = last.pages.flatMap((page) =>
-    page.results.filter((r) => !r.complete || r.violations.length || r.proxyIndicators.length)
+    page.results
+      .filter(
+        (r) => !r.complete || r.violations.length || r.proxyIndicators.length,
+      )
       .map((r) => ({ ...r, path: page.path })),
   );
   if (name === "get_violations" || name === "audit_consent")
-    return { review: last.review, issues, coverage: last.coverage, remediation: last.remediation };
+    return {
+      review: last.review,
+      issues,
+      coverage: last.coverage,
+      remediation: last.remediation,
+    };
   const seen = vendors.filter((v) =>
     last.results.some((r) => r.matches.includes(v.name)),
   );
@@ -121,7 +154,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "1.2.0" },
+      serverInfo: { name: "consentui", version: "1.3.0" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };
@@ -129,10 +162,15 @@ async function handle(msg) {
     throw { code: -32601, message: "Unknown method" };
   const { name, arguments: args = {} } = msg.params || {};
   const tool = tools.find((t) => t.name === name);
-  if (!tool)
-    throw { code: -32602, message: "Unknown tool" };
-  if (!args || typeof args !== "object" || Array.isArray(args) ||
-    Object.keys(args).some((key) => !Object.hasOwn(tool.inputSchema.properties, key)))
+  if (!tool) throw { code: -32602, message: "Unknown tool" };
+  if (
+    !args ||
+    typeof args !== "object" ||
+    Array.isArray(args) ||
+    Object.keys(args).some(
+      (key) => !Object.hasOwn(tool.inputSchema.properties, key),
+    )
+  )
     throw { code: -32602, message: "Unexpected tool arguments" };
   try {
     const result = await call(name, args);

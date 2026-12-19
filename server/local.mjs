@@ -22,6 +22,7 @@ export function local(env = process.env) {
   sqlite.exec(readFileSync(new URL("upgrade-10.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-11.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("upgrade-12.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("upgrade-13.sql", import.meta.url), "utf8"));
   sqlite.exec(
     readFileSync(new URL("upgrade-passkeys.sql", import.meta.url), "utf8"),
   );
@@ -59,6 +60,7 @@ export function local(env = process.env) {
       "challenges",
       "workspace_members",
       "gateway_sessions",
+      "agent_enrollments",
     ])
       sqlite
         .prepare("DELETE FROM " + table + " WHERE expires<=?")

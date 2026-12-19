@@ -78,8 +78,7 @@ html {
   background: var(--paper);
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--topbar) + 64px);
-  scrollbar-color: color-mix(in srgb, var(--ink-3) 45%, transparent)
-    transparent;
+  scrollbar-color: color-mix(in srgb, var(--ink-3) 45%, transparent) transparent;
 }
 body {
   margin: 0;
@@ -88,8 +87,7 @@ body {
   flex-direction: column;
   background: var(--paper);
   color: var(--ink);
-  font:
-    15px/1.55 var(--sans);
+  font: 15px/1.55 var(--sans);
   font-feature-settings: "tnum" 1;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
@@ -910,7 +908,9 @@ fieldset.choice legend {
   color: inherit;
   font: 22px/1 var(--sans);
 }
-#status button:hover { background: var(--wash) }
+#status button:hover {
+  background: var(--wash);
+}
 .foot .shortcut-pref {
   display: inline-flex;
   align-items: center;
@@ -919,7 +919,11 @@ fieldset.choice legend {
   margin: 0;
   cursor: pointer;
 }
-.foot .shortcut-pref input { width: 16px; height: 16px; accent-color: var(--accept) }
+.foot .shortcut-pref input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accept);
+}
 #status::before {
   content: "";
   flex: none;
@@ -1535,7 +1539,9 @@ body.night #sample {
   margin: -5px 0 0 -5px;
   border-radius: 50%;
   background: var(--accept);
-  box-shadow: 0 0 0 3px var(--sheet), 0 1px 4px 3px #0002;
+  box-shadow:
+    0 0 0 3px var(--sheet),
+    0 1px 4px 3px #0002;
   pointer-events: none;
   transition:
     left 0.12s var(--ease),
@@ -2739,7 +2745,9 @@ details.fold[open] > p:first-of-type {
   padding: 8px;
   border-radius: var(--g-radius);
   background: #fff;
-  box-shadow: 0 4px 14px #0002, 0 0 0 1px #0000000d;
+  box-shadow:
+    0 4px 14px #0002,
+    0 0 0 1px #0000000d;
   transition:
     left 0.45s var(--ease),
     right 0.45s var(--ease),
@@ -3697,4 +3705,117 @@ meter {
     border: 2px solid Highlight;
     text-decoration: underline;
   }
+}
+
+#finder {
+  width: min(95vw, 36rem);
+  max-height: 85dvh;
+  padding: 1.4rem;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  box-shadow: 0 24px 90px #071a1740;
+}
+#finder::backdrop {
+  background: #0d211c66;
+}
+#finder form {
+  float: right;
+}
+#finder h2 {
+  margin: 0.25rem 0 1.5rem;
+}
+#finder .actions,
+#findResults > div {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+#findResults {
+  max-height: 42dvh;
+  overflow: auto;
+  margin: 1rem 0;
+}
+#findResults > div {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.4rem 0;
+}
+#findResults input {
+  width: 1.15rem;
+  flex: none;
+}
+#findResults button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#findResults > div button:first-of-type {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+}
+#finder input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+#quickFind {
+  margin-bottom: 0.5rem;
+  max-width: 100%;
+  font-size: 0.8rem;
+}
+#switchAccount {
+  width: min(18vw, 13rem);
+}
+.g-screen[data-layout="modal"] .g-notice {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+}
+.g-screen[data-layout="drawer"] .g-notice {
+  top: 0;
+  bottom: 0;
+  border-radius: 0;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  #switchAccount {
+    position: absolute;
+    top: 100%;
+    right: 1rem;
+    width: 11rem;
+    z-index: 2;
+  }
+}
+@media print {
+  body.printing-insights * {
+    visibility: hidden;
+  }
+  #insights,
+  #insights * {
+    visibility: visible !important;
+  }
+  #insights {
+    position: absolute;
+    inset: 0;
+    background: white;
+    color: black;
+  }
+  #insights button {
+    display: none;
+  }
+}
+.coverageTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  gap: 0.35rem;
+  margin: 1rem 0;
+}
+.coverageTiles button {
+  padding: 0.5rem 0.1rem;
+  font:
+    600 0.8rem ui-monospace,
+    monospace;
+}
+.coverageTiles [data-active="true"] {
+  background: var(--accept);
+  color: var(--sheet);
 }

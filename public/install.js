@@ -9,6 +9,21 @@ const providers = [
   ["plausible", "Plausible", "pa-… without .js", "analytics"],
 ];
 export function install(project) {
+  const help = {
+    HTML: "Paste once inside the shared page head, before optional scripts.",
+    "Next.js":
+      "In your root layout, translate the script attributes to JSX. Mount once outside route components.",
+    "React / Vite":
+      "Place the script in index.html before the application entry. Avoid mounting it again in component effects.",
+    Astro:
+      "Place the script in the shared layout head with is:inline so the data attributes stay on the script.",
+    WordPress:
+      "Use a site-wide head injection or theme hook. Disable duplicate analytics plugins.",
+  };
+  $("framework").onchange = () => {
+    $("frameworkHelp").textContent = help[$("framework").value];
+  };
+  $("framework").onchange();
   const node = $("providerIds");
   const revision = project.id + "-" + project.revision;
   if (node.dataset.project !== revision) {
@@ -54,6 +69,10 @@ export function install(project) {
         config.gtmAnalyticsOnly = true;
       }
       validateTags(config);
+      if (project.config.awaitingReview)
+        throw Error(
+          "Open the notice editor, load your agent’s draft and review it before publishing.",
+        );
       $("code").textContent =
         `<script defer src="${location.origin}/consent.js" data-project="${project.id}"${Object.keys(config).length ? ' data-tags="' + encodeURIComponent(JSON.stringify(config)) + '"' : ""}></script>`;
       $("sitePreview").href =

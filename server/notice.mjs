@@ -30,7 +30,12 @@ export function notice(d, check, site, text) {
     );
     out.minimumAge = d.minimumAge;
   }
-  for (const key of ["reportCountry", "experiment"])
+  for (const key of [
+    "reportCountry",
+    "experiment",
+    "reportDevice",
+    "reportFunnel",
+  ])
     if (d[key] === true) out[key] = true;
   if (d.catalog) out.catalog = text(d.catalog, 24);
   if (d.copy) {
@@ -85,6 +90,12 @@ export function insights(recent) {
     total: recent.length,
     decisions: counts((d) =>
       Object.values(d.choice).some(Boolean) ? "granted" : "denied",
+    ),
+    outcomes: counts((d) => d.outcome || "Legacy"),
+    languages: counts((d) => d.locale),
+    devices: counts((d) => d.device),
+    withdrawals: counts((d) =>
+      d.withdrew ? new Date(d.created).toISOString().slice(0, 10) : null,
     ),
     markets: counts((d) => d.market),
     layouts: counts(

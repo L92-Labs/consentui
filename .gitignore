@@ -11,3 +11,6 @@ playwright-report/
 .dev.vars*
 
 .serena/
+*.agent.json
+*.recovery
+*.enrollment.sql

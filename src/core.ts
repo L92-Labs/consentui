@@ -22,6 +22,7 @@ export type Decision = Permissions & {
   policyVersion: string;
   time: number;
   gpc: boolean;
+  withdrew?: boolean;
 };
 export type ConsentOptions = {
   services?: readonly Service[];
@@ -174,6 +175,11 @@ export function createConsent(options: ConsentOptions) {
         ? denied
         : normalize(input);
     const extra = restrict(choice, details);
+    const withdrew =
+      enabled.some((p) => current[p] && !choice[p]) ||
+      Object.entries(grants.permissions ?? {}).some(
+        ([id, on]) => on && !extra.permissions?.[id],
+      );
     const time = Date.now();
     persist(choice, time, extra);
     try {
@@ -181,6 +187,7 @@ export function createConsent(options: ConsentOptions) {
     } finally {
       options.onDecision?.({
         ...extra,
+        ...(withdrew ? { withdrew: true } : {}),
         choice,
         policyVersion: version,
         time,

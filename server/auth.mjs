@@ -32,9 +32,13 @@ export async function account({ req, env, path, db, body, digest, token }) {
   const signup = enabled && env.PUBLIC_SIGNUP === "true";
   if (path === "/api/auth/options" && req.method === "GET")
     return { enabled, signup };
+  const hours = Number(env.SESSION_HOURS ?? 8);
+  const seconds =
+    (Number.isInteger(hours) && hours >= 1 && hours <= 24 ? hours : 8) * 3600;
+  const sessions = path === "/api/auth/sessions";
   const collection = path === "/api/auth/passkeys";
   const item = /^\/api\/auth\/passkeys\/([a-zA-Z0-9_-]{1,1400})$/.exec(path);
-  const listing = collection && req.method === "GET";
+  const listing = (sessions || collection) && req.method === "GET";
   requireValid(
     listing ||
       (item
@@ -78,6 +82,40 @@ export async function account({ req, env, path, db, body, digest, token }) {
       params: () => (requireRecovery ? [...params(), proof] : params()),
     };
   }
+  if (sessions) {
+    const actor = await authority();
+    const self = await digest(token);
+    if (listing) {
+      const { results } = await db(
+        `SELECT s.token_hash,s.expires,s.current,d.label
+        FROM dashboard_sessions s LEFT JOIN passkey_details d ON s.current=d.credential
+        WHERE s.owner=? AND s.origin=? AND s.expires>? ORDER BY s.expires DESC LIMIT 100`,
+        actor.owner,
+        origin,
+        Date.now(),
+      ).all();
+      return results.map((s) => ({
+        label: s.current ? s.label || "Passkey" : "Recovery key",
+        current: s.token_hash === self,
+        expires: s.expires,
+      }));
+    }
+    requireValid(
+      req.method === "POST" && isSession && input.action === "revokeOthers",
+      400,
+    );
+    await db(
+      `DELETE FROM sessions WHERE token_hash IN
+      (SELECT token_hash FROM dashboard_sessions WHERE owner=? AND origin=? AND token_hash<>?)
+      AND EXISTS (SELECT 1 FROM (${actor.sql}) WHERE owner=?)`,
+      actor.owner,
+      origin,
+      self,
+      ...actor.params(),
+      actor.owner,
+    ).run();
+    return { revoked: true };
+  }
   if (path === "/api/auth/session") {
     const actor = await authority();
     const now = Date.now();
@@ -94,7 +132,7 @@ export async function account({ req, env, path, db, body, digest, token }) {
       };
     }
     const session = "cu_" + random();
-    const seconds = 8 * 3600;
+
     requireValid(
       await db(
         "INSERT INTO sessions SELECT ?,'recovery:'||id,?,? FROM workspaces WHERE id=? AND key_hash=? RETURNING credential",
@@ -296,7 +334,7 @@ export async function account({ req, env, path, db, body, digest, token }) {
     await db(
       "INSERT INTO sessions SELECT ?,id,?,? FROM passkeys WHERE id=? AND owner=? RETURNING credential",
       await digest(session),
-      Date.now() + 8 * 3600000,
+      Date.now() + seconds * 1000,
       origin,
       response.id,
       row.owner,

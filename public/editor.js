@@ -12,6 +12,8 @@ const standard = {
   font: "system",
   layout: "panel",
   radius: 16,
+  spacing: "regular",
+  shadow: "soft",
 };
 export function editor({ field, run, status, changed }) {
   const rules = field("rules");
@@ -23,17 +25,104 @@ export function editor({ field, run, status, changed }) {
       ? market.name + " · " + market.review
       : "Default notice. All optional services require opt-in.";
   }
+  const scope = $("marketScope");
   $("market").onchange = () => {
-    $("region").value = $("market").value;
+    const market = marketFor($("market").value);
+    scope.replaceChildren(
+      new Option("Whole market", ""),
+      ...(market?.regions ?? []).map(
+        (code) => new Option(code + " only", code),
+      ),
+    );
+    scope.disabled = !(market?.regions.length > 1);
+    scope.onchange();
+  };
+  scope.onchange = () => {
+    $("region").value = scope.value || $("market").value;
     describe();
     const selected = marketFor($("region").value);
-    const rule = JSON.parse(rules.value).find((r) =>
-      r.regions.includes(selected?.regions[0]),
-    );
+    $("suggestCopy").hidden = !selected || selected.locale === "auto";
+    if (!$("suggestCopy").hidden) {
+      $("suggestCopy").textContent =
+        "Review suggested wording · " + selected.locale;
+      $("suggestCopy").onclick = () => {
+        $("center").open = true;
+        $("copyLang").value = selected.locale;
+        $("copyLang").onchange();
+        $("copyTitle").focus();
+      };
+    }
+    let rule;
+    try {
+      rule = JSON.parse(rules.value).find((r) =>
+        r.regions.includes($("region").value),
+      );
+    } catch {
+      status("Check the regional rules JSON.", "warn");
+      return;
+    }
     $("localText").value = rule?.vendors || "";
     $("localUrl").value = rule?.privacyUrl || "";
   };
   $("region").oninput = describe;
+  const map = document.createElement("div"),
+    heading = document.createElement("button"),
+    tiles = document.createElement("div");
+  heading.textContent = "Coverage by region";
+  tiles.className = "coverageTiles";
+  map.append(heading, tiles);
+  $("market").closest("label").after(map);
+  function coverage() {
+    const codes = markets.flatMap((m) => m.regions).sort();
+    let rows;
+    try {
+      rows = JSON.parse(rules.value || "[]");
+      if (!Array.isArray(rows)) throw Error();
+    } catch {
+      tiles.textContent = "Fix regional rules to view coverage.";
+      return;
+    }
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    tiles.replaceChildren();
+    for (const code of codes) {
+      const country = code.split("-")[0],
+        market = marketFor(code);
+      const matched =
+        rows.find(
+          (r) => Array.isArray(r?.regions) && r.regions.includes(code),
+        ) ||
+        rows.find(
+          (r) => Array.isArray(r?.regions) && r.regions.includes(country),
+        );
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.textContent = code;
+      tile.title =
+        names.of(country) +
+        " · " +
+        (matched ? "Regional override" : "Default notice");
+      tile.setAttribute("aria-label", code + " · " + tile.title);
+      tile.dataset.active = String(!!matched);
+      tile.onclick = () => {
+        $("market").value = market.regions[0];
+        $("market").onchange();
+        scope.value = code;
+        scope.onchange();
+      };
+      tiles.append(tile);
+    }
+  }
+  heading.type = "button";
+  tiles.id = "coverageList";
+  tiles.hidden = true;
+  heading.setAttribute("aria-controls", tiles.id);
+  heading.setAttribute("aria-expanded", "false");
+  heading.onclick = () => {
+    tiles.hidden = !tiles.hidden;
+    heading.setAttribute("aria-expanded", String(!tiles.hidden));
+    if (!tiles.hidden) coverage();
+  };
+  rules.addEventListener("input", coverage);
   function defaults() {
     const enabled = purposes.filter((p) => field(p).checked);
     if (!enabled.length) throw Error("Select purposes first.");
@@ -41,6 +130,7 @@ export function editor({ field, run, status, changed }) {
   }
   function write(rows) {
     rules.value = JSON.stringify(rows, null, 2);
+    coverage();
     changed();
     describe();
   }
@@ -62,10 +152,11 @@ export function editor({ field, run, status, changed }) {
     if (!selected) throw Error("Choose a market.");
     const rows = JSON.parse(rules.value);
     const template = defaults()[markets.indexOf(selected)];
+    if (scope.value) template.regions = [scope.value];
     const remaining = rows
       .map((r) => ({
         ...r,
-        regions: r.regions.filter((c) => !selected.regions.includes(c)),
+        regions: r.regions.filter((c) => !template.regions.includes(c)),
       }))
       .filter((r) => r.regions.length);
     const disclosure = $("localText").value.trim(),
@@ -91,6 +182,8 @@ export function editor({ field, run, status, changed }) {
       radius: Number($("radius").value),
       font: $("font").value,
       layout: $("layout").value,
+      spacing: $("spacing").value,
+      shadow: $("shadow").value,
       ...(logo ? { logo } : {}),
     };
   }
@@ -110,6 +203,35 @@ export function editor({ field, run, status, changed }) {
     }[b.font];
   }
   $("appearance").oninput = swatch;
+  function apply(b) {
+    for (const k of [...Object.keys(standard), "logo"])
+      $(k).value = b[k] ?? standard[k] ?? "";
+    swatch();
+  }
+  $("saveStyle").onclick = run(() => {
+    const style = brand();
+    if (!validBrand(style)) throw Error("Fix the design warnings first.");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(style, null, 2)], { type: "application/json" }),
+    );
+    link.download = "consentui-design.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  $("loadStyle").onchange = run(async () => {
+    const file = $("loadStyle").files[0];
+    if (!file) return;
+    $("loadStyle").value = "";
+    if (file.size > 4096)
+      throw Error("Choose a small ConsentUI design template.");
+    const b = JSON.parse(await file.text());
+    if (!validBrand(b))
+      throw Error("Invalid template or insufficient contrast.");
+    apply(b);
+    $("layout").dispatchEvent(new Event("input", { bubbles: true }));
+    changed();
+  });
   return {
     read() {
       const b = brand();
@@ -121,9 +243,12 @@ export function editor({ field, run, status, changed }) {
     },
     reset(c) {
       const b = c.brand || standard;
-      for (const k of [...Object.keys(standard), "logo"])
-        $(k).value = b[k] ?? "";
+      apply(b);
+      if (!tiles.hidden) coverage();
       $("market").value = $("localText").value = $("localUrl").value = "";
+      scope.replaceChildren(new Option("Whole market", ""));
+      scope.disabled = true;
+      $("suggestCopy").hidden = true;
       swatch();
       describe();
     },

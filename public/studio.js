@@ -19,6 +19,8 @@ export function studio(changed) {
  <button id="restoreCopy" type="button">Use default wording</button>
  <h3 class="sub-h">Decision reports</h3>
  <label class="check"><input id="reportCountry" type="checkbox"><span>Include country code in receipts when available</span></label>
+ <label class="check"><input id="reportDevice" type="checkbox"><span>Include viewport size group with each decision</span></label>
+ <label class="check"><input id="reportFunnel" type="checkbox"><span>Count initial prompts and answers. Sends an anonymous count before consent. Review before enabling.</span></label>
  <label class="check"><input id="experiment" type="checkbox"><span>Randomize panel and bar layout with equal choices</span></label>`;
   const services = ["ga4", "posthog", "gtm", "meta", "clarity", "plausible"];
   for (const id of services) {
@@ -114,7 +116,13 @@ export function studio(changed) {
           ? " · Updated templates available. Review your overrides."
           : "");
       for (const k of ["minimumAge", "privacyEmail"]) $(k).value = c[k] || "";
-      for (const k of ["experiment", "reportCountry"]) $(k).checked = !!c[k];
+      for (const k of [
+        "experiment",
+        "reportCountry",
+        "reportDevice",
+        "reportFunnel",
+      ])
+        $(k).checked = !!c[k];
       for (const id of services) {
         const s = c.services?.find((s) => s.id === id);
         $("allow-" + id).checked = !!s;
@@ -135,7 +143,12 @@ export function studio(changed) {
       if ($("privacyEmail").value)
         out.privacyEmail = $("privacyEmail").value.trim();
       if ($("minimumAge").value) out.minimumAge = Number($("minimumAge").value);
-      for (const k of ["experiment", "reportCountry"])
+      for (const k of [
+        "experiment",
+        "reportCountry",
+        "reportDevice",
+        "reportFunnel",
+      ])
         if ($(k).checked) out[k] = true;
       if (Object.keys(copy).length) {
         if (Object.values(copy).some((v) => !v.title || !v.intro))
@@ -160,6 +173,21 @@ export function studio(changed) {
 export function report(data) {
   const el = $("insights");
   el.replaceChildren();
+  if (data?.funnel) {
+    const { shown, answered } = data.funnel;
+    const p = document.createElement("p");
+    p.textContent =
+      "Initial prompts this revision · " +
+      shown +
+      " shown · " +
+      answered +
+      " answered · " +
+      (shown && answered <= shown
+        ? Math.round(((shown - answered) * 100) / shown) + "% unanswered"
+        : "rate unavailable") +
+      ". Approximate counts. Open tabs and delivery failures affect the result.";
+    el.append(p);
+  }
   if (!data?.total) return;
   const head = document.createElement("div");
   head.className = "insight-head";
@@ -168,19 +196,24 @@ export function report(data) {
   const note = document.createElement("p");
   note.className = "hint";
   note.textContent =
-    "Current revision within the last 100 records. Repeat decisions count. No page impressions recorded.";
+    "Current revision within the last 100 records. Repeat decisions count. Counts describe submitted choices.";
   head.append(h, note);
   el.append(head);
   const grid = document.createElement("div");
   grid.className = "insight-grid";
   const names = {
+    outcomes: "Purpose and vendor choices",
+    languages: "Languages",
+    devices: "Viewport groups",
+    withdrawals: "Withdrawals by day",
     decisions: "Decisions",
     purposes: "Purposes",
     markets: "Markets",
     layouts: "Layouts",
   };
-  for (const group of ["decisions", "purposes", "markets", "layouts"]) {
-    const entries = Object.entries(data[group]);
+  const csv = ["Group,Value,Count"];
+  for (const group of Object.keys(names)) {
+    const entries = Object.entries(data[group] || {});
     if (!entries.length) continue;
     const section = document.createElement("fieldset"),
       legend = document.createElement("legend");
@@ -194,6 +227,7 @@ export function report(data) {
         fill = document.createElement("span"),
         count = document.createElement("b");
       row.className = "bar-row";
+      csv.push([names[group], k, n].join(","));
       name.textContent = k;
       bar.className = "bar";
       bar.setAttribute("aria-hidden", "true");
@@ -207,4 +241,61 @@ export function report(data) {
     grid.append(section);
   }
   el.append(grid);
+  const bars = ["bar", "panel"]
+    .map((layout) => {
+      const yes = data.layouts?.[layout + " granted"] || 0,
+        no = data.layouts?.[layout + " denied"] || 0;
+      if (yes + no === 0) return null;
+      const n = yes + no,
+        p = yes / n,
+        z = 1.96;
+      const center = (p + (z * z) / (2 * n)) / (1 + (z * z) / n),
+        margin =
+          (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) /
+          (1 + (z * z) / n);
+      return (
+        layout +
+        " · " +
+        Math.round(100 * p) +
+        "% (" +
+        Math.floor(100 * (center - margin)) +
+        "–" +
+        Math.ceil(100 * (center + margin)) +
+        "%, n=" +
+        n +
+        ")"
+      );
+    })
+    .filter(Boolean);
+  if (bars.length) {
+    const note = document.createElement("p");
+    note.textContent =
+      "Any opt-in among submitted decisions · " +
+      bars.join(" · ") +
+      ". Approximate 95% Wilson intervals assume independent responses. Repeat choices can distort estimates.";
+    el.append(note);
+  }
+  const download = document.createElement("button"),
+    print = document.createElement("button");
+  download.type = print.type = "button";
+  download.textContent = "Download CSV";
+  print.textContent = "Print / Save PDF";
+  download.onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([csv.join("\r\n")], { type: "text/csv" }),
+    );
+    a.download = "consentui-choices.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  print.onclick = () => {
+    document.body.classList.add("printing-insights");
+    try {
+      window.print();
+    } finally {
+      document.body.classList.remove("printing-insights");
+    }
+  };
+  el.append(download, print);
 }

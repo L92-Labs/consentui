@@ -1,4 +1,4 @@
-import { vendors } from "../dist/index.js";
+import { vendors, contrastWithWhite } from "../dist/index.js";
 import { pathToFileURL } from "node:url";
 import {
   analyticsOnly,
@@ -82,6 +82,7 @@ export function scanOptions(env) {
       ? Number(env.CONSENTUI_MAX_PAGES)
       : undefined,
     discover: env.CONSENTUI_DISCOVER === "true",
+    bannerFile: env.CONSENTUI_BANNER_FILE,
     inventory: env.CONSENTUI_INVENTORY === "true",
   };
 }
@@ -161,6 +162,7 @@ async function scenarioResult(
   observationMs,
   inventory,
   discover,
+  bannerFile,
 ) {
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -327,7 +329,42 @@ async function scenarioResult(
       : [];
     if (leftOrigin())
       throw Error("Page left configured origin during observation");
-    return { result, banner, links };
+    let accent;
+    if (scenario === "initial") {
+      const colors = await page.evaluate(() => {
+        const meta = document.querySelector(
+          'meta[name="theme-color"]',
+        )?.content;
+        const buttons = [...document.querySelectorAll("button,a")].slice(0, 40);
+        return [
+          meta,
+          ...buttons.map((b) => {
+            const rgb = getComputedStyle(b).backgroundColor.match(
+              /^rgb\((\d+), (\d+), (\d+)\)$/,
+            );
+            if (rgb)
+              return (
+                "#" +
+                rgb
+                  .slice(1)
+                  .map((x) => Number(x).toString(16).padStart(2, "0"))
+                  .join("")
+              );
+          }),
+        ];
+      });
+      accent = colors.find(
+        (color) => typeof color === "string" && contrastWithWhite(color) >= 4.5,
+      );
+      if (bannerFile && (await bannerDialog.count())) {
+        const { writeFile } = await import("node:fs/promises");
+        const image = await bannerDialog
+          .first()
+          .screenshot({ type: "png", timeout: 3000, animations: "disabled" });
+        await writeFile(bannerFile, image, { mode: 0o600, flag: "wx" });
+      }
+    }
+    return { result, banner, links, accent };
   } finally {
     await context.close();
   }
@@ -343,6 +380,7 @@ export async function audit(target, options = {}) {
     analyticsOnly: checkAnalytics = true,
     discover = false,
     inventory = false,
+    bannerFile,
   } = options;
   const { url, queue, limit } = targetPages(target, paths, discover, maxPages);
   if (
@@ -390,7 +428,9 @@ export async function audit(target, options = {}) {
           observationMs,
           inventory,
           discover,
+          pages.length === 1 ? bannerFile : undefined,
         );
+        if (initial.accent) page.accent = initial.accent;
         page.banner = initial.banner;
         page.results.push(initial.result);
         if (discover) {
@@ -469,6 +509,7 @@ export async function audit(target, options = {}) {
       mode: inventory ? "inventory" : "audit",
       pages,
       suggestions: {
+        ...(pages[0]?.accent ? { accent: pages[0].accent } : {}),
         vendors: vendors
           .filter(({ name }) => matches.includes(name))
           .map(({ name, purpose }) => ({ name, purpose })),
