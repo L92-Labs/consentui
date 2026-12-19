@@ -125,9 +125,12 @@ test("live overview: issues first, real totals, site filter, decisions, monitori
   // Decisions view
   await page.click("#decisionsNav");
   await expect(page.locator("#decisionsView tbody tr")).toHaveCount(2);
-  await expect(page.locator("#decisionsView")).toContainText(
-    "Signed records · Shop",
-  );
+  await expect(page.locator("#decisionRecords")).toBeDisabled();
+  await page.selectOption("#decisionSite", { label: "Shop" });
+  await expect(page.locator("#decisionRecords")).toBeEnabled();
+  await page.click("#decisionRecords");
+  await expect(page.locator("#audit")).toBeVisible();
+  await expect(page.locator("#projectTitle")).toHaveText("Shop");
   expect(await fits(page)).toBe(true);
   // Issue link opens the project's monitoring tab.
   await page.click("#overviewNav");

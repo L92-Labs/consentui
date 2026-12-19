@@ -40,8 +40,8 @@
     "setup": "node tools/init.mjs"
   },
   "peerDependencies": {
-    "react": ">=18",
-    "playwright": ">=1.55"
+    "playwright": ">=1.55",
+    "react": ">=18"
   },
   "peerDependenciesMeta": {
     "react": {
@@ -52,6 +52,7 @@
     }
   },
   "devDependencies": {
+    "@cloudflare/puppeteer": "^3.0.0",
     "@playwright/test": "^1.66.1",
     "@simplewebauthn/server": "^14.2.1",
     "@types/react": "^19.3.4",

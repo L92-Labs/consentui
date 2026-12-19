@@ -4,6 +4,8 @@
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   "vars": { "PUBLIC_URL": "https://consentui-beta.loiu92.workers.dev", "PUBLIC_SIGNUP": "true" },
+  "browser": { "binding": "BROWSER" },
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
@@ -23,6 +25,7 @@
   ],
   "triggers": { "crons": ["15 3 * * *", "27 */6 * * *"] },
   "ratelimits": [
+    { "name": "CAPTURE_LIMIT", "namespace_id": "8095", "simple": { "limit": 6, "period": 60 } },
     { "name": "AUTH_LIMIT", "namespace_id": "8094", "simple": { "limit": 6, "period": 60 } },
     {
       "name": "LIMIT",

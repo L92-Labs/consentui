@@ -352,7 +352,10 @@ function siteFilter(sites, onChange) {
     ["all", "All sites"],
     ...sites.map((s) => [s.project.id, s.project.config.name]),
   ];
-  if (sites.length > 4) {
+  if (
+    sites.length > 3 ||
+    sites.some((s) => s.project.config.name.length > 16)
+  ) {
     const wrap = node("label", null, "site-select");
     wrap.append(node("span", "Site", "sr"));
     const select = document.createElement("select");
@@ -692,13 +695,14 @@ export function renderDecisions(
     const chosen = data.sites.filter(
       (s) => site === "all" || s.project.id === site,
     );
-    if (!sample)
-      for (const s of chosen) {
-        const b = node("button", "Signed records · " + s.project.config.name);
-        b.type = "button";
-        b.onclick = () => open(s.project, "audit");
-        bar.append(b);
-      }
+    if (!sample) {
+      const b = node("button", "Open signed records");
+      b.type = "button";
+      b.id = "decisionRecords";
+      b.disabled = site === "all";
+      b.onclick = () => open(chosen[0].project, "audit");
+      bar.append(b);
+    }
     root.append(bar);
     const sum = (days) =>
       chosen.reduce(

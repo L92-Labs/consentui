@@ -1,6 +1,6 @@
 import { resolveLocale, resolvePolicy, translations } from "./index.js";
 const $ = (id) => document.getElementById(id);
-export function projectCanvas(field, extra) {
+export function projectCanvas(field, extra, api) {
   const screen = $("gScreen"),
     notice = $("gNotice"),
     pane = $("canvasPane"),
@@ -16,8 +16,31 @@ export function projectCanvas(field, extra) {
     layout: "Layout",
     accent: "Action color",
   };
+  const background = websitePreview(api);
+  $("quickFind").querySelector("kbd").textContent = /Mac|iPhone|iPad/.test(
+    navigator.platform,
+  )
+    ? "⌘ K"
+    : "Ctrl K";
+  for (const [id, icon] of Object.entries({
+    appearance: "eye",
+    regional: "globe",
+    center: "key",
+    versions: "clock",
+    setupGuide: "check",
+  })) {
+    const svg = $("g-site-h").querySelector("svg").cloneNode(true);
+    svg.querySelector("use").setAttribute("href", "#i-" + icon);
+    $(id).querySelector("summary").prepend(svg);
+  }
+  for (const option of $("appearance").querySelectorAll("option")) {
+    option.value = option.value;
+    option.textContent =
+      option.textContent[0].toUpperCase() + option.textContent.slice(1);
+  }
   let lang, policy;
   function toggle(show) {
+    background.show(show);
     pane.classList.toggle("expanded", show);
     $("canvasToggle").textContent = show ? "Edit fields" : "Show canvas";
     $("canvasToggle").setAttribute("aria-expanded", String(show));
@@ -139,6 +162,8 @@ export function projectCanvas(field, extra) {
     screen.style.maxWidth = $("viewport").value
       ? $("viewport").value + "px"
       : "";
+    $("hexValue").textContent = $("accent").value.toUpperCase();
+    $("pxValue").textContent = $("radius").value + " px";
     notice.lang = lang;
     notice.dir = "auto";
     notice.style.setProperty("--action", $("accent").value);
@@ -165,6 +190,7 @@ export function projectCanvas(field, extra) {
         .join(" · ");
   }
   function reset(project, sample) {
+    background.reset(sample ? null : project);
     toggle(false);
     for (const group of groups) {
       group.removeAttribute("name");
@@ -182,7 +208,13 @@ export function projectCanvas(field, extra) {
     if (!project) editor.prepend($("g-site"));
     else $("regional").after($("g-site"));
   }
-  return { render, reset, focusField };
+  return {
+    render,
+    reset,
+    focusField,
+    visible: background.visible,
+    clear: () => background.reset(null),
+  };
 }
 
 const canvas = $("hills"),
@@ -247,3 +279,163 @@ function landscape() {
   ctx.putImageData(pixels, 0, 0);
 }
 new ResizeObserver(landscape).observe(canvas);
+
+// One ephemeral image for the active project. No screenshot URL or pixels enter storage.
+function websitePreview(api) {
+  const frame = $("siteFrame"),
+    controls = $("siteControls"),
+    mode = $("backdrop"),
+    path = $("pagePath"),
+    image = $("siteImage"),
+    state = $("captureState"),
+    live = $("livePage"),
+    small = matchMedia("(max-width:599px)");
+  let project,
+    active = false,
+    opened = false,
+    sequence = 0,
+    loaded = "";
+  function clear() {
+    sequence++;
+    frame.hidden = true;
+    frame.removeAttribute("src");
+    image.hidden = true;
+    image.width = 0;
+    loaded = "";
+    state.textContent = "";
+    controls.removeAttribute("aria-busy");
+  }
+  function link() {
+    const valid = /^\/(?!\/)[^?#\\\s]{0,300}$/.test(path.value);
+    live.hidden = !valid;
+    if (valid && project)
+      live.href =
+        project.config.origin + path.value + "#consentui-preview=" + project.id;
+    return valid;
+  }
+  async function capture(force = false) {
+    if (
+      !active ||
+      $("projectsView").hidden ||
+      $("settings").hidden ||
+      !project ||
+      mode.value === "sample" ||
+      (small.matches && !opened)
+    )
+      return;
+    if (!link()) {
+      state.textContent =
+        "Enter a public path like /pricing without a query or fragment.";
+      return;
+    }
+    if (mode.value === "live") {
+      const url = project.config.origin + path.value;
+      if (force || frame.src !== url) {
+        clear();
+        frame.src = url;
+        frame.hidden = false;
+        state.textContent =
+          "Scripts off. If framing is blocked, choose Website.";
+      }
+      return;
+    }
+    const width =
+      Number($("viewport").value) ||
+      (small.matches ? 375 : innerWidth <= 900 ? 768 : 1440);
+    const page = path.value,
+      key = width + ":" + page;
+    if (!force && loaded === key) return;
+    clear();
+    const ticket = sequence;
+    loaded = key;
+    controls.setAttribute("aria-busy", "true");
+    state.textContent = "Capturing public page…";
+    try {
+      const blob = await api("projects/" + project.id + "/snapshot", "POST", {
+        width,
+        path: page,
+      });
+      if (ticket !== sequence) return;
+      const bitmap = await createImageBitmap(blob);
+      try {
+        if (ticket !== sequence) return;
+        image.width = bitmap.width;
+        image.height = bitmap.height;
+        image.getContext("2d").drawImage(bitmap, 0, 0);
+        image.hidden = false;
+        state.textContent = "Website snapshot · " + width + " px";
+      } finally {
+        bitmap.close();
+      }
+    } catch (e) {
+      if (ticket !== sequence) return;
+      state.textContent =
+        e.status === 429
+          ? "Capture limit reached. Retry in a minute."
+          : "Website unavailable · Showing sample. Refresh to retry.";
+    } finally {
+      if (ticket === sequence) controls.removeAttribute("aria-busy");
+    }
+  }
+  mode.onchange = () => {
+    if (
+      mode.value === "live" &&
+      !confirm(
+        "Load this page directly from " +
+          project.config.origin +
+          "? Your browser will contact the site. Scripts and forms are disabled.",
+      )
+    )
+      mode.value = "website";
+    clear();
+    capture();
+  };
+  $("updatePage").onclick = () => {
+    if (mode.value === "sample") mode.value = "website";
+    capture(true);
+  };
+  path.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      $("updatePage").click();
+    }
+  };
+  path.oninput = () => {
+    clear();
+    link();
+    state.textContent = "Refresh to preview this path.";
+  };
+  $("viewport").addEventListener("change", () => capture());
+  $("projectsView").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && opened && small.matches) {
+      $("canvasToggle").click();
+      $("canvasToggle").focus();
+    }
+  });
+  small.addEventListener("change", () => capture());
+  return {
+    reset(next) {
+      clear();
+      project = next?.config.origin.startsWith("https://") ? next : null;
+      controls.hidden = !project;
+      $("canvasHost").hidden = !!project;
+      $("siteOrigin").textContent = project
+        ? new URL(project.config.origin).host
+        : "";
+      path.value = "/";
+      mode.value = "website";
+      link();
+      if (project) queueMicrotask(() => capture());
+    },
+    show(value) {
+      opened = value;
+      if (value) capture();
+      else if (small.matches && mode.value === "live") clear();
+    },
+    visible(value) {
+      active = value;
+      if (value) queueMicrotask(() => capture());
+      else if (mode.value === "live") clear();
+    },
+  };
+}

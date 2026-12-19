@@ -44,6 +44,7 @@ function view(name, focus) {
     preview = null;
   }
   shown = name;
+  canvas.visible(name === "projects" && !$("settings").hidden);
   for (const [id, title] of Object.entries(titles)) {
     $(id + "View").hidden = id !== name;
     const nav = $("views").querySelector('[data-view="' + id + '"]');
@@ -51,6 +52,9 @@ function view(name, focus) {
     else nav.removeAttribute("aria-current");
     if (id === name) $("viewTitle").textContent = title;
   }
+  const foot = document.querySelector(".foot");
+  if (name === "projects") $("sitePicker").append(foot);
+  else document.body.append(foot);
   $("new").hidden = name === "passkeys";
   if (focus) $("viewTitle").focus({ preventScroll: true });
   if (name === "overview" || name === "decisions") return loadOverview();
@@ -112,7 +116,6 @@ function icon(name) {
   return s;
 }
 
-
 // ---------- Editor chrome: save state, live glance, counters ----------
 function setDirty(value) {
   dirty = value;
@@ -130,6 +133,13 @@ function saveState() {
       : dirty
         ? "Unpublished changes"
         : "Live · revision " + current.revision;
+  if (current && !sample) {
+    $("save").textContent = dirty ? "Publish revision" : "Published";
+    $("save").setAttribute(
+      "aria-disabled",
+      String(!dirty || role === "viewer"),
+    );
+  } else $("save").removeAttribute("aria-disabled");
   state.dataset.state = !current || dirty ? "pending" : "clean";
 }
 function rulesCount() {
@@ -397,7 +407,7 @@ function saveTab(handle) {
 }
 async function api(path, method = "GET", body, credential = key) {
   const res = await fetch("/api/" + path, {
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(path.endsWith("/snapshot") ? 25000 : 12000),
     method,
     headers: {
       ...(workspace ? { "X-ConsentUI-Workspace": workspace } : {}),
@@ -416,6 +426,7 @@ async function api(path, method = "GET", body, credential = key) {
       ),
       { status: res.status },
     );
+  if (path.endsWith("/snapshot")) return res.blob();
   return res.json();
 }
 let role = "owner";
@@ -499,7 +510,7 @@ for (const p of purposes) {
   $("purposes").append(label);
 }
 const extra = studio(() => setDirty(true));
-const canvas = projectCanvas(field, extra);
+const canvas = projectCanvas(field, extra, api);
 $("template").onchange = () => {
   const templates = {
     ga: [
@@ -708,6 +719,7 @@ $("logout").onclick = run(async () => {
   setDirty(false);
   workspaceGeneration++;
   keys.reset();
+  canvas.clear();
   $("app").hidden = true;
   $("views").hidden = true;
   $("governance").replaceChildren();
@@ -828,6 +840,7 @@ async function enter(token, fresh = false) {
       const old = workspace;
       workspace = id || "";
       keys.reset();
+      canvas.clear();
       $("app").hidden = true;
       projects = [];
       records = [];
@@ -970,6 +983,8 @@ form.addEventListener("input", (e) => {
       "market",
       "marketScope",
       "viewport",
+      "backdrop",
+      "pagePath",
       "framework",
       "copyLang",
       "translateTo",
@@ -1006,45 +1021,69 @@ $("preview").onclick = run(() => {
   if (!form.reportValidity()) return;
   const c = config();
   preview?.destroy();
-  const container = document.createElement("div");
+  const photo = $("siteImage");
+  const container = document.createElement(photo.hidden ? "div" : "dialog");
   document.body.append(container);
-  if ($("viewport").value) {
+  if (!photo.hidden) {
+    container.className = "try-site";
+    container.setAttribute("aria-label", "Test draft on website screenshot");
+    const copy = document.createElement("canvas");
+    copy.width = photo.width;
+    copy.height = photo.height;
+    copy.getContext("2d").drawImage(photo, 0, 0);
+    const back = el("button", "Back to editing", "back-to-edit");
+    back.type = "button";
+    back.onclick = () => preview.destroy();
+    container.oncancel = (event) => {
+      event.preventDefault();
+      preview.destroy();
+    };
+    container.append(copy, back);
+    container.style.width = photo.width + "px";
+    container.showModal();
+  } else if ($("viewport").value) {
     container.className = "screen";
     container.dataset.width = $("viewport").value;
   }
   const policy = resolvePolicy(c, $("region").value);
-  preview = mountConsent(
-    {
-      ...c,
-      ...policy,
-      volatile: true,
-      messages: c.copy?.[resolveLocale(policy.locale || c.locale)],
-      storageKey: "preview",
-      policyVersion: crypto.randomUUID(),
-      onChange() {},
-      onDecision: (d) => {
-        if (sample && current) {
-          current.events = [d, ...(current.events || [])].slice(0, 20);
-          guide();
-        }
-        status(
-          "Preview saved locally · " +
-            (purposes.filter((p) => d.choice[p]).join(", ") ||
-              "All optional purposes off"),
-        );
+  try {
+    preview = mountConsent(
+      {
+        ...c,
+        ...policy,
+        volatile: true,
+        messages: c.copy?.[resolveLocale(policy.locale || c.locale)],
+        storageKey: "preview",
+        policyVersion: crypto.randomUUID(),
+        onChange() {},
+        onDecision: (d) => {
+          if (sample && current) {
+            current.events = [d, ...(current.events || [])].slice(0, 20);
+            guide();
+          }
+          status(
+            "Preview saved locally · " +
+              (purposes.filter((p) => d.choice[p]).join(", ") ||
+                "All optional purposes off"),
+          );
+        },
       },
-    },
-    container,
-  );
+      container,
+    );
+  } catch (error) {
+    container.remove();
+    throw error;
+  }
   const destroy = preview.destroy;
   preview.destroy = () => {
     destroy();
+    if (container.open) container.close();
     container.remove();
   };
 });
 let publishing = false;
 form.onsubmit = run(async () => {
-  if (publishing) return;
+  if (publishing || (current && !sample && !dirty)) return;
   if (role === "viewer") throw Error("Viewer access is read-only.");
   const c = config(),
     old = current;
@@ -1092,6 +1131,9 @@ form.onsubmit = run(async () => {
 });
 async function tab(name) {
   $("projectsView").dataset.section = name;
+  canvas.visible(
+    shown === "projects" && name === "settings" && !$("app").hidden,
+  );
   if (name !== "settings") {
     preview?.destroy();
     preview = null;
@@ -1234,6 +1276,12 @@ async function more() {
   )
     return;
   records.push(...batch);
+  if (records.length)
+    $("recordHelp").textContent =
+      records.filter((r) => r.valid).length +
+      " of " +
+      records.length +
+      " loaded receipts verified.";
   $("more").hidden = batch.length < 100;
   if (!records.length)
     $("rows").append(
@@ -1260,6 +1308,7 @@ async function more() {
         "badge" + (r.valid ? "" : " warn"),
       ),
     );
+    title.querySelector(".badge").title = r.valid ? "Verified" : "Unverified";
     pre.textContent = JSON.stringify({ ...d, signature: r.signature }, null, 2);
     row.append(title, pre);
     $("rows").append(row);

@@ -320,7 +320,11 @@ export function report(data) {
         count = document.createElement("b");
       row.className = "bar-row";
       csv.push([names[group], k, n].join(","));
-      name.textContent = k;
+      name.textContent = k
+        .replace(/\breplay\b/g, "session replay")
+        .replace(/\bgranted\b/g, "opted in")
+        .replace(/\bdenied\b/g, "refused")
+        .replace(/^./, (c) => c.toUpperCase());
       bar.className = "bar";
       bar.setAttribute("aria-hidden", "true");
       fill.style.width = Math.round((n / data.total) * 100) + "%";
@@ -389,5 +393,6 @@ export function report(data) {
       document.body.classList.remove("printing-insights");
     }
   };
-  el.append(download, print);
+  head.insertBefore(download, note);
+  head.insertBefore(print, note);
 }

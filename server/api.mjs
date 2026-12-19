@@ -1,3 +1,4 @@
+import { snapshot } from "./snapshot.mjs";
 import { reports } from "./reports.mjs";
 import { notice, evidence, insights } from "./notice.mjs";
 import {
@@ -638,16 +639,38 @@ async function handle(req, env, identify) {
       return reply({ id, revision: 1, config: c }, 201);
     }
     const match = path.match(
-      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key|draft))?$/,
+      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key|draft|snapshot))?$/,
     );
     check(match, 404);
     const [, id, action] = match;
     const project = await db(
-      "SELECT revision FROM projects WHERE id=? AND owner=?",
+      "SELECT revision,config FROM projects WHERE id=? AND owner=?",
       id,
       owner,
     ).first();
     check(project, 404);
+    if (action === "snapshot") {
+      check(method === "POST", 405);
+      check(env.launchBrowser && env.CAPTURE_LIMIT, 503);
+      const { width, path: pagePath } = await body(req);
+      check((await env.CAPTURE_LIMIT.limit({ key: owner })).success, 429);
+      const image = await snapshot(
+        {
+          origin: JSON.parse(project.config).origin,
+          width,
+          path: pagePath,
+        },
+        env.launchBrowser,
+      ).catch(() => null);
+      check(image, 422);
+      return new Response(image, {
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     if (action === "draft") {
       const draft = await db(
         "SELECT revision,config,updated FROM drafts WHERE project=?",

@@ -114,7 +114,7 @@ export function local(env = process.env) {
           "Access-Control-Allow-Origin": "*",
           "Cache-Control": "no-cache, no-transform",
           "Content-Security-Policy":
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+            "default-src 'self'; frame-src https:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
           "Referrer-Policy": "no-referrer",
           "X-Content-Type-Options": "nosniff",
         })

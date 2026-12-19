@@ -162,7 +162,7 @@
           <small id="plan">WORKSPACE</small>
         </div>
         <div class="actions">
-          <button id="new" type="button" aria-keyshortcuts="n" title="New project (N)">
+          <button id="new" aria-label="New project" type="button" aria-keyshortcuts="n" title="New project (N)">
             <svg class="i" aria-hidden="true"><use href="#i-plus" /></svg>New project
           </button>
           <button id="upgrade" hidden>Support ConsentUI · Pro ↗</button>
@@ -297,9 +297,9 @@
               </div>
 
               <div class="pair">
-                <label>Action color<input id="accent" type="color" /></label>
+                <label>Action color <output id="hexValue" for="accent"></output><input id="accent" type="color" /></label>
                 <label
-                  >Corner radius<input
+                  >Corner radius <output id="pxValue" for="radius"></output><input
                     id="radius"
                     type="range"
                     min="0"
@@ -520,10 +520,10 @@
             </div>
             <section id="canvasPane" aria-label="Editable preview">
               <div class="canvasBar">
-                <strong>Live preview</strong>
+                <strong>Preview</strong>
                 <button type="button" id="canvasToggle" aria-expanded="false" aria-controls="canvasStage">Show canvas</button>
                 <select id="viewport" aria-label="Preview width">
-                  <option value="">Full preview</option>
+                  <option value="">Fit</option>
                   <option value="375">Mobile</option>
                   <option value="768">Tablet</option>
                   <option value="1024">Desktop</option></select
@@ -532,8 +532,18 @@
               </div>
               <div id="canvasStage">
                 <div id="gScreen">
-                  <div id="canvasHost"></div>
+                  <div class="address">
+                    <span id="canvasHost"></span>
+                    <div id="siteControls" hidden>
+                      <select id="backdrop" aria-label="Preview background"><option value="website">Website</option><option value="live">Live page</option><option value="sample">Sample</option></select>
+                      <label class="page-address"><span id="siteOrigin"></span><input type="text" id="pagePath" aria-label="Public page path" placeholder="/" maxlength="301" spellcheck="false"></label>
+                      <button type="button" id="updatePage" title="Capture public page again" aria-label="Refresh website screenshot"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+                      <a id="livePage" target="_blank" rel="noopener noreferrer" title="Test the published notice on your installed website">Open site ↗</a>
+                    </div>
+                  </div>
                   <div class="land">
+                    <iframe id="siteFrame" hidden sandbox="" credentialless referrerpolicy="no-referrer" title="Public website with scripts disabled"></iframe>
+                    <canvas id="siteImage" hidden aria-hidden="true"></canvas>
                     <canvas id="hills" aria-hidden="true"></canvas>
                     <div class="samplePage"><button type="button" data-edit="name" id="masthead"></button><span>FIELD NOTES　 /　 07</span></div>
                     <div class="sampleTitle">Into the hills</div>
@@ -549,14 +559,14 @@
                     </div>
                   </div>
                 </div>
-                <div class="canvasFoot"><span id="canvasFacts"></span> · <span id="canvasHint">Click the notice to edit</span></div>
+                <div class="canvasFoot"><span id="captureState" role="status"></span><span id="canvasFacts"></span> · <span id="canvasHint">Click the notice to edit</span></div>
               </div>
             </section>
             <div id="publishBar">
               <span id="saveState" class="save-state"></span>
               <button type="button" id="historyLink" title="Drafts and previous versions" aria-label="Drafts and previous versions"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button>
               <button type="button" id="draftLink">Save draft</button>
-              <button class="primary" id="save">Publish notice</button>
+              <button class="primary" id="save" aria-describedby="saveState">Publish notice</button>
             </div>
             </div>
           </form>

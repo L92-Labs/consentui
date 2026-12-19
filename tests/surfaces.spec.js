@@ -211,11 +211,15 @@ test("Editor keeps preview settings separate and locks the submitted revision un
     await expect(page.getByLabel("Right", { exact: true })).toBeChecked();
     await page.selectOption("#viewport", "768");
     await expect(page.locator("#saveState")).toHaveText("Live · revision 1");
+    await page.click("#chooseSite");
     await page.locator("#shortcuts").uncheck();
+    await page.keyboard.press("Escape");
     await page.locator("#viewTitle").focus();
     await page.keyboard.press("1");
     await expect(page.locator("#projectsView")).toBeVisible();
+    await page.click("#chooseSite");
     await page.locator("#shortcuts").check();
+    await page.keyboard.press("Escape");
     await page.locator("#viewTitle").focus();
     await page.keyboard.press("1");
     await expect(page.locator("#overviewView")).toBeVisible();

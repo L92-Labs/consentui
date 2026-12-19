@@ -39,6 +39,14 @@ The Cloudflare Worker uses country and subdivision metadata. No raw visitor loca
 
 This is an example configuration. All purposes still start disabled. Operators are responsible for reviewing disclosures, legal bases, transfer requirements and retention. The rules do not implement a complete GDPR, PIPA, PDPA or US state-law program.
 
+## Website preview
+
+For saved HTTPS projects, **Website** uses an isolated Cloudflare Browser Run session to capture the public home page. On phones, open **Show canvas** to start. The editor overlays your working notice. Enter a public path such as `/pricing` and press Enter or Refresh. Query strings, fragments, alternate origins and nonstandard ports are excluded. Changing the viewport requests another capture. No dashboard credential, visitor cookie or draft is sent to the site. The dashboard holds one image in memory and clears it on project changes. The site will receive a page visit. Use only sites you are authorized to manage.
+
+**Preview notice** tests the current draft over the snapshot with temporary choices. **Open site** opens the actual page with the installed snippet’s preview fragment and the published policy. **Live page** asks before contacting the site from your browser. It uses a sandboxed frame with scripts and forms disabled. Sites that require JavaScript or disallow framing may appear blank. Switch back to Website or Sample to continue. External assets, login-only content and redirects can make the snapshot differ from your own browser.
+
+The Worker uses the BROWSER and CAPTURE_LIMIT bindings in `wrangler.beta.jsonc`. Browser time may incur charges. Capture requests are limited to six per workspace per minute per Cloudflare location. Deployments without these bindings, including local Node by default, fall back to the sample artwork. New projects use Sample until saved.
+
 ## Self-hosting
 
 Use Node 24.10+ or Docker and the full source checkout. The SDK tarball contains browser modules only. Run the full locked install for the source server, including the passkey library listed under development dependencies to keep the browser package dependency-free. Do not use npm ci --omit=dev at the repository root. Docker bundles the authentication module in a separate build stage.
@@ -100,6 +108,7 @@ Authenticated endpoints require `Authorization: Bearer <workspace-key>`. Write r
 | /api/workspace | GET, DELETE | Role lookup or owner-confirmed deletion |
 | /api/workspace/members | GET, POST | List active grants or issue a team credential |
 | /api/health | GET | Public readiness for schema and signing, 503 when unavailable |
+| /api/projects/{id}/snapshot | POST | Workspace-only public page capture. Send path and width (375, 768, 1024 or 1440). Returns a JPEG. |
 | /api/projects/{id}/status | GET | Recent signatures, choice types and revision-specific browser history |
 | /api/projects/{id}/monitor-key | GET | Retrieve a revision-specific upload credential |
 | /api/monitor/{id} | POST | Submit a bounded summary using the upload credential |

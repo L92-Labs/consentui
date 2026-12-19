@@ -5,7 +5,7 @@ const newKey = () =>
     v.toString(16).padStart(2, "0"),
   ).join("");
 const projectPath =
-  /^\/api\/projects\/[a-f0-9-]{36}(?:\/(history|status|receipts|draft))?$/;
+  /^\/api\/projects\/[a-f0-9-]{36}(?:\/(history|status|receipts|draft|snapshot))?$/;
 
 function memberAllowed(role, path, method) {
   if (path === "/api/overview") return method === "GET";
@@ -13,6 +13,7 @@ function memberAllowed(role, path, method) {
     return method === "GET" || (role === "editor" && method === "POST");
   const project = projectPath.exec(path);
   if (!project) return false;
+  if (project[1] === "snapshot") return method === "POST";
   if (method === "GET") return true;
   if (role !== "editor") return false;
   if (project[1] === "draft") return method === "PUT" || method === "DELETE";

@@ -1,3 +1,4 @@
+import puppeteer from "@cloudflare/puppeteer";
 import { expireReceipts } from "./retention.mjs";
 import { refreshReports } from "./reports.mjs";
 import { api } from "./api.mjs";
@@ -30,6 +31,15 @@ export default {
       ["/api/regions", "/api/bulletins"].includes(path)
     )
       ctx.waitUntil(refreshReports(env, path.slice(5)));
+    if (path.endsWith("/snapshot") && env.BROWSER) {
+      return api(req, {
+        ...env,
+        launchBrowser: (hostname) =>
+          puppeteer.launch(env.BROWSER, {
+            guardrails: { allowedDomains: [hostname] },
+          }),
+      });
+    }
     return api(req, env);
   },
   async scheduled(event, env) {
