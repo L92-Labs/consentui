@@ -580,3 +580,46 @@ test("silent phone, late defaults, denied acceptance and marketing requests cann
   await expect(page.locator('[data-device="phone"] .cr-devpts')).toContainText("—");
   await expect(page.locator("#scan-score")).toHaveAttribute("data-coverage", "50");
 });
+
+test("First-load evidence separates shared cookies, resource requests and denied pings", async ({ page }) => {
+  const result = structuredClone(SCAN);
+  result.profile = { id: "default", locale: "en-US", label: "Browser default", timezoneId: "UTC", gpc: false };
+  result.suggestions.vendors = ["Matomo Cloud", "Piwik PRO", "Google Fonts", "Google Ads", "PostHog"]
+    .map(name => ({ name, purpose: name === "Google Fonts" ? "review" : "analytics" }));
+  result.suggestions.cookies = [{ name: "_pk_id.", vendor: "Matomo Cloud", purpose: "analytics" }];
+  const events = [100, 150, 200, 210, 230].map(t => ({
+    t, kind: "request", basis: "observed", vendor: "Google Fonts", outcome: "delivered",
+  }));
+  result.results = ["initial", "reject", "accept", "withdraw", "partial", "mobile", "mobile-reject", "mobile-accept", "mobile-withdraw", "mobile-partial"]
+    .map(scenario => ({
+      scenario, observed: ["initial", "mobile"].includes(scenario),
+      requests: [], storage: [], google: {}, hits: [],
+    }));
+  Object.assign(result.results[0], {
+    requests: ["Google Fonts", "Google Ads", "Piwik PRO"],
+    storage: ["Matomo Cloud", "PostHog"],
+    hits: Array(4).fill({ gcs: "G100" }),
+    replay: { version: 1, mode: "simulation", events },
+  });
+  result.results[5].requests = ["Google Fonts"];
+  await mockApi(page, { config: {}, result });
+  await open(page);
+  await page.fill("#scan-url", result.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-origin")).toHaveText(result.origin);
+  await expect(page.locator("#scan-score")).toHaveAttribute("data-score", "none");
+  await expect(page.locator("#scan-score")).not.toContainText("/100");
+  await expect(page.locator("#scan-recs")).toContainText("G100");
+  await expect(page.locator("#scan-recs")).not.toContainText("Phone · The scanner did not capture");
+  await expect(page.locator("#scan-results")).not.toContainText("Deny every signal by default");
+  await expect(page.locator("#scan-suggestions")).not.toContainText("Matomo Cloud");
+  const desktop = page.locator('[data-scenario="initial"]');
+  await expect(desktop).toContainText("Matomo or Piwik PRO");
+  await expect(desktop).toContainText("analytics denied) ×4");
+  const replay = page.locator(".cr-replay:visible");
+  await expect(replay.locator(".cr-event-row")).toHaveText([/Google Fonts ×5/]);
+  await replay.locator(".cr-event-row").click();
+  await expect(replay).toContainText("100, 150, 200, 210, 230");
+  await expect(page.locator(".cr-fix").filter({ hasText: "Test the action manually" })).toHaveCount(1);
+});

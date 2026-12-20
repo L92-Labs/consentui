@@ -296,7 +296,7 @@ export async function inspectSite(
               gcd = u.searchParams.get("gcd");
             if (
               hits.length < 12 &&
-              vendor?.startsWith("Google") &&
+              ["Google Analytics", "Google Ads", "Google Tag Manager"].includes(vendor) &&
               (/^G1[01-]{2}$/.test(gcs) || /^[0-9a-z]{5,32}$/i.test(gcd))
             ) {
               hits.push({
@@ -350,6 +350,13 @@ export async function inspectSite(
           timeout: 15000,
         });
         await page.waitForTimeout(1400);
+        // Let late CMPs mount before recording first-load evidence. Waiting
+        // inside click() would misattribute pre-choice requests to the action.
+        if (choice === "reject" || choice === "accept") {
+          await page.locator(controls[choice]).filter({ visible: true }).first()
+            .waitFor({ state: "visible", timeout: 1600 })
+            .catch(error => { if (error.name !== "TimeoutError") throw error; });
+        }
         let scrollCheck;
         if (scroll && (!choice || choice === "reject")) {
           const before = new Set(names);

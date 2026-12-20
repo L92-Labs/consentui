@@ -27,7 +27,7 @@
     return isPhone(scn) ? (s === "withdraw" ? "mobile-accept" : "mobile") : s === "withdraw" ? "accept" : "initial";
   };
   const isEarly = (scn) => scn === "initial" || scn === "mobile";
-  const signal = (r, k) => r?.google?.update?.[k] || r?.google?.default?.[k] || "not set";
+  const signal = (r, k) => r?.google?.update?.[k] || r?.google?.default?.[k] || "not observed";
   // Partial choice = analytics only. Anything else granted or stored is outside the visitor's choice.
   function outsidePartial(row, vendorPurpose) {
     const signals = SIGNALS.filter((k) => k !== "analytics_storage" && signal(row, k) === "granted");
@@ -87,7 +87,8 @@
     }
     const parts = [];
     for (const [k, label] of Object.entries(RSTORES)) {
-      const add = strings(e.added?.[k]), rem = strings(e.removed?.[k]);
+      const labelVendor = v => v === "Matomo Cloud" ? "Matomo or Piwik PRO" : v;
+      const add = strings(e.added?.[k]).map(labelVendor), rem = strings(e.removed?.[k]).map(labelVendor);
       const n = Number.isInteger(e.unrecognized?.[k]) ? e.unrecognized[k] : 0;
       if (add.length) parts.push(label + " +" + add.join(", +"));
       if (rem.length) parts.push(label + " −" + rem.join(", −"));
@@ -100,12 +101,22 @@
     if (!data) return null;
     const hid = "cr-replay-" + ++uid;
     const list = el("ol", { class: "cr-replay-list", "aria-labelledby": hid });
-    const items = data.events.map((e, index) => {
+    // Preserve chronological boundaries and outcomes. Only collapse
+    // adjacent identical requests, retaining every timestamp on expansion.
+    const groups = [];
+    data.events.forEach((e, index) => {
+      const last = groups.at(-1);
+      if (e.kind === "request" && last?.e.kind === e.kind &&
+          last.e.vendor === e.vendor && last.e.outcome === e.outcome && last.e.basis === e.basis)
+        last.times.push(e.t);
+      else groups.push({ e, index, times: [e.t] });
+    });
+    const items = groups.map(({ e, index, times }) => {
       const [what, detail, tone] = replayLine(e);
       const li = el("li", { class: "cr-replay-item is-" + e.kind + " tone-" + tone, "data-kind": e.kind },
         el("span", { class: "cr-replay-t" }, "+" + (e.t / 1000).toFixed(1) + " s"),
         el("span", { class: "cr-replay-kind" }, RKINDS[e.kind]),
-        el("span", { class: "cr-replay-what" }, what, detail ? el("span", { class: "cr-replay-detail" }, " — " + detail) : null),
+        el("span", { class: "cr-replay-what" }, what, times.length > 1 ? " ×" + times.length : null, detail ? el("span", { class: "cr-replay-detail" }, " — " + detail) : null),
         el("span", { class: "cr-replay-basis is-" + e.basis }, RBASIS[e.basis]));
       const row = el("summary", { class: "cr-event-row" }, ...li.childNodes);
       const details = el("details", {}, row);
@@ -119,6 +130,7 @@
         const context = el("div", { class: "cr-event-context" },
           el("strong", {}, "Same step · " + (RACTIONS[phase[0].action] || "Visit start")),
           el("p", {}, "Events grouped by time. The action may not have caused them."));
+        if (times.length > 1) context.append(el("p", {}, "Request times (ms) · " + times.join(", ")));
         for (const kind of ["request", "signal", "storage"]) {
           const values = new Set(phase.filter(x => x.kind === kind).map(x => {
             const [name, info] = replayLine(x);
@@ -141,7 +153,7 @@
         const on = b.getAttribute("aria-pressed") !== "true";
         b.setAttribute("aria-pressed", String(on));
         items.forEach((li) => { if (li.dataset.kind === kind) li.hidden = !on; });
-        status.textContent = items.filter((li) => !li.hidden).length + " of " + items.length + " events shown";
+        status.textContent = items.filter((li) => !li.hidden).length + " of " + items.length + " rows shown";
       });
       filters.append(b);
     }
@@ -172,6 +184,12 @@
       "</script>",
       "<!-- then load gtag.js or Tag Manager -->",
     ].join("\n");
+    if (rec.kind === "verify-default")
+      return {
+        title: "Verify the initial consent state",
+        steps: ["Check the earliest consent event in Tag Assistant.", "Confirm the four defaults before changing your setup. A command may be invisible to this replay."],
+        pass: "Confirm the defaults apply before tags run.",
+      };
     if (rec.kind === "default")
       return {
         title: "Deny every signal by default, before any Google tag",
@@ -238,7 +256,7 @@
   function analytics(r) {
     if (!r.observed) return "—";
     const g = r.google || {};
-    return g.update?.analytics_storage || g.default?.analytics_storage || "not set";
+    return g.update?.analytics_storage || g.default?.analytics_storage || "not observed";
   }
 
   function comparison(row, by, vendorPurpose) {
@@ -318,7 +336,7 @@
     }
   };
   function recognized(results) {
-    return results.some((r) => r?.observed && (strings(r.requests).length || strings(r.storage).length ||
+    return results.some((r) => r?.observed && (strings(r.requests).some(v => v !== "Google Fonts" && v !== "Google Maps") || strings(r.storage).length || r.hits?.length ||
       SIGNALS.some((k) => r.google?.default?.[k] || r.google?.update?.[k])));
   }
   function scoreOf(by, recs, results) {
@@ -347,7 +365,7 @@
   }
   function band(score) {
     if (!score.scored) return ["none", "Not scored", "No recognized services, requests, storage or consent signals were observed, so no score is given."];
-    if (score.coverage < 100) return ["partial", "Partial evidence", "Only " + score.coverage + "% of the rubric was observed. Unobserved checks earn 0 points, so the score is a floor, not a verdict."];
+    if (score.coverage < 100) return ["partial", "Partial evidence", "The score is withheld until all five checks on both devices have evidence. Coverage weights each check by its point value."];
     if (score.total >= 90) return ["strong", "Strong", "Every check was observed and few findings were flagged."];
     if (score.total >= 70) return ["fair", "Fair", "Every check was observed. Some findings need review."];
     return ["weak", "Weak", "Every check was observed. Several findings need review."];
@@ -476,6 +494,7 @@
     const vendors = (Array.isArray(data.suggestions?.vendors) ? data.suggestions.vendors : []).filter((v) => v && typeof v.name === "string");
     const cookies = (Array.isArray(data.suggestions?.cookies) ? data.suggestions.cookies : []).filter((c) => c && typeof c.name === "string");
     const vendorPurpose = Object.fromEntries(vendors.map((v) => [v.name, v.purpose]));
+    vendorPurpose["Matomo or Piwik PRO"] = "analytics";
     const profile = profileOf(data);
     const has = (k) => Boolean(by[k]);
     const rowState = (row) => {
@@ -547,6 +566,7 @@
 
     // ---------- technical score ----------
     const score = scoreOf(by, recs, results, vendors);
+    const complete = score.coverage === 100;
     const [bandKey, bandName, bandText] = band(score);
     const origin = originOf(data.origin);
     const pkey = comparisonKey(data, profile);
@@ -555,14 +575,14 @@
       el("article", { class: "cr-dev", "data-device": d.device, "aria-labelledby": id + "-dev-" + d.device },
         el("header", { class: "cr-devhead" },
           el("h5", { id: id + "-dev-" + d.device }, d.name, d.device === "phone" ? el("span", { class: "cr-devsub" }, " 390 × 844") : null),
-          el("span", { class: "cr-devpts" }, el("b", null, pts(d.points)), "/100")),
+          el("span", { class: "cr-devpts" }, d.coverage === 100 ? pts(d.points) + "/100" : "—")),
         el("p", { class: "cr-devcov" }, "Evidence coverage " + d.coverage + "% · " + d.observed + " of " + RUBRIC.length + " checks observed"),
         el("div", { class: "cr-bar", "aria-hidden": "true" }, el("span", { class: "cr-bar-fill cr-w" + Math.round(d.coverage / 5) * 5 })),
         el("ul", { class: "cr-checks" }, d.checks.map((c) =>
           el("li", { class: "cr-check is-" + c.status, "data-check": c.key },
             el("span", { class: "cr-checklabel" }, c.label),
             el("span", { class: "cr-checkstate" }, STATUS[c.status] + (c.reviews > 1 ? " (" + c.reviews + ")" : c.reviews === 1 ? " (1)" : "")),
-            el("span", { class: "cr-checkpts" }, (score.scored ? c.points : 0) + "/" + c.weight)))),
+            el("span", { class: "cr-checkpts" }, ["pass", "review"].includes(c.status) ? c.points + "/" + c.weight : "—")))),
       ));
     const compareOut = el("div", { class: "cr-compare", id: "scan-compare", hidden: true });
     const compareMsg = el("p", { class: "cr-comparemsg", id: "scan-compare-status", role: "status", "aria-live": "polite" });
@@ -599,11 +619,11 @@
     }
     const scoreSec = el(
       "section",
-      { class: "cr-sec cr-score is-" + bandKey, id: "scan-score", "aria-labelledby": id + "-h-score", "data-score": score.scored ? String(score.total) : "none", "data-coverage": String(score.coverage) },
+      { class: "cr-sec cr-score is-" + bandKey, id: "scan-score", "aria-labelledby": id + "-h-score", "data-score": complete ? String(score.total) : "none", "data-coverage": String(score.coverage) },
       el("h4", { id: id + "-h-score" }, "Technical score"),
       el("div", { class: "cr-scorehead" },
-        el("div", { class: "cr-gauge", role: "img", "aria-label": score.scored ? "Technical score " + score.total + " out of 100, evidence coverage " + score.coverage + "%" : "Not scored, evidence coverage " + score.coverage + "%" },
-          el("b", { class: "cr-gnum" }, pts(score.total)), el("span", { class: "cr-gmax" }, "/100")),
+        el("div", { class: "cr-gauge", role: "img", "aria-label": complete ? "Technical score " + score.total + " out of 100, evidence coverage " + score.coverage + "%" : "Not scored, evidence coverage " + score.coverage + "%" },
+          el("b", { class: "cr-gnum" }, complete ? pts(score.total) : "—"), complete ? el("span", { class: "cr-gmax" }, "/100") : null),
         el("div", { class: "cr-scoretext" },
           el("p", null, el("span", { class: "cr-tag cr-band" }, bandName), el("span", { class: "cr-tag cr-cov" }, "Evidence coverage " + score.coverage + "%")),
           el("p", { class: "cr-sub" }, bandText),
@@ -614,8 +634,8 @@
         el("ul", null,
           RUBRIC.map(([, w, label]) => el("li", null, label + ": " + w + " points per device.")),
           el("li", null, "A check with one review finding earns half its points. Two or more earn none."),
-          el("li", null, "A check that was not tested, or whose choice the scanner could not make, earns 0 and counts against coverage."),
-          el("li", null, "The total averages desktop and phone. A device without recognized evidence contributes zero. If both lack evidence, there is no score."))),
+          el("li", null, "Unobserved checks reduce coverage. They are not failed checks."),
+          el("li", null, "The total averages two complete device scores. Partial baselines compare coverage without a total."))),
       el("div", { class: "cr-row cr-scoretools" }, tools),
       compareMsg,
       compareOut,
@@ -633,9 +653,9 @@
       return [
         el("h5", null, "Before and after"),
         el("dl", { class: "cr-cmp" },
-          el("div", null, el("dt", null, "Score"), el("dd", { id: "scan-compare-score" }, pts(base.total) + " → " + pts(now.total) + delta(base.total, now.total))),
+          el("div", null, el("dt", null, "Score"), el("dd", { id: "scan-compare-score" }, base.coverage < 100 || now.coverage < 100 ? "Incomplete" : pts(base.total) + " → " + pts(now.total) + delta(base.total, now.total))),
           el("div", null, el("dt", null, "Coverage"), el("dd", null, base.coverage + "% → " + now.coverage + "%" + delta(base.coverage, now.coverage))),
-          now.devices.map((d, i) => el("div", null, el("dt", null, d.name), el("dd", null, pts(base.devices[i].points) + " → " + pts(d.points) + delta(base.devices[i].points, d.points))))),
+          now.devices.map((d, i) => el("div", null, el("dt", null, d.name), el("dd", null, base.devices[i].coverage < 100 || d.coverage < 100 ? "Incomplete" : pts(base.devices[i].points) + " → " + pts(d.points) + delta(base.devices[i].points, d.points))))),
         changes.length ? el("ul", { class: "cr-cmpchanges" }, changes.map((t) => el("li", null, t))) : el("p", { class: "cr-sub" }, "No rubric check changed."),
       ];
     }
@@ -651,9 +671,18 @@
       const scn = r.scenario;
       const fix = r.level === "review" || r.level === "incomplete" ? fixFor(r, by, vendorPurpose) : null;
       const label = r.level === "review" ? "F" + ++n : null;
-      if (fix) fixes.push({ ...fix, label, level: r.level, scn, fid: id + "-fix-" + fixes.length });
+      let target;
+      if (fix) {
+        const key = JSON.stringify(fix);
+        target = fixes.find(item => item.key === key);
+        if (!target) {
+          target = { ...fix, key, label, level: r.level, scenarios: [], fid: id + "-fix-" + fixes.length };
+          fixes.push(target);
+        } else if (label) target.label += ", " + label;
+        if (scn && by[scn] && !target.scenarios.includes(scn)) target.scenarios.push(scn);
+      }
       const actions = [];
-      if (fix) actions.push(el("a", { class: "cr-btn cr-btn-pri", href: "#" + fixes[fixes.length - 1].fid }, "See fix"));
+      if (fix) actions.push(el("a", { class: "cr-btn cr-btn-pri", href: "#" + target.fid }, "See fix"));
       if (scn && by[scn]) {
         const b = el("button", { type: "button", class: "cr-btn" }, "Open scenario");
         b.addEventListener("click", () => select(scn, true));
@@ -780,9 +809,9 @@
                 );
                 actions.push(b, msg);
               }
-              if (f.scn && by[f.scn]) {
-                const b = el("button", { type: "button", class: "cr-btn cr-btn-ghost" }, "View scenario");
-                b.addEventListener("click", () => select(f.scn, true));
+              for (const key of f.scenarios) {
+                const b = el("button", { type: "button", class: "cr-btn cr-btn-ghost" }, f.scenarios.length === 1 ? "View scenario" : NAMES[key][0]);
+                b.addEventListener("click", () => select(key, true));
                 actions.push(b);
               }
               return el(

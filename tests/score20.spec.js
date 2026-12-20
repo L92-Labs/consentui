@@ -71,13 +71,13 @@ test("Score: full clean evidence earns 100 with full coverage and keeps existing
   expect(outside).toEqual([]);
 });
 
-test("Score: findings, unsupported choices and missing phone lower outcome and coverage separately", async ({ page }) => {
+test("Score: missing phone and unsupported choices withhold the total but preserve observed checks", async ({ page }) => {
   await open(page);
   const recs = [{ level: "review", text: "Storage before choice", scenario: "initial", kind: "storage" }];
   await show(page, scan({ keys: KEYS.slice(0, 5), unobserved: ["withdraw"] }), recs);
   const s = page.locator("#scan-score");
-  // Desktop: 15 (initial, half) + 25 + 10 + 0 (withdraw unobserved) + 15 = 65; phone not tested = 0 → mean 32.5, rounded to 33.
-  await expect(s).toHaveAttribute("data-score", "33");
+  await expect(s).toHaveAttribute("data-score", "none");
+  await expect(s.locator(".cr-gauge")).not.toContainText("/100");
   // Desktop coverage 80, phone 0 → 40.
   await expect(s).toHaveAttribute("data-coverage", "40");
   await expect(s).toContainText("Partial evidence");
