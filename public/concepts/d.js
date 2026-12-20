@@ -92,6 +92,7 @@
   }
   function openK() { lastFocus = document.activeElement; $("#cmdk").hidden = false; scrim.hidden = false; kq.value = ""; kSel = 0; renderK(); kq.focus(); }
   function closeK() { if ($("#cmdk").hidden) return; $("#cmdk").hidden = true; scrim.hidden = !side.classList.contains("open"); if (lastFocus) lastFocus.focus(); }
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) $("#openk kbd").textContent = "Cmd K";
   $("#openk").addEventListener("click", openK);
   kq.addEventListener("input", () => { kSel = 0; renderK(); });
   kq.addEventListener("keydown", (e) => {
