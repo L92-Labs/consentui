@@ -3,7 +3,14 @@
 // device styles, preference styles, safe part styles and design presets.
 // Everything is stored in the brand (design.v3()), so saved configs, undo,
 // drafts and the visitor SDK all see the same design. See BUILDER.md.
-import { auditBrand, safeCss, safeDeclarations, validBrand } from "./index.js";
+import {
+  auditBrand,
+  contrastWithWhite,
+  safeCss,
+  safeDeclarations,
+  textContrast,
+  validBrand,
+} from "./index.js";
 const $ = (id) => document.getElementById(id);
 const base = ["heading", "message", "policy"];
 const names = {
@@ -67,6 +74,152 @@ export function parseDecls(text) {
       return { error: prop + ": " + decls[prop] + " is not allowed" };
   }
   return { decls };
+}
+// ---------- Palette from a site screenshot (design tools v2) ----------
+// Everything runs in this tab: the file is decoded with createImageBitmap,
+// sampled on a small canvas and dropped. Nothing is uploaded or stored.
+const hex = (r, g, b) =>
+  "#" + [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, "0")).join("");
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function hsl([r, g, b]) {
+  (r /= 255), (g /= 255), (b /= 255);
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b),
+    l = (max + min) / 2,
+    d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h =
+    max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function fromHsl([h, s, l]) {
+  const c = (1 - Math.abs(2 * l - 1)) * s,
+    x = c * (1 - Math.abs(((h / 60) % 2) - 1)),
+    m = l - c / 2;
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return hex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+}
+/** Dominant colors of RGBA pixels: [{ hex, share, sat, light }], largest first. */
+export function extractColors(data, max = 8) {
+  const buckets = new Map();
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+    const b = buckets.get(key) ?? [0, 0, 0, 0];
+    b[0] += data[i];
+    b[1] += data[i + 1];
+    b[2] += data[i + 2];
+    b[3]++;
+    buckets.set(key, b);
+    total++;
+  }
+  const clusters = [];
+  for (const [r, g, b, n] of [...buckets.values()].sort((a, b) => b[3] - a[3])) {
+    const c = [r / n, g / n, b / n];
+    const near = clusters.find((k) => Math.hypot(k.c[0] - c[0], k.c[1] - c[1], k.c[2] - c[2]) < 36);
+    if (near) {
+      for (let j = 0; j < 3; j++) near.c[j] = (near.c[j] * near.n + c[j] * n) / (near.n + n);
+      near.n += n;
+    } else clusters.push({ c, n });
+  }
+  return clusters
+    .sort((a, b) => b.n - a.n)
+    .filter((k) => k.n / total >= 0.002)
+    .slice(0, max)
+    .map(({ c, n }) => {
+      const [, sat, light] = hsl(c);
+      return { hex: hex(...c), share: n / total, sat, light };
+    });
+}
+/** Darken a color, keeping its hue, until white text on it reaches 4.5:1. */
+export function accessibleAccent(h) {
+  const [hue, s, l0] = hsl(rgb(h));
+  let l = l0,
+    out = h;
+  while (contrastWithWhite(out) < 4.6 && l > 0) {
+    l = Math.max(0, l - 0.02);
+    out = fromHsl([hue, s, l]);
+  }
+  return out;
+}
+// A dark surface has more contrast with white than with black.
+const isDark = (h) => contrastWithWhite(h) > textContrast(h, "#000000");
+function legibleInk(surface, ink) {
+  const target = isDark(surface) ? [255, 255, 255] : [12, 12, 14];
+  let c = rgb(ink),
+    out = ink;
+  for (let t = 0.1; textContrast(surface, out) < 7 && t <= 1.001; t += 0.1)
+    out = hex(...c.map((v, i) => v + (target[i] - v) * t));
+  return out;
+}
+/** Up to 4 accessible palettes ({ accent, source, surface, ink, ratios }). */
+export function suggestPalettes(colors) {
+  if (!colors.length) return [];
+  const surfaceColor = colors.find((c) => c.sat < 0.2 && c.share >= 0.1) ?? colors[0];
+  const surface = surfaceColor.hex;
+  const inkPick = colors
+    .filter((c) => c !== surfaceColor)
+    .sort((a, b) => textContrast(surface, b.hex) - textContrast(surface, a.hex))[0];
+  const fallbackInk = isDark(surface) ? "#f4f4f6" : "#16161a";
+  const ink = legibleInk(
+    surface,
+    inkPick && textContrast(surface, inkPick.hex) >= 3 ? inkPick.hex : fallbackInk,
+  );
+  const picks = [];
+  const hues = [];
+  const candidates = colors
+    .filter((c) => c !== surfaceColor && c.sat >= 0.25 && c.light > 0.08 && c.light < 0.92)
+    .sort((a, b) => b.share * (0.5 + b.sat) - a.share * (0.5 + a.sat));
+  for (const c of candidates) {
+    const hue = hsl(rgb(c.hex))[0];
+    if (hues.some((h) => Math.min(Math.abs(h - hue), 360 - Math.abs(h - hue)) < 24)) continue;
+    hues.push(hue);
+    picks.push(c.hex);
+    if (picks.length === 4) break;
+  }
+  if (!picks.length)
+    picks.push(
+      [...colors].sort((a, b) => a.light - b.light).find((c) => c !== surfaceColor)?.hex ?? ink,
+    );
+  const seen = new Set();
+  return picks
+    .map((source) => {
+      const accent = accessibleAccent(source);
+      return {
+        accent,
+        source,
+        adjusted: accent !== source,
+        surface,
+        ink,
+        theme: isDark(surface) ? "dark" : "light",
+        ratios: { accent: contrastWithWhite(accent), text: textContrast(surface, ink) },
+      };
+    })
+    .filter((p) => !seen.has(p.accent) && seen.add(p.accent));
+}
+/** Decode and sample an image File or Blob in this tab. Returns colors + canvas. */
+export async function readScreenshot(file, side = 160) {
+  if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type))
+    throw Error("Choose a PNG, JPEG, WebP or GIF screenshot");
+  if (file.size > 20 * 1024 * 1024) throw Error("Choose a screenshot under 20 MB");
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw Error("This browser cannot read that image");
+  }
+  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return { colors: extractColors(data), canvas };
 }
 export function builder3({ design, changed, form }) {
   if (!design?.v3 || $("builder3")) return null;
@@ -284,6 +437,179 @@ export function builder3({ design, changed, form }) {
     say("Logo added");
   });
   $("logo")?.addEventListener("input", () => setTimeout(paintComp));
+
+  // ---------- Palette from a screenshot (local only) ----------
+  const shot = el("input", {
+    type: "file",
+    id: "b3Shot",
+    className: "b3-file",
+    accept: "image/png,image/jpeg,image/webp,image/gif",
+  });
+  shot.setAttribute("aria-describedby", "b3ShotHelp");
+  const zone = el(
+    "label",
+    { className: "b3-drop", id: "b3Drop" },
+    el("strong", { textContent: "Choose a site screenshot" }),
+    el("span", { textContent: "or drop or paste one here" }),
+    shot,
+  );
+  const shotHelp = el("p", {
+    className: "hint b3-msg",
+    id: "b3ShotHelp",
+    textContent:
+      "Read in this browser only. The image is never uploaded, saved or sent.",
+  });
+  const shotView = el("figure", { className: "b3-shot", hidden: true });
+  const found = el("ul", { className: "b3-found", id: "b3Found" });
+  found.setAttribute("aria-label", "Main colors in the screenshot");
+  const palList = el("ul", { className: "b3-palette", id: "b3Palette" });
+  palList.setAttribute("aria-label", "Accessible palette suggestions");
+  const clearShot = el("button", {
+    type: "button",
+    id: "b3ClearShot",
+    textContent: "Clear screenshot",
+    hidden: true,
+  });
+  const swatch = (color, label) => {
+    const s = el("span", { className: "b3-sw", title: label + " " + color });
+    s.style.setProperty("background-color", color);
+    s.setAttribute("aria-hidden", "true");
+    return s;
+  };
+  function setField(id, value) {
+    const input = $(id);
+    if (!input) return;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function usePalette(p, all) {
+    let b;
+    try {
+      b = design.brand();
+    } catch {
+      b = {};
+    }
+    const next = all
+      ? { ...b, accent: p.accent, surface: p.surface, ink: p.ink }
+      : { ...b, accent: p.accent };
+    if (!validBrand(next)) return say("That palette fails a contrast check");
+    if (all) {
+      setField("surface", p.surface);
+      setField("ink", p.ink);
+    }
+    setField("accent", p.accent);
+    say(
+      all
+        ? "Palette applied: accent " + p.accent + ", background " + p.surface + ", text " + p.ink
+        : "Accent " + p.accent + " applied",
+    );
+  }
+  function paintShot(colors, canvas) {
+    canvas.setAttribute("aria-hidden", "true");
+    shotView.replaceChildren(
+      canvas,
+      el("figcaption", {
+        className: "hint b3-msg",
+        textContent: "Sampled at " + canvas.width + " × " + canvas.height + " px in this tab",
+      }),
+    );
+    shotView.hidden = clearShot.hidden = false;
+    found.replaceChildren(
+      ...colors.map((c) => {
+        const li = el("li", {}, swatch(c.hex, "Color"));
+        li.append(el("span", { textContent: c.hex + " · " + Math.max(1, Math.round(c.share * 100)) + "%" }));
+        li.dataset.hex = c.hex;
+        return li;
+      }),
+    );
+    const palettes = suggestPalettes(colors);
+    palList.replaceChildren(
+      ...palettes.map((p, i) => {
+        const li = el("li", { className: "b3-pal" });
+        li.dataset.accent = p.accent;
+        li.dataset.surface = p.surface;
+        li.dataset.ink = p.ink;
+        const text = el(
+          "span",
+          { className: "b3-pal-text" },
+          el("b", { textContent: "Accent " + p.accent }),
+          el("small", {
+            textContent:
+              "Buttons " + p.ratios.accent.toFixed(1) + ":1 · text " + p.ratios.text.toFixed(1) + ":1" +
+              (p.adjusted ? " · darkened from " + p.source + " to reach 4.5:1" : ""),
+          }),
+        );
+        const one = el("button", { type: "button", textContent: "Use accent" });
+        one.setAttribute("aria-label", "Use accent " + p.accent + " (suggestion " + (i + 1) + ")");
+        one.onclick = () => usePalette(p, false);
+        const all = el("button", { type: "button", textContent: "Use all" });
+        all.setAttribute(
+          "aria-label",
+          "Use accent " + p.accent + ", background " + p.surface + " and text " + p.ink + " (suggestion " + (i + 1) + ")",
+        );
+        all.onclick = () => usePalette(p, true);
+        li.append(
+          el("span", { className: "b3-sws" }, swatch(p.accent, "Accent"), swatch(p.surface, "Background"), swatch(p.ink, "Text")),
+          text,
+          el("span", { className: "b3-pal-act" }, one, all),
+        );
+        return li;
+      }),
+    );
+    say(
+      palettes.length
+        ? palettes.length + " accessible palettes suggested from the screenshot"
+        : "No usable colors found in that screenshot",
+    );
+  }
+  let shotJob = 0;
+  async function analyse(file) {
+    if (!file) return;
+    const job = ++shotJob;
+    shotHelp.textContent = "Reading the screenshot in this browser…";
+    try {
+      const { colors, canvas } = await readScreenshot(file);
+      if (job !== shotJob) return;
+      paintShot(colors, canvas);
+      shotHelp.textContent =
+        "Read in this browser only. The image is never uploaded, saved or sent.";
+    } catch (e) {
+      if (job !== shotJob) return;
+      shotHelp.textContent = e.message + ". Nothing was uploaded.";
+      say(e.message);
+    }
+  }
+  shot.addEventListener("change", () => {
+    const file = shot.files[0];
+    shot.value = "";
+    analyse(file);
+  });
+  zone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zone.classList.add("over");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("over");
+    analyse([...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith("image/")));
+  });
+  zone.addEventListener("paste", (e) => {
+    const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+    if (!file) return;
+    e.preventDefault();
+    analyse(file);
+  });
+  clearShot.onclick = () => {
+    shotJob++;
+    shotView.replaceChildren();
+    shotView.hidden = clearShot.hidden = true;
+    found.replaceChildren();
+    palList.replaceChildren();
+    say("Screenshot cleared");
+    shot.focus();
+  };
 
   // ---------- Device styles ----------
   const deviceTabs = el("div", { className: "b3-seg", role: "radiogroup" });
@@ -531,6 +857,7 @@ export function builder3({ design, changed, form }) {
     el("div", { className: "b3-body" },
       section("Composition", el("p", { className: "hint", textContent: "Drag blocks, or focus one and press Alt+↑/↓." }), comp),
       section("Brand assets", row("Font family", family), fontList, row("Font file", fontSrc), row("Fallback", fallback), fontMsg, row("Illustration", art), artPath, row("Logo gallery", logos)),
+      section("Palette from screenshot", zone, shotHelp, shotView, found, palList, clearShot),
       section("Device styles", deviceTabs, row("Layout", dLayout), row("Corners", dRadius), row("Text size", dSize), row("Width", dWidth), row("Margin", dMargin), row("Spacing", dSpacing), row("Alignment", dAlign), check("Hide illustration", dHide)),
       section("Preferences", row("Control", pControl), check("Card rows", pCards), row("Columns", pCols)),
       section("Element styles (safe CSS)", row("Element", part), css, cssMsg),

@@ -12,7 +12,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 
 [Visual builder](BUILDER.md) · [International QA](INTERNATIONAL.md) · [Monitoring](MONITORING.md) · [Tracker coverage and gaps](COVERAGE.md) · [Release checks](PRODUCTION.md)
 
-**1.9.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**2.0.0-alpha.1** · [Alpha guide](V2.md) · MIT · [L92 Labs](https://github.com/L92-Labs)
 [Compare editions](https://consentui-beta.loiu92.workers.dev/editions) · [Use an existing CMP](TCF.md#using-a-clients-existing-cmp-in-15) · [Agency setup](AGENCY.md)
 
 [Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-19)
@@ -42,9 +42,9 @@ Open the [configuration playground](https://consentui-beta.loiu92.workers.dev/do
 
 ## Install from source
 
-Download the [1.9.0 SDK and CLI archive](https://consentui-beta.loiu92.workers.dev/downloads/consentui-1.9.0.tgz) or build it locally.
+For the stable release, download the [1.9.0 SDK and CLI archive](https://consentui-beta.loiu92.workers.dev/downloads/consentui-1.9.0.tgz) or build it locally.
 
-Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.9.0.tgz`. No npm release or hosted service required.
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-2.0.0-alpha.1.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 

@@ -527,3 +527,43 @@ test("phone partial consent and withdrawal use their own market and baseline", a
   await expect(page.locator('[data-key="partial"]')).not.toContainText("Review");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });
+
+test("hosted evidence separates command order and first-party hints from delivery", async ({ page }) => {
+  const result = structuredClone(SCAN);
+  result.results[0].evidence = { commands: ["config","default","update"], unknownHosts: 2, firstParty: ["Google measurement"] };
+  await mockApi(page, { config: {}, result });
+  await open(page);
+  await page.fill("#scan-url", result.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-origin")).toHaveText(result.origin);
+  await page.locator('[data-key="initial"]').click();
+  await page.locator(".check-order summary").click();
+  await expect(page.locator(".check-order li")).toHaveText(["config", "default", "update"]);
+  await expect(page.locator("#scan-recs")).toContainText("initialization order");
+  await expect(page.locator(".scenario:visible")).toContainText("Unclassified external hosts · 2");
+  await expect(page.locator(".scenario:visible")).toContainText("cannot confirm downstream delivery");
+});
+
+test("silent phone, late defaults, denied acceptance and marketing requests cannot earn a perfect score", async ({ page }) => {
+  const result = structuredClone(SCAN);
+  result.profile = { id:"default", locale:"en-US", label:"Browser default", timezoneId:"UTC", gpc:false };
+  result.suggestions.vendors = [{ name:"Meta Pixel", purpose:"marketing" }];
+  result.results = ["initial","accept","reject","partial","withdraw","mobile","mobile-accept","mobile-reject","mobile-withdraw","mobile-partial"].map(scenario => ({
+    scenario, observed: true, requests: scenario === "reject" ? ["Meta Pixel"] : [], storage: [], hits: [],
+    google: scenario.startsWith("mobile") ? {} : { default:{ analytics_storage:"denied", ad_storage:"denied", ad_user_data:"denied", ad_personalization:"denied" } },
+    evidence: { commands:[...Array(101).fill("event"), "default"] },
+  }));
+  result.results.find(r => r.scenario === "mobile").evidence.commands = [];
+  await mockApi(page, { config:{}, result });
+  await open(page);
+  await page.fill("#scan-url", result.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-origin")).toHaveText(result.origin);
+  await expect(page.locator("#scan-recs")).toContainText("initialization order");
+  await expect(page.locator("#scan-recs")).toContainText("no granted Consent Mode update");
+  await expect(page.locator("#scan-recs")).toContainText("Meta Pixel");
+  await expect(page.locator('[data-device="phone"] .cr-devpts')).toContainText("—");
+  await expect(page.locator("#scan-score")).toHaveAttribute("data-coverage", "50");
+});

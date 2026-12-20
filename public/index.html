@@ -51,22 +51,29 @@
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z" /></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
   </svg>
-  <a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#main" data-t="skip">Skip to content</a>
   <header class="topbar">
-    <b class="brand"
+    <a class="brand" id="brandHome" href="/home/"
       ><span class="mark" aria-hidden="true"
         ><svg class="i"><use href="#i-mark" /></svg></span
-      >ConsentUI</b
+      >ConsentUI</a
     >
-    <nav id="views" aria-label="Dashboard" hidden>
-      <button type="button" data-view="overview" id="overviewNav" aria-keyshortcuts="1">Overview</button
-      ><button type="button" data-view="projects" id="projectsNav" aria-keyshortcuts="2">Projects</button
-      ><button type="button" data-view="decisions" id="decisionsNav" aria-keyshortcuts="3">Decisions</button
-      ><button type="button" data-view="passkeys" id="passkeyNav" aria-keyshortcuts="4">Passkeys</button>
+    <nav id="siteNav" aria-label="ConsentUI" data-t-label="siteNav">
+      <a href="/home/" data-t="navProduct">Product</a
+      ><a href="/checker/" data-t="navChecker">Free checker</a
+      ><a href="/banners.html" data-t="navTemplates">Templates</a>
+    </nav>
+    <nav id="views" aria-label="Dashboard" data-t-label="viewsNav" hidden>
+      <button type="button" data-view="overview" id="overviewNav" aria-keyshortcuts="1" data-t="viewOverview">Overview</button
+      ><button type="button" data-view="projects" id="projectsNav" aria-keyshortcuts="2" data-t="viewProjects">Projects</button
+      ><button type="button" data-view="decisions" id="decisionsNav" aria-keyshortcuts="3" data-t="viewDecisions">Decisions</button
+      ><button type="button" data-view="passkeys" id="passkeyNav" aria-keyshortcuts="4" data-t="viewPasskeys">Passkeys</button>
     </nav>
     <div class="tools">
       <select hidden id="switchAccount" aria-label="Switch account workspace"></select>
-      <button
+      <button id="uiLang" class="icon-btn lang-btn" type="button" lang="fr" title="Afficher en français"
+        ><span class="lang-code">FR</span><span class="sr"> · Français</span></button
+      >      <button
         id="night"
         class="icon-btn"
         type="button"
@@ -76,23 +83,24 @@
       >
         <svg class="i sun" aria-hidden="true"><use href="#i-sun" /></svg
         ><svg class="i moon" aria-hidden="true"><use href="#i-moon" /></svg></button
-      ><button id="logout" class="ghost" hidden>Sign out</button>
+      ><button id="logout" class="ghost" hidden data-t="signOut">Sign out</button>
     </div>
   </header>
   <main id="main">
     <section id="welcome">
       <div class="intro">
-        <h1>One place for<br />privacy choices.</h1>
-        <p class="lede">
+        <p class="eyebrow" data-t="eyebrow">Consent management for websites</p>
+        <h1 data-t="welcomeTitle">One place for<br />privacy choices.</h1>
+        <p class="lede" id="welcomeLede" data-t="lede.individual">
           Publish notices, test regional rules and review signed consent records
           across your sites.
         </p>
         <div class="intro-cta">
-          <a href="/banners.html">Explore banner templates ↗</a>
+          <a href="/banners.html" data-t="ctaTemplates">Explore banner templates ↗</a>
           <button id="sample" type="button">
-            Explore a sample project<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg>
+            <span data-t="ctaSample">Explore a sample project</span><svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg>
           </button>
-          <p class="hint">
+          <p class="hint" data-t="ctaHint">
             No key needed. Try a banner and see how choices are recorded.
           </p>
         </div>
@@ -119,13 +127,13 @@
             </dl>
             <code>HMAC-SHA256 · 7f3a…c91e</code>
           </div>
-          <figcaption>Illustration of a notice and its signed receipt</figcaption>
+          <figcaption data-t="specimenCaption">Illustration of a notice and its signed receipt</figcaption>
         </figure>
       </div>
       <div class="card access">
         <div id="passkeys" hidden>
-          <h2>Start with a passkey</h2>
-          <p class="hint">
+          <h2 data-t="passkeyTitle">Start with a passkey</h2>
+          <p class="hint" data-t="passkeyHint">
             Use your device lock or password manager. No email required.
           </p>
           <button class="primary" id="signup" hidden>Create workspace</button>
@@ -152,18 +160,39 @@
           <button id="cancel">Cancel</button>
         </div>
         <form id="login">
-          <h2>Use a workspace key</h2>
+          <h2 data-t="keyTitle">Use a workspace key</h2>
           <label
-            >Workspace key<input
+            ><span data-t="keyLabel">Workspace key</span><input
               id="token"
               type="password"
               autocomplete="off"
               required
               placeholder="Enter your private access key"
           /></label>
-          <button class="primary">Open workspace →</button>
+          <button class="primary" data-t="keySubmit">Open workspace →</button>
         </form>
       </div>
+      <section class="onboard" aria-label="Get set up" data-t-label="onboardLabel">
+        <fieldset class="audience" id="audience">
+          <legend data-t="audienceLegend">Who are you setting up for?</legend>
+          <div class="audience-options">
+            <label
+              ><input type="radio" name="audience" value="individual" checked /><span
+                ><b data-t="audIndividual">My own sites</b><small data-t="audIndividualHint">A business, shop or blog</small></span
+              ></label
+            ><label
+              ><input type="radio" name="audience" value="agency" /><span
+                ><b data-t="audAgency">Client sites</b><small data-t="audAgencyHint">Agency or freelancer</small></span
+              ></label>
+          </div>
+        </fieldset>
+        <h2 class="sr" id="welcomeStepsTitle" data-t="stepsTitle">How it works</h2>
+        <ol class="welcome-steps" id="welcomeSteps" aria-labelledby="welcomeStepsTitle"></ol>
+        <nav class="intro-links" aria-label="Explore ConsentUI" data-t-label="exploreNav">
+          <a href="/home/" data-t="linkProduct">How ConsentUI works</a
+          ><a href="/checker/" data-t="linkChecker">Check a site for free</a>
+        </nav>
+      </section>
     </section>
     <p role="status" id="status"></p>
     <div id="app" hidden>
@@ -183,6 +212,19 @@
       <section id="overviewView" class="view" aria-labelledby="viewTitle" hidden>
         <p id="overviewMeta" class="meta"></p>
         <div id="overview"></div>
+        <section id="startGuide" class="start-guide" aria-labelledby="startGuideTitle" hidden>
+          <div class="sg-head">
+            <div>
+              <h2 id="startGuideTitle" data-t="guideTitle">Get started</h2>
+              <p class="hint" id="startGuideLede"></p>
+            </div>
+            <div class="sg-switch" role="group" aria-label="Workspace type" data-t-label="guideSwitch">
+              <button type="button" data-audience="individual" aria-pressed="true" data-t="audIndividual">My own sites</button
+              ><button type="button" data-audience="agency" aria-pressed="false" data-t="audAgency">Client sites</button>
+            </div>
+          </div>
+          <ol id="startSteps" class="sg-steps"></ol>
+        </section>
         <details class="panel" id="insightsPanel"><summary>Markets and analytics</summary><div id="insightsBody"></div></details>
         <details class="panel" id="operationsPanel" hidden><summary>Workspace usage and handoff</summary><div id="operationsBody"></div></details>
         <details class="panel" id="agency" hidden>
@@ -766,12 +808,12 @@
     </div>
   </main>
   <footer class="foot">
-    <label class="shortcut-pref" hidden><input type="checkbox" id="shortcuts" checked />Keyboard shortcuts</label>
-    <a href="/banners.html">Banner gallery</a><a href="/editions.html">Editions</a><a href="/status.html">Status</a
-    ><a href="https://consentui-beta.loiu92.workers.dev/docs/guide.html">Guide ↗</a
+    <label class="shortcut-pref" hidden><input type="checkbox" id="shortcuts" checked /><span data-t="footShortcuts">Keyboard shortcuts</span></label>
+    <a href="/home/" data-t="footHome">ConsentUI home</a><a href="/checker/" data-t="footChecker">Free checker</a
+    ><a href="/banners.html" data-t="footGallery">Banner gallery</a><a href="/editions.html" data-t="footEditions">Editions</a><a href="/status.html" data-t="footStatus">Status</a
+    ><a href="https://consentui-beta.loiu92.workers.dev/docs/guide.html" data-t="footGuide">Guide ↗</a
     ><a href="https://consentui-beta.loiu92.workers.dev/docs/">Playground ↗</a
-    ><a href="https://consentui-beta.loiu92.workers.dev/checker/">Free checker ↗</a
-    ><a href="https://consentui-beta.loiu92.workers.dev/docs/detectors.html">Detection directory ↗</a
+    ><a href="https://consentui-beta.loiu92.workers.dev/docs/detectors.html" data-t="footDetectors">Detection directory ↗</a
     ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a>
   </footer>
   <script type="module" src="/dashboard.js"></script>

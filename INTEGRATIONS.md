@@ -104,3 +104,80 @@ await forwardReceipt({
 The helper matches both payload and signature to a verified receipt among the latest 100 for that project, up to five minutes old. It posts project, revision, timestamp, outcome and withdrawal flag over HTTPS. The receiver must deduplicate by `Idempotency-Key`. Keep the destination private and trusted. The helper rejects redirects and throws on failure. No retries or durable queue are included. For high volume or guaranteed delivery, poll the receipts API with its `before` cursor and store a checkpoint instead.
 
 A receipt can be replayed. It does not prove visitor identity, current permissions or permission to send analytics. Use these notifications for operational reporting only. Never put a grant in client code.
+
+## Integration SDK (`src/integrations.ts`)
+
+The registry starts vendor integrations after opt-in and tears them down on revocation. It makes no network requests itself. Host callbacks and vendor methods can send requests or write cookies. Initialize vendors with tracking and replay disabled. Check `signal.aborted` after each asynchronous step in `load`, before initializing or enabling a vendor.
+
+```ts
+import { createConsent } from "consentui";
+import { createIntegrations, posthog, ga4 } from "consentui/integrations"; // export path wired by the package
+
+const sdk = createIntegrations({
+  onError: (error, id) => console.warn(id, error),
+  onState: ({ id, state }) => console.debug(id, state),
+});
+sdk.register(
+  ga4({
+    measurementId: "G-XXXXXXX",
+    gtag: () => window.gtag,
+    load: () => loadGtagScript(), // your code; runs only after analytics opt-in
+  }),
+);
+sdk.register(
+  posthog({
+    load: async ({ signal }) => {
+      const { default: ph } = await import("posthog-js");
+      if (signal.aborted) throw signal.reason; // consent withdrawn while importing
+      ph.init(KEY, { opt_out_capturing_by_default: true, disable_session_recording: true });
+      return ph;
+    },
+  }),
+);
+const consent = createConsent({
+  policyVersion: "2026-12",
+  purposes: ["analytics", "replay", "marketing"],
+  onChange: (choice, grants) => void sdk.apply(choice, grants),
+});
+```
+
+### Registry
+
+| Member | Behaviour |
+| --- | --- |
+| `register(integration)` | Validates the id (unique, 1–64 characters, starts with a letter or digit, allows `A-Z a-z 0-9 . _ -`) and returns an unregister function. Starts immediately if the current choice already allows it. |
+| `apply(choice, grants?)` | Starts, updates or tears down every integration. Resolves when the transitions settle. Signature matches `createConsent({ onChange })`. |
+| `unregister(id)` | Tears down with reason `"unregistered"` and removes the integration. |
+| `state(id)` / `states()` | `idle`, `starting`, `active`, `stopping` or `failed`. |
+| `subscribe(listener)` | State events `{ id, state, error? }`. Returns an unsubscribe function. |
+| `settled()` | Resolves after all queued transitions. |
+| `destroy()` | Tears everything down with reason `"destroyed"` and refuses later registrations. |
+
+An `Integration` is `{ id, purposes, match?, vendor?, start(ctx), update?(ctx) }`:
+
+- **Purpose-aware opt-in.** `purposes` lists the purposes the integration needs. With `match: "all"` (the default) every purpose must be granted; with `"any"`, one is enough. An empty list never starts.
+- **Vendor grants.** `grants[vendor ?? id] === false` blocks that integration alone, even when its purposes are granted.
+- **Start and teardown.** `start(ctx)` may be async and can return a teardown `(reason) => void | Promise<void>`. `ctx` holds `{ id, choice, grants, signal }`.
+- **Revocation.** Withdrawal aborts `signal` immediately. If any purpose is withdrawn during startup, the registry discards that pending choice, runs teardown when startup settles and retries if the remaining choice permits it. Recipes check the signal before granting consent or starting replay. Custom integrations must check the signal themselves.
+- **Async state changes.** Transitions are serialized per integration, so a grant, revoke and grant in quick succession ends in exactly one active instance. `update(ctx)` runs while active whenever the choice or grants change, for example when replay is toggled.
+- **Failures.** A failed start or update reports `onError` and sets the state to `failed`. A failed update also triggers teardown. Recipes attempt vendor cleanup and `clear("failed")` after a failed load, grant or update. The next eligible `apply()` retries. Custom starts must clean up partial work before throwing. Cleanup can fail, so monitor `onError` and handle any vendor state the SDK cannot reset.
+
+### Recipes
+
+Each recipe returns an `Integration`. They accept `id`, `vendor`, `purposes`, `match`, and `clear(reason)` for extra host cleanup such as deleting first-party cookies. Every vendor function is a host getter or a host `load` result, so the recipe cannot fetch anything on its own.
+
+| Recipe | Default purposes | On opt-in / update | On revocation |
+| --- | --- | --- | --- |
+| `ga4({ measurementId, gtag, load?, flags? })` | analytics | `ga-disable-<id> = true` during `load`, then `false` and `gtag("consent","update",{analytics_storage:"granted"})` | `analytics_storage: "denied"`, `ga-disable-<id> = true` |
+| `gtm({ gtag, dataLayer?, load?, event? })` | analytics, marketing or preferences (`any`) | `gtag("consent","update", googleConsentState(choice))` and a `consentui_change` data-layer event with four booleans | All six signals denied, plus a final event |
+| `posthog({ load })` | analytics | `opt_in_capturing()`. Recording runs only while replay is also granted | `stopSessionRecording()`, `opt_out_capturing()` |
+| `datadog({ load })` (RUM) | analytics | `setTrackingConsent("granted")`. Replay recording follows the replay purpose | Replay stops, then `setTrackingConsent("not-granted")` |
+| `sentry({ load })` | analytics (override as needed) | Optional `replay.start()` / `replay.stop()` follow replay | Replay stops, then `close()` |
+| `meta({ fbq, load? })` | marketing | `load`, then `fbq("consent","grant")` | `fbq("consent","revoke")` |
+| `clarity({ clarity, load? })` | analytics | `clarity("consentv2",{analytics_Storage, ad_Storage})`, where the ads signal follows marketing | Both denied, then `clarity("consent", false)` |
+| `segment({ load(ctx, categories), onCategories? })` | analytics or marketing (`any`) | The host loads with the purpose categories, for example to filter destinations. Later changes go to `onCategories` | `reset()` |
+| `matomo({ paq, load?, mode? })` | analytics | `load`, then `setConsentGiven` (or `rememberCookieConsentGiven` in `mode: "cookies"`) | `forgetConsentGiven` / `forgetCookieConsentGiven` |
+
+Helpers: `googleConsentDefaults()` returns all six Google signals denied; push them with `gtag("consent","default", …)` before any Google tag. `matomoDefaults(mode)` returns the `requireConsent` or `requireCookieConsent` command to push before the tracker. `allows(integration, choice, grants)` exposes the eligibility rule.
+
+Use a fresh recipe for each registry. Await `unregister()` before replacing it. A recipe cannot undo requests or stop a script loaded separately. For Segment, configure destination filtering in `load` and `onCategories`, and use `clear` to disable destinations on withdrawal. Keep vendor scripts out of the page until `load` runs, and check each vendor's consent API against its current documentation before production. Tests: `npx playwright test tests/integrations20.spec.js` runs the whole lifecycle against mock callbacks and asserts that the browser makes zero requests.

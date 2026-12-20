@@ -792,9 +792,22 @@ import { profiles } from "./check-profiles.js";
       const storage = strings(row.storage);
       const attempted = strings(row.requests).some((name) => name.startsWith("Google"));
       const def = google?.default || {};
+      const googleSeen = attempted || SIGNALS.some(k => def[k] || google?.update?.[k]);
       const upd = SIGNALS.filter((k) => google?.update?.[k] === "granted");
       const before = key === "initial" || key === "mobile";
+      if (action !== "accept") {
+        const outside = row.requests.filter(name => {
+          const purpose = data.suggestions.vendors.find(v => v.name === name)?.purpose;
+          return ["marketing", "replay", "analytics"].includes(purpose) &&
+            !(action === "partial" && purpose === "analytics") && !name.startsWith("Google");
+        });
+        if (outside.length) note("Check attempted requests outside the current choice · " + list(outside) + ". A library load may be cookieless. Verify what was sent.", "attempt");
+      }
       if (before) {
+        const sequence = Array.isArray(row.evidence?.commands) ? row.evidence.commands.slice(-250) : [];
+        const firstTag = sequence.findIndex((cmd) => ["config", "event"].includes(cmd));
+        if (firstTag >= 0 && sequence.indexOf("default") > firstTag && !row.evidence.truncated)
+          note("A Google configuration or event appeared before the consent default in the data layer. Verify the initialization order.", "default");
         if (storage.length) note("Storage matching " + list(storage) + " was present before any choice. Confirm whether it is necessary.", "storage");
         const granted = SIGNALS.filter((k) => def[k] === "granted");
         const missing = SIGNALS.filter((k) => !def[k]);
@@ -810,12 +823,12 @@ import { profiles } from "./check-profiles.js";
         if (other.length) note("Analytics only · storage matching other optional purposes was present: " + list(other) + ".", "partial");
         if (row.hits.some((hit) => /^G11[01-]$/.test(hit?.gcs)))
           note("Analytics only · a Google request signaled granted ad storage.", "partial");
-        if (attempted && google?.update?.analytics_storage !== "granted")
-          note("Analytics only · no granted analytics update was observed for the attempted Google request.", "partial");
+        if (googleSeen && google?.update?.analytics_storage !== "granted")
+          note("Analytics only · no granted analytics update was observed.", "partial");
         continue;
       }
       if (action === "accept") {
-        if (attempted && !upd.length) note("After acceptance, Google requests were attempted but no granted Consent Mode update was seen.", "accept");
+        if (googleSeen && !upd.length) note("After acceptance, no granted Consent Mode update was seen. Check whether regional restrictions or the visitor’s settings explain this.", "accept");
         continue;
       }
       const when = before ? "Before any choice" : action === "reject" ? "After reject" : "After withdrawal";
@@ -866,6 +879,21 @@ import { profiles } from "./check-profiles.js";
           el("tbody", null, rows))),
       hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => [h.gcs && "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")", h.gcd && "gcd=" + h.gcd].filter(Boolean).join(", ")).join(" · ")) : "",
     );
+    if (r.evidence) {
+      const { commands, truncated, unknownHosts, firstParty } = r.evidence;
+      const timeline = (Array.isArray(commands) ? commands.slice(-250) : []).filter((k) => ["config", "event", "default", "update"].includes(k));
+      if (timeline.length) {
+        const order = el("details", { class: "check-order" },
+          el("summary", null, "Data layer order · " + timeline.length + (truncated ? " (partial)" : "")),
+          el("p", { class: "hint" }, "Queue order at this step, including earlier commands in this visit. Network delivery and timing are unknown."),
+          el("ol", null, ...timeline.map((cmd) => el("li", null, cmd))));
+        card.append(order);
+      }
+      if (Number.isInteger(unknownHosts) && unknownHosts > 0)
+        card.append(el("p", { class: "hint" }, "Unclassified external hosts · " + unknownHosts + (unknownHosts === 100 ? "+" : "") + ". Review scripts and data calls in your browser."));
+      if (strings(firstParty).length)
+        card.append(el("p", { class: "hint" }, "Possible first-party measurement · " + list(strings(firstParty)) + ". Path patterns cannot confirm downstream delivery."));
+    }
     return card;
   }
   function render(data, sample = false) {

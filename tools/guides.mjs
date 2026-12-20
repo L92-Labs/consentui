@@ -93,5 +93,5 @@ ${body.replace(/[ \t]+$/gm, "")}
  }
  page("compare/","Selection guide","Compare open-source consent tools","Choose a project to compare its configuration model and plan an implementation trial.",'<div class="links">'+compare.map(([slug,name])=>a(slug+".html","ConsentUI vs "+name)).join("")+"</div>");
  for(const dir of ["markets","trackers","cookies","compare"])for(const file of readdirSync("docs/"+dir))if(file.endsWith(".html")&&!generated.has(dir+"/"+file))throw Error("Remove obsolete generated page "+dir+"/"+file);
- emit("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+paths.map(p=>"  <url><loc>"+(p==="checker.html"?checkerUrl:root+p)+"</loc></url>").join("\n")+"\n</urlset>\n");
+ emit("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"  <url><loc>"+new URL("/home/", root).href+"</loc></url>\n"+paths.map(p=>"  <url><loc>"+(p==="checker.html"?checkerUrl:root+p)+"</loc></url>").join("\n")+"\n</urlset>\n");
 }

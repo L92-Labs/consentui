@@ -104,16 +104,41 @@ export function local(env = process.env) {
           .end(Buffer.from(await result.arrayBuffer()));
         return;
       }
-      const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-      if (!/^(?:[a-z][a-z0-9-]*\.(?:html|js|css|svg|woff2)|b3\/[a-z0-9-]+\.svg)$/.test(name)) {
+      // Only an operator-specified checker can receive an outbound redirect.
+      // Without one, the self-hosted documentation still provides offline tools.
+      if (["/checker/", "/docs/checker.html"].includes(url.pathname)) {
+        const dest = env.CHECK_PUBLIC_URL;
+        if (dest || url.pathname === "/checker/") {
+          const location = dest ? new URL(dest) : null;
+          if (location && (location.origin !== dest ||
+            !(location.protocol === "https:" || (location.protocol === "http:" &&
+              ["127.0.0.1", "localhost"].includes(location.hostname))))) {
+            res.writeHead(503).end("Invalid CHECK_PUBLIC_URL");
+            return;
+          }
+          res.writeHead(302, { Location: location?.href || "/docs/checker.html",
+            "Referrer-Policy": "no-referrer" }).end();
+          return;
+        }
+      }
+      const docs = url.pathname.startsWith("/docs/");
+      let name = url.pathname.slice(docs ? 6 : 1);
+      if (url.pathname.endsWith("/")) name += "index.html";
+      const allowed = docs
+        ? /^(?:(?:markets|trackers|compare|cookies|integrations)\/)?[a-z0-9][a-z0-9-]*(?:\.openapi)?\.(?:html|js|css|svg|woff2|json|xml)$/
+        : /^(?:[a-z][a-z0-9-]*\.(?:html|js|css|svg|woff2)|home\/(?:index\.html|home\.(?:css|js))|b3\/[a-z0-9-]+\.svg|downloads\/consentui-[0-9]+\.[0-9]+\.[0-9]+\.tgz)$/;
+      if (!allowed.test(name)) {
         res.writeHead(404).end();
         return;
       }
-      const file = readFileSync(new URL("../public/" + name, import.meta.url));
+      const file = readFileSync(new URL((docs ? "../docs/" : "../public/") + name, import.meta.url));
       res
         .writeHead(200, {
           "Content-Type":
             {
+              json: "application/json",
+              xml: "application/xml",
+              tgz: "application/gzip",
               js: "text/javascript",
               html: "text/html",
               css: "text/css",
@@ -128,8 +153,8 @@ export function local(env = process.env) {
           "X-Content-Type-Options": "nosniff",
         })
         .end(file);
-    } catch {
-      res.writeHead(400).end();
+    } catch (error) {
+      res.writeHead(error.code === "ENOENT" ? 404 : 400).end();
     }
   });
   server.on("close", () => {

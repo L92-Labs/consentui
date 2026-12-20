@@ -55,7 +55,10 @@ test("indexable guides and downloadable metadata correspond to live catalog",asy
  expect(sitemap).not.toContain("github.io");
  expect(locs.filter(l=>l==="https://consentui-beta.loiu92.workers.dev/checker/")).toHaveLength(1);
  expect(locs).not.toContain("https://consentui-beta.loiu92.workers.dev/docs/checker.html");
+ expect(locs.filter(l=>l==="https://consentui-beta.loiu92.workers.dev/home/")).toHaveLength(1);
+ expect(existsSync("public/home/index.html")).toBeTruthy();
  for(const loc of locs){
+  if(loc==="https://consentui-beta.loiu92.workers.dev/home/")continue;
   if(loc==="https://consentui-beta.loiu92.workers.dev/checker/")continue;
   expect(loc.startsWith("https://consentui-beta.loiu92.workers.dev/docs/"),loc).toBeTruthy();
   const path=loc.slice("https://consentui-beta.loiu92.workers.dev/docs/".length);

@@ -1,5 +1,5 @@
-// Agency 1.9 dashboard section: hierarchy, portfolio health, policy inheritance,
-// approvals, white-label branding and expiring client access.
+// Agency dashboard section: 2.0 command center, plus 1.9 hierarchy, portfolio
+// health, policy inheritance, approvals, white-label branding and client access.
 const date = (t) => new Date(t).toISOString().slice(0, 10);
 function el(parent, tag, text, cls) {
   const node = parent.ownerDocument.createElement(tag);
@@ -116,8 +116,362 @@ export function printDocument(out) {
   document.body.append(frame);
 }
 
+// Agency 2.0 command center: cross-client comparison, prioritised problems,
+// filters, a selected-client branded summary and a safe export. Client-side only:
+// it reads the same /agency/v19 payload and adds no routes or dependencies.
+const severity = {
+  "Not scanned at this revision": [100, "Run a scan at the current revision"],
+  "Monitoring needs review": [80, "Open the latest scan and resolve the failing check"],
+  "Scan older than 7 days": [60, "Rescan to refresh evidence"],
+  "No decisions in 30 days": [50, "Check the banner is installed and loading"],
+  "Proposal awaiting approval": [30, "Follow up with the client reviewer"],
+  "Unpublished draft": [20, "Publish or roll back the draft"],
+};
+const rank = { attention: 0, review: 1, healthy: 2 };
+const pct = (a, b) => (b ? Math.round((a * 100) / b) : null);
+const fmtPct = (v) => (v == null ? "—" : v + "%");
+const fold = (v) => String(v ?? "").toLowerCase();
+
+// Every issue becomes one ranked problem. Higher weight first, then traffic, then name.
+export function rankProblems(sites) {
+  const out = [];
+  for (const s of sites)
+    for (const issue of s.issues || []) {
+      const [weight, action] = severity[issue] || [10, "Review this site"];
+      const impact = Math.min(20, Math.round(Math.log10((s.total || 0) + 1) * 8));
+      out.push({ site: s, issue, action, score: weight + impact });
+    }
+  return out.sort(
+    (a, b) => b.score - a.score || String(a.site.name).localeCompare(b.site.name),
+  );
+}
+
+function portfolioRates(clients) {
+  const sum = (key) => clients.reduce((n, c) => n + c[key], 0);
+  return {
+    score: pct(sum("healthy"), sum("sites")),
+    optIn: pct(sum("granted"), sum("total")),
+  };
+}
+
+export function compareClients(sites) {
+  const groups = new Map();
+  for (const s of sites) {
+    const c = groups.get(s.client_id) || {
+      id: s.client_id,
+      name: s.client,
+      sites: 0,
+      healthy: 0,
+      review: 0,
+      attention: 0,
+      total: 0,
+      granted: 0,
+      problems: 0,
+    };
+    c.sites++;
+    c[s.status]++;
+    c.total += s.total || 0;
+    c.granted += s.granted || 0;
+    c.problems += (s.issues || []).length;
+    groups.set(s.client_id, c);
+  }
+  const all = [...groups.values()];
+  const avg = portfolioRates(all).optIn;
+  return all
+    .map((c) => {
+      const score = pct(c.healthy, c.sites);
+      const optIn = pct(c.granted, c.total);
+      return { ...c, score, optIn, delta: optIn == null || avg == null ? null : optIn - avg };
+    })
+    .sort((a, b) => a.score - b.score || b.attention - a.attention || a.name.localeCompare(b.name));
+}
+
+export function filterSites(sites, { q = "", client = "", status = "", issue = "" } = {}) {
+  const needle = fold(q).trim();
+  return sites.filter(
+    (s) =>
+      (!client || String(s.client_id) === String(client)) &&
+      (!status || s.status === status) &&
+      (!issue || (s.issues || []).includes(issue)) &&
+      (!needle ||
+        [s.name, s.origin, s.brand, s.client, ...(s.issues || [])].some((v) =>
+          fold(v).includes(needle),
+        )),
+  );
+}
+
+// Spreadsheet-safe cell: neutralise formula triggers, quote everything.
+export function csvCell(v) {
+  let s = String(v ?? "").replace(/\r?\n/g, " ");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replaceAll('"', '""') + '"';
+}
+// No ids, revisions, tokens or drafts content: names, origins, counts and checks only.
+export function exportRows(sites) {
+  return sites.map((s) => ({
+    client: s.client,
+    brand: s.brand,
+    site: s.name,
+    origin: s.origin || "",
+    status: s.status,
+    decisions: s.total || 0,
+    opt_in_percent: pct(s.granted || 0, s.total || 0) ?? "",
+    issues: (s.issues || []).join("; "),
+  }));
+}
+export function toCsv(sites) {
+  const rows = exportRows(sites);
+  const head = ["client", "brand", "site", "origin", "status", "decisions", "opt_in_percent", "issues"];
+  return [head.join(","), ...rows.map((r) => head.map((k) => csvCell(r[k])).join(","))].join("\r\n") + "\r\n";
+}
+function download(name, type, text) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#225533");
+
+// One client, branded, CSP-locked, plain text. Save as PDF from the print dialog.
+export function clientSummaryDocument(doc, { client, sites, portfolio, brand, now }) {
+  const out = doc.implementation.createHTMLDocument(`${brand.name} · ${client.name} summary`);
+  const policy = el(out.head, "meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+  el(
+    out.head,
+    "style",
+    `body{font:13px/1.5 system-ui;color:#182d28;max-width:900px;margin:0 auto;padding:32px}header{border-top:6px solid var(--accent);padding-top:14px;display:flex;justify-content:space-between;gap:12px}h1{font:normal 30px/1.15 Georgia;margin:18px 0 4px}h2{margin:22px 0 6px;font-size:16px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}.kpis div{border:1px solid #cad6d1;border-radius:8px;padding:8px}.kpis b{display:block;font-size:20px}table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid #cad6d1;padding:4px 6px;vertical-align:top}.attention{color:#8a1c1c}.review{color:#7a5300}.healthy{color:#1d6b46}footer{margin-top:24px;color:#435c55}@media print{body{padding:0}header,.kpis{print-color-adjust:exact;-webkit-print-color-adjust:exact}tr,.kpis{break-inside:avoid}}`,
+  );
+  out.body.style.setProperty("--accent", safeColor(brand.color));
+  const head = el(out.body, "header");
+  el(head, "b", brand.name);
+  el(head, "span", "Generated " + date(now));
+  el(out.body, "h1", client.name + " · Consent summary");
+  el(out.body, "p", "Last 30 days, current revisions. Aggregate counts only.");
+  const k = el(out.body, "div", null, "kpis");
+  for (const [label, value] of [
+    ["Health score", fmtPct(client.score)],
+    ["Sites", String(client.sites)],
+    ["Opt-in rate", fmtPct(client.optIn)],
+    ["Open problems", String(client.problems)],
+  ]) {
+    const d = el(k, "div");
+    el(d, "b", value);
+    el(d, "span", label);
+  }
+  if (portfolio.length > 1) {
+    el(out.body, "h2", "Against the portfolio");
+    const t = el(out.body, "table");
+    const hr = el(el(t, "thead"), "tr");
+    for (const h of ["Measure", client.name, "Portfolio average"]) el(hr, "th", h);
+    const tb = el(t, "tbody");
+    const avg = portfolioRates(portfolio);
+    for (const [label, key] of [["Health score", "score"], ["Opt-in rate", "optIn"]]) {
+      const r = el(tb, "tr");
+      el(r, "td", label);
+      el(r, "td", fmtPct(client[key]));
+      el(r, "td", fmtPct(avg[key]));
+    }
+  }
+  const problems = rankProblems(sites);
+  el(out.body, "h2", "Priorities");
+  if (!problems.length) el(out.body, "p", "No open problems.");
+  else {
+    const ol = el(out.body, "ol");
+    for (const p of problems) el(ol, "li", `${p.site.name} — ${p.issue}. Next: ${p.action}.`);
+  }
+  el(out.body, "h2", "Sites");
+  const t = el(out.body, "table");
+  const hr = el(el(t, "thead"), "tr");
+  for (const h of ["Brand", "Site", "Status", "Decisions", "Opted in"]) el(hr, "th", h);
+  const tb = el(t, "tbody");
+  for (const s of sites) {
+    const r = el(tb, "tr");
+    el(r, "td", s.brand);
+    el(r, "td", s.name + (s.origin ? " · " + s.origin : ""));
+    el(r, "td", statusText[s.status], s.status);
+    el(r, "td", String(s.total || 0));
+    el(r, "td", fmtPct(pct(s.granted || 0, s.total || 0)));
+  }
+  if (brand.footer) el(out.body, "footer", brand.footer);
+  else if (!brand.hide_vendor) el(out.body, "footer", "Prepared with ConsentUI");
+  return out;
+}
+
+function commandCenter(body, state, filters, rerender) {
+  const sites = [...state.sites].sort(
+    (a, b) => rank[a.status] - rank[b.status] || String(a.name).localeCompare(b.name),
+  );
+  const brand = state.whitelabel || { name: "Portfolio", color: "#225533" };
+  const box = el(body, "section", null, "pf20");
+  box.setAttribute("aria-labelledby", "pf20-title");
+  const top = el(box, "div", null, "pf20-top");
+  const h = el(top, "h3", "Portfolio command center");
+  h.id = "pf20-title";
+  el(top, "small", "Live · last 30 days · generated " + date(state.now));
+  if (!sites.length) {
+    el(box, "p", "Assign sites to brands to compare clients here.", "pf20-empty");
+    return;
+  }
+  // Filters
+  const bar = el(box, "div", null, "pf20-filters");
+  bar.setAttribute("role", "search");
+  const q = input(bar, "Search sites, origins, brands or issues", "search");
+  q.value = filters.q;
+  const clients = [...new Map(sites.map((s) => [String(s.client_id), s.client])).entries()];
+  const client = select(bar, "Client filter", [["", "All clients"], ...clients], filters.client);
+  const status = select(
+    bar,
+    "Status filter",
+    [["", "Any status"], ["attention", "Attention"], ["review", "Review"], ["healthy", "Healthy"]],
+    filters.status,
+  );
+  const issue = select(
+    bar,
+    "Issue filter",
+    [["", "Any issue"], ...Object.keys(severity).map((k) => [k, k])],
+    filters.issue,
+  );
+  const clear = button(bar, "Clear", () => {
+    Object.assign(filters, { q: "", client: "", status: "", issue: "" });
+    rerender();
+  });
+  clear.className = "pf20-ghost";
+  const view = el(box, "div", null, "pf20-view");
+  const apply = () => {
+    Object.assign(filters, {
+      q: q.value,
+      client: client.value,
+      status: status.value,
+      issue: issue.value,
+    });
+    paint();
+  };
+  q.oninput = apply;
+  for (const s of [client, status, issue]) s.onchange = apply;
+
+  function paint() {
+    view.replaceChildren();
+    const shown = filterSites(sites, filters);
+    const totals = shown.reduce(
+      (n, s) => ({
+        ...n,
+        [s.status]: n[s.status] + 1,
+        total: n.total + (s.total || 0),
+        granted: n.granted + (s.granted || 0),
+      }),
+      { healthy: 0, review: 0, attention: 0, total: 0, granted: 0 },
+    );
+    const kpis = el(view, "div", null, "pf20-kpis");
+    for (const [label, value, cls] of [
+      ["Sites in view", `${shown.length} of ${sites.length}`],
+      ["Need attention", totals.attention, totals.attention ? "attention" : ""],
+      ["To review", totals.review, totals.review ? "review" : ""],
+      ["Healthy", totals.healthy, "healthy"],
+      ["Opt-in rate", fmtPct(pct(totals.granted, totals.total))],
+    ]) {
+      const k = el(kpis, "div", null, "pf20-kpi " + (cls || ""));
+      el(k, "b", String(value));
+      el(k, "span", label);
+    }
+    el(view, "p", `${shown.length} ${shown.length === 1 ? "site matches" : "sites match"}.`, "pf20-count").setAttribute("aria-live", "polite");
+
+    // Cross-client comparison
+    const cmp = compareClients(shown);
+    const all = compareClients(sites);
+    const wrap = el(view, "div", null, "pf20-compare");
+    el(wrap, "h4", "Client comparison");
+    const scroll = el(wrap, "div", null, "pf20-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("aria-label", "Client comparison table");
+    const table = el(scroll, "table");
+    const hr = el(el(table, "thead"), "tr");
+    for (const t of ["Client", "Health", "Sites", "Attention", "Review", "Decisions", "Opt-in", "vs avg", ""])
+      el(hr, "th", t).scope = "col";
+    const tb = el(table, "tbody");
+    for (const c of cmp) {
+      const r = el(tb, "tr");
+      r.dataset.client = c.id;
+      if (String(c.id) === filters.client) r.className = "selected";
+      el(r, "th", c.name).scope = "row";
+      const hc = el(r, "td");
+      const meter = el(hc, "span", null, "pf20-meter");
+      meter.setAttribute("role", "img");
+      meter.setAttribute("aria-label", `Health ${fmtPct(c.score)}`);
+      el(meter, "i").style.width = (c.score || 0) + "%";
+      el(hc, "span", " " + fmtPct(c.score));
+      el(r, "td", String(c.sites));
+      el(r, "td", String(c.attention), c.attention ? "attention" : "");
+      el(r, "td", String(c.review), c.review ? "review" : "");
+      el(r, "td", String(c.total));
+      el(r, "td", fmtPct(c.optIn));
+      el(r, "td", c.delta == null ? "—" : (c.delta > 0 ? "+" : "") + c.delta + " pts", c.delta < 0 ? "review" : "");
+      const act = el(r, "td", null, "pf20-actions");
+      if (String(c.id) !== filters.client)
+        button(act, "Focus", () => {
+          filters.client = String(c.id);
+          rerender();
+        }).setAttribute("aria-label", "Focus " + c.name);
+      button(act, "Summary PDF", () =>
+        printDocument(
+          clientSummaryDocument(document, {
+            client: all.find((x) => x.id === c.id),
+            sites: sites.filter((s) => s.client_id === c.id),
+            portfolio: all,
+            brand,
+            now: state.now,
+          }),
+        ),
+      ).setAttribute("aria-label", "Print or save summary PDF for " + c.name);
+    }
+
+    // Prioritised problems
+    const probs = rankProblems(shown);
+    const pr = el(view, "div", null, "pf20-problems");
+    el(pr, "h4", `Priorities (${probs.length})`);
+    if (!probs.length) el(pr, "p", "No open problems in this view.", "pf20-empty");
+    const ol = el(pr, "ol");
+    const limit = filters.all ? probs.length : 8;
+    for (const p of probs.slice(0, limit)) {
+      const li = el(ol, "li");
+      el(li, "span", statusText[p.site.status], "chip " + p.site.status);
+      const txt = el(li, "div");
+      el(txt, "strong", p.issue);
+      el(txt, "span", ` · ${p.site.name} · ${p.site.client} › ${p.site.brand}`);
+      el(txt, "small", "Next: " + p.action);
+    }
+    if (probs.length > 8)
+      button(pr, filters.all ? "Show top 8" : `Show all ${probs.length}`, () => {
+        filters.all = !filters.all;
+        paint();
+      }).className = "pf20-ghost";
+
+    // Export
+    const ex = el(view, "div", null, "pf20-export");
+    button(ex, "Export CSV", () =>
+      download(`portfolio-${date(state.now)}.csv`, "text/csv;charset=utf-8", toCsv(shown)),
+    );
+    button(ex, "Export JSON", () =>
+      download(
+        `portfolio-${date(state.now)}.json`,
+        "application/json",
+        JSON.stringify({ generated: date(state.now), sites: exportRows(shown) }, null, 2),
+      ),
+    );
+    el(ex, "small", "Exports the filtered view: names, origins, counts and checks. No ids, links or settings.");
+  }
+  paint();
+}
+
 export function setupAgency19(root, api) {
-  let state;
+  let state, folders;
+  const filters = { q: "", client: "", status: "", issue: "", all: false };
   const say = el(root, "p", null, "agency19-status");
   say.setAttribute("role", "status");
   const body = el(root, "div", null, "agency19");
@@ -132,7 +486,6 @@ export function setupAgency19(root, api) {
     }
   }
   async function load() {
-    let folders;
     try {
       [state, { folders }] = await Promise.all([
         api("agency/v19"),
@@ -144,9 +497,13 @@ export function setupAgency19(root, api) {
       return;
     }
     body.replaceChildren();
-    render(folders);
+    render();
   }
-  function render(folders) {
+  function render() {
+    commandCenter(body, state, filters, () => {
+      body.replaceChildren();
+      render();
+    });
     const brandOptions = state.brands.map((b) => [
       b.id,
       (folders.find((f) => f.id === b.folder)?.name || "Client") + " › " + b.name,

@@ -10,6 +10,7 @@ WORKDIR /app
 COPY server server
 COPY --from=build /app/auth.mjs server/auth.mjs
 COPY public public
+COPY docs docs
 RUN mkdir /data && chown node:node /data
 USER node
 ENV HOST=0.0.0.0 DB_PATH=/data/consentui.sqlite

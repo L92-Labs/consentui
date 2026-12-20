@@ -75,6 +75,19 @@ Each brand stores a policy with theme and position. **Apply to brand sites** sta
 
 **Expiring client access** creates a read-only link for one client, valid for 7, 30 or 90 days (API: 1–90). The page shows portfolio health for that client's assigned sites only: aggregate counts, check results, site names and origins. It never shows configuration, drafts, comments or other clients. Scope is rechecked on every request against current grants and folder membership. Only the token digest is stored. The token sits in the `#access=` fragment and is sent in the POST body. Revoke a link at any time. Rotating the agency account key revokes all of them. The list shows the last open time.
 
+## Agency 2.0 command center
+
+**Portfolio command center** sits above Portfolio health in the dashboard Clients section. It reads the same `/api/agency/v19` payload in the browser. It adds no routes, tables, packages or portal-host files.
+
+- **Filters and search.** Search matches site name, origin, brand, client and issue text. Client, status and issue filters combine. Filters persist while you act on the 1.9 tools below. **Clear** resets them.
+- **Headline counts.** Sites in view, attention, review, healthy and the 30-day opt-in rate for the filtered view.
+- **Client comparison.** One row per client: health score (healthy ÷ sites), attention, review, decisions, opt-in rate and points against the portfolio opt-in average. Least healthy clients come first. **Focus** filters to that client.
+- **Priorities.** Every open check becomes one ranked problem with a next action. Weights: not scanned at this revision 100, monitoring needs review 80, scan older than 7 days 60, no decisions in 30 days 50, proposal awaiting approval 30, unpublished draft 20, plus up to 20 for 30-day decision volume. Top 8 are shown; **Show all** lists the rest.
+- **Summary PDF.** Per client, a white-label, CSP-locked, plain-text document: health score, sites, opt-in, open problems, the client against the portfolio average, priorities and a site table. It never contains other clients, ids, settings, drafts or links. Choose Save as PDF in the print dialog. An invalid accent falls back to `#225533`.
+- **Export CSV / JSON.** Exports the filtered view only: client, brand, site, origin, status, decisions, opt-in percent and issues. No project ids, revisions, tokens or configuration. CSV cells are quoted and cells starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` to block spreadsheet formula injection.
+
+Styles are scoped to `.pf20` in `agency-tools.css` and follow the dashboard day/night tokens (`body.night`). Below 760px filters stack and the comparison table scrolls horizontally. The command center is hidden in print.
+
 ## Verification
 
-Run `node_modules/.bin/playwright test tests/agency19.spec.js tests/agency17.spec.js tests/portal16.spec.js tests/agency.spec.js tests/enterprise.spec.js --output=.wrangler/ag19`. Tests use temporary SQLite databases and an in-process mail stub.
+Run `node_modules/.bin/playwright test tests/portfolio20.spec.js tests/agency19.spec.js tests/agency17.spec.js tests/portal16.spec.js tests/agency.spec.js tests/enterprise.spec.js --output=.wrangler/ag19`. Tests use temporary SQLite databases and an in-process mail stub. `portfolio20.spec.js` uses an in-page fixture and a stubbed API: no server or network.

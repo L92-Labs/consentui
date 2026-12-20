@@ -685,3 +685,18 @@
     transform: none;
   }
 }
+
+.check-order summary {
+  cursor: pointer;
+  padding-block: .65rem;
+  font-weight: 600;
+}
+.check-order ol {
+  padding-inline-start: 2rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+.check-order li {
+  padding-inline-start: .4rem;
+  font-variant-numeric: tabular-nums;
+}

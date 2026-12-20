@@ -867,3 +867,144 @@ line.cr-tl-ok {
   color: var(--cr-muted);
   font-size: 13px;
 }
+
+/* Technical score (score20). Rubric per device; coverage shown apart from outcome. */
+.cr .cr-score {
+  padding: 22px;
+  border: 1px solid var(--cr-line);
+  border-radius: var(--cr-r);
+  background: var(--cr-sheet);
+  box-shadow: var(--cr-shadow);
+  display: grid;
+  gap: 16px;
+}
+.cr .cr-scorehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+.cr .cr-gauge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 120px;
+  padding: 10px 16px;
+  border-radius: var(--cr-r);
+  background: var(--cr-wash);
+  font-variant-numeric: tabular-nums;
+}
+.cr .cr-gnum { font-size: 44px; line-height: 1; letter-spacing: -0.02em; }
+.cr .cr-gmax { color: var(--cr-muted); font-weight: 600; }
+.cr .cr-scoretext { flex: 1 1 260px; min-width: 0; display: grid; gap: 4px; }
+.cr .cr-scoretext p { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cr .cr-scoretext .cr-sub { display: block; }
+.cr-score.is-strong .cr-gauge { background: var(--cr-green-wash); color: var(--cr-green); }
+.cr-score.is-fair .cr-gauge,
+.cr-score.is-partial .cr-gauge { background: var(--cr-amber-wash); color: var(--cr-amber); }
+.cr-score.is-weak .cr-gauge { background: var(--cr-red-wash); color: var(--cr-red-ink); }
+.cr-score.is-none .cr-gauge { color: var(--cr-muted); }
+.cr .cr-devs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.cr .cr-dev {
+  border: 1px solid var(--cr-line);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.cr .cr-devhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cr .cr-devhead h5 { margin: 0; font-size: 16px; }
+.cr .cr-devsub, .cr .cr-devcov { color: var(--cr-muted); font-size: 13px; font-weight: 400; margin: 0; }
+.cr .cr-devpts { font-variant-numeric: tabular-nums; color: var(--cr-muted); }
+.cr .cr-devpts b { color: var(--cr-ink); font-size: 22px; }
+.cr .cr-bar { height: 6px; border-radius: 3px; background: var(--cr-wash); overflow: hidden; }
+.cr .cr-bar-fill { display: block; height: 100%; background: var(--cr-green); width: 0; }
+.cr .cr-w5 { width: 5%; } .cr .cr-w10 { width: 10%; } .cr .cr-w15 { width: 15%; } .cr .cr-w20 { width: 20%; }
+.cr .cr-w25 { width: 25%; } .cr .cr-w30 { width: 30%; } .cr .cr-w35 { width: 35%; } .cr .cr-w40 { width: 40%; }
+.cr .cr-w45 { width: 45%; } .cr .cr-w50 { width: 50%; } .cr .cr-w55 { width: 55%; } .cr .cr-w60 { width: 60%; }
+.cr .cr-w65 { width: 65%; } .cr .cr-w70 { width: 70%; } .cr .cr-w75 { width: 75%; } .cr .cr-w80 { width: 80%; }
+.cr .cr-w85 { width: 85%; } .cr .cr-w90 { width: 90%; } .cr .cr-w95 { width: 95%; } .cr .cr-w100 { width: 100%; }
+.cr .cr-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cr .cr-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.5em;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--cr-line);
+  font-size: 14px;
+}
+.cr .cr-checkstate { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--cr-wash); color: var(--cr-muted); white-space: nowrap; }
+.cr .cr-check.is-pass .cr-checkstate { background: var(--cr-green-wash); color: var(--cr-green); }
+.cr .cr-check.is-review .cr-checkstate { background: var(--cr-red-wash); color: var(--cr-red-ink); }
+.cr .cr-check.is-unsupported .cr-checkstate { background: var(--cr-amber-wash); color: var(--cr-amber); }
+.cr .cr-checkpts { text-align: right; font-variant-numeric: tabular-nums; color: var(--cr-muted); }
+.cr .cr-rubric summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.cr .cr-rubric summary:focus-visible,
+.cr .cr-filebtn:focus-within { outline: 2px solid var(--cr-focus); outline-offset: 2px; }
+.cr .cr-rubric ul { margin: 6px 0 0; padding-left: 20px; color: var(--cr-muted); font-size: 14px; }
+.cr .cr-scoretools { flex-wrap: wrap; }
+.cr .cr-filebtn { position: relative; cursor: pointer; }
+.cr .cr-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cr .cr-comparemsg { margin: 0; font-size: 14px; color: var(--cr-muted); }
+.cr .cr-comparemsg:empty { display: none; }
+.cr .cr-compare { border-top: 1px solid var(--cr-line); padding-top: 12px; display: grid; gap: 8px; }
+.cr .cr-compare[hidden] { display: none; }
+.cr .cr-compare h5 { margin: 0; font-size: 15px; }
+.cr .cr-cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.cr .cr-cmp div { background: var(--cr-wash); border-radius: 10px; padding: 8px 12px; }
+.cr .cr-cmp dt { font-size: 12px; color: var(--cr-muted); }
+.cr .cr-cmp dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cr .cr-cmpchanges { margin: 0; padding-left: 20px; font-size: 14px; }
+.cr .cr-printhead { display: none; }
+@media (max-width: 760px) {
+  .cr .cr-devs { grid-template-columns: minmax(0, 1fr); }
+  .cr .cr-score { padding: 16px; }
+  .cr .cr-scoretools .cr-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+}
+@media print {
+  .cr { gap: 16px; font-size: 12px; }
+  .cr .cr-printhead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--cr-red);
+  }
+  .cr .cr-printhead div { display: grid; }
+  .cr .cr-printhead span { color: var(--cr-muted); }
+  .cr .cr-btn,
+  .cr .cr-row,
+  .cr .cr-handoff,
+  .cr .cr-dialog,
+  .cr .cr-shots,
+  .cr .cr-pshot,
+  .cr .cr-zoom,
+  .cr .cr-comparemsg,
+  .cr .cr-sec:has(#scan-shots) { display: none !important; }
+  .cr .cr-panel[hidden] { display: block !important; }
+  .cr .cr-mtable, .cr .cr-rows { display: none; }
+  .cr .cr-matrix { display: block; }
+  .cr .cr-rubric > ul { display: block; }
+  .cr .cr-score, .cr .cr-dev, .cr .cr-fix, .cr .cr-panel { break-inside: avoid; box-shadow: none; }
+  .cr .cr-code { white-space: pre-wrap; }
+}
+
+@media print {
+  body:has(#scan-results:not([hidden])) > :not(#main),
+  .checker:has(#scan-results:not([hidden])) > :not(#scan-results) {
+    display: none !important;
+  }
+}

@@ -40,6 +40,79 @@ const bilingual = {
       "Choisissez les services facultatifs à activer. Vous pouvez tout accepter, tout refuser ou choisir par finalité. Modifiez vos choix à tout moment dans les paramètres de confidentialité.",
   },
 };
+// Field-level changes between two configurations. Strings are untrusted data.
+function diff(a, b) {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .sort()
+    .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+    .map((field) => ({
+      field,
+      before: a[field] ?? null,
+      after: b[field] ?? null,
+    }));
+}
+// Evidence for the current revision. Missing evidence is inconclusive.
+function verify(site, config, status) {
+  const { revision, latest, invalid, audits, granted, denied } = status;
+  const audit = audits?.[0],
+    missing = [],
+    findings = [];
+  if (config.awaitingReview) missing.push("owner_publication");
+  if (!latest) missing.push("verified_receipt");
+  if (!granted) missing.push("opt_in");
+  if (!denied) missing.push("rejection");
+  if (invalid) findings.push("invalid_receipt");
+  // Status returns newest first. A pass only supersedes its own runner.
+  const runners = new Map();
+  for (const row of audits ?? []) {
+    const runner = row.runner ?? "";
+    if (!runners.has(runner)) runners.set(runner, row);
+  }
+  const reports = [...runners.values()];
+  if (
+    !reports.length ||
+    reports.some(
+      (row) =>
+        row.coverage?.inventory ||
+        row.state === "unavailable" ||
+        !["initial", "accept", "reject", "withdraw"].every((scenario) =>
+          row.checks?.some((c) => c.scenario === scenario && c.complete),
+        ),
+    )
+  )
+    missing.push("complete_audit");
+  if (
+    reports.some(
+      (row) =>
+        !Number.isFinite(row.created) ||
+        Date.now() - row.created > 12 * 3600000,
+    )
+  )
+    missing.push("recent_audit");
+  if (
+    reports.some(
+      (row) =>
+        row.state === "review" ||
+        row.checks?.some((c) => c.violations?.length),
+    )
+  )
+    findings.push("monitor_review");
+  return {
+    site,
+    revision,
+    environment: config.environment,
+    missing,
+    findings,
+    state: findings.length
+      ? "review"
+      : missing.length || reports.some((row) => row.state !== "pass")
+        ? "inconclusive"
+        : "verified",
+    latestReceipt: latest,
+    latestAudit: audit?.created ?? null,
+    manualReview: true,
+  };
+}
 // One plan per stdio session. Object identity ties it to this exact local scan.
 let plan;
 export const agentTools = !file
@@ -78,6 +151,10 @@ export const agentTools = !file
           properties: { layout: { enum: layouts } },
           additionalProperties: false,
         },
+      ],
+      [
+        "prepare_handoff",
+        "Read-only owner handoff: workflow stage, published-to-draft diff, installation evidence, approval route and next steps. Never requests approval or publishes.",
       ],
       ...(canPropose
         ? [
@@ -233,67 +310,16 @@ export async function runAgent(name, args, report) {
         );
       return data;
     }
-    const a = read(from),
-      b = read(to);
-    const changes = [...new Set([...Object.keys(a), ...Object.keys(b)])]
-      .sort()
-      .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
-      .map((field) => ({
-        field,
-        before: a[field] ?? null,
-        after: b[field] ?? null,
-      }));
+    const changes = diff(read(from), read(to));
     return { site, from, to, changes, manualReview: true };
   }
   if (name === "check_installation" || name === "verify_installation") {
-    const { revision, latest, invalid, audits, granted, denied } =
-      await request(root + "status");
+    const status = await request(root + "status");
+    const { revision, latest, invalid, audits, granted, denied } = status;
     if (name === "verify_installation") {
       if (revision !== current.revision)
         throw Error("Revision changed. Retry verification.");
-      const audit = audits[0],
-        missing = [],
-        findings = [];
-      if (config.awaitingReview) missing.push("owner_publication");
-      if (!latest) missing.push("verified_receipt");
-      if (!granted) missing.push("opt_in");
-      if (!denied) missing.push("rejection");
-      if (invalid) findings.push("invalid_receipt");
-      if (
-        !audit ||
-        audit.coverage?.inventory ||
-        audit.state === "unavailable" ||
-        !["initial", "accept", "reject", "withdraw"].every((s) =>
-          audit.checks?.some((c) => c.scenario === s && c.complete),
-        )
-      )
-        missing.push("complete_audit");
-      if (
-        audit &&
-        (!Number.isFinite(audit.created) ||
-          Date.now() - audit.created > 12 * 3600000)
-      )
-        missing.push("recent_audit");
-      if (
-        audit?.state === "review" ||
-        audit?.checks?.some((c) => c.violations?.length)
-      )
-        findings.push("monitor_review");
-      return {
-        site,
-        revision,
-        environment: config.environment,
-        missing,
-        findings,
-        state: findings.length
-          ? "review"
-          : missing.length || audit?.state !== "pass"
-            ? "inconclusive"
-            : "verified",
-        latestReceipt: latest,
-        latestAudit: audit?.created ?? null,
-        manualReview: true,
-      };
+      return verify(site, config, status);
     }
     return {
       revision,
@@ -310,6 +336,125 @@ export async function runAgent(name, args, report) {
   const updated = draft?.updated ?? null;
   if (name === "get_project")
     return { project, revision: current.revision, updated, config, draft };
+  if (name === "prepare_handoff") {
+    const status = await request(root + "status");
+    if (status.revision !== current.revision)
+      throw Error("Revision changed. Retry the handoff.");
+    const verification = verify(site, config, status);
+    const stale = Boolean(draft && draft.revision !== current.revision);
+    const changes = draft && !stale ? diff(config, draft.config) : [];
+    const ready =
+      Boolean(draft) &&
+      !stale &&
+      changes.length > 0 &&
+      !draft.config.awaitingReview;
+    const published = !config.awaitingReview;
+    const stages = [
+      { stage: "enrollment", state: "complete" },
+      {
+        stage: "staged_draft",
+        state: !draft
+          ? published
+            ? "none"
+            : "missing"
+          : stale
+            ? "stale"
+            : changes.length
+              ? "ready_for_review"
+              : "unchanged",
+      },
+      {
+        stage: "owner_approval",
+        state:
+          published && (!draft || (!stale && !changes.length))
+            ? "complete"
+            : "pending_owner",
+      },
+      {
+        stage: "installation",
+        state: !published ? "blocked" : verification.state,
+      },
+    ];
+    const nextSteps = [];
+    if (!draft)
+      nextSteps.push(
+        published
+          ? "No draft staged. For a change, run scan_website and plan_setup, then save_plan_draft if writes are enabled."
+          : "Run scan_website and plan_setup, then save_plan_draft with the reviewed disclosure if writes are enabled. Otherwise share the plan with the owner.",
+      );
+    else if (stale)
+      nextSteps.push(
+        "Ask the owner to resolve the stale draft before any new plan.",
+      );
+    else if (!changes.length)
+      nextSteps.push(
+        "The draft matches the published revision. Nothing needs approval.",
+      );
+    else {
+      if (draft.config.awaitingReview)
+        nextSteps.push(
+          "Replace the placeholder disclosure with the reviewed vendors before review.",
+        );
+      nextSteps.push(
+        "Send ownerMessage to the owner. They open Projects → Drafts and previous versions → Load draft, check each listed change, regional rules and translations, preview, then publish or request changes.",
+      );
+      if (canPropose && ready)
+        nextSteps.push(
+          "With project approvals enabled, call submit_proposal with approval.request only after the owner agrees to formal review.",
+        );
+    }
+    if (!published)
+      nextSteps.push(
+        "Installation stays blocked until the owner publishes a reviewed notice.",
+      );
+    else if (verification.state !== "verified")
+      nextSteps.push(
+        "Confirm the revision in get_install, install the script once, run audit_consent, then verify_installation. Review with the owner: " +
+          [...verification.missing, ...verification.findings].join(", ") +
+          ".",
+      );
+    else
+      nextSteps.push(
+        "Technical evidence is verified for this revision. Legal review remains with the owner.",
+      );
+    const fieldsChanged = changes.map((c) => c.field);
+    return {
+      site,
+      project,
+      revision: current.revision,
+      updated,
+      stage:
+        stages.find(
+          (s) =>
+            !["complete", "none", "unchanged", "verified"].includes(s.state),
+        )?.stage ?? "complete",
+      stages,
+      diff: { from: "published", to: "draft", changes, untrusted: true },
+      verification,
+      approval: {
+        route: canPropose && ready ? "submit_proposal" : "owner_review",
+        request:
+          canPropose && ready ? { revision: current.revision, updated } : null,
+        requested: false,
+      },
+      nextSteps,
+      ownerMessage: [
+        changes.length
+          ? "ConsentUI draft ready for your review."
+          : "ConsentUI project status.",
+        "Site: " + site,
+        "Project: " + project,
+        "Published revision: " + current.revision,
+        "Draft saved: " + (updated ? new Date(updated).toISOString() : "none"),
+        "Changed fields: " + (fieldsChanged.join(", ") || "none"),
+        "Installation evidence: " +
+          (published ? verification.state : "blocked until publication"),
+        "Nothing was published or submitted. Review the draft in Projects before publishing.",
+      ].join("\n"),
+      published: false,
+      manualReview: true,
+    };
+  }
   const source = draft?.config ?? config;
   if (name === "plan_setup") {
     plan = undefined;

@@ -1,0 +1,144 @@
+# ConsentUI self-hosting stack. See SELFHOST.md before exposing anything.
+#
+#   dashboard  Node dashboard + API, SQLite on the consentui-data volume.
+#   checker    Standalone browser checker (Playwright Chromium). Stateless,
+#              no dashboard secrets, no shared network. Runs alone with
+#              `docker compose up -d checker` or on another host.
+#   backup / restore / verify   One-off operator jobs (profile "ops"),
+#              no network, reuse the dashboard image.
+#
+# Ports bind to loopback. Put a TLS reverse proxy with rate limits in front.
+
+name: ${CONSENTUI_PROJECT:-consentui}
+
+x-hardened: &hardened
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  dashboard:
+    <<: *hardened
+    build: { context: ., dockerfile: Dockerfile }
+    image: consentui-dashboard:${CONSENTUI_TAG:-local}
+    restart: unless-stopped
+    user: node
+    env_file:
+      - path: ${CONSENTUI_ENV_FILE:-.env.selfhost}
+        required: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      CHECK_PUBLIC_URL: ${CHECK_PUBLIC_URL:-http://localhost:8080}
+      DB_PATH: /data/consentui.sqlite
+    ports:
+      - ${CONSENTUI_BIND:-127.0.0.1}:${CONSENTUI_PORT:-8787}:8787
+    volumes:
+      - consentui-data:/data
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    networks: [dashboard]
+    mem_limit: ${CONSENTUI_MEMORY:-512m}
+    cpus: ${CONSENTUI_CPUS:-1}
+    pids_limit: 128
+    stop_grace_period: 20s
+    # Readiness: /api/health answers 200 only when the schema and signing key
+    # are usable (503 otherwise).
+    healthcheck:
+      test: ["CMD", "node", "-e", 'fetch("http://127.0.0.1:"+(process.env.PORT||8787)+"/api/health",{signal:AbortSignal.timeout(4000)}).then(async r=>process.exit(r.ok&&(await r.json()).status==="ready"?0:1)).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+
+  checker:
+    <<: *hardened
+    build: { context: ., dockerfile: Dockerfile.scanner }
+    image: consentui-checker:${CONSENTUI_TAG:-local}
+    restart: unless-stopped
+    user: node
+    # Only checker settings (Turnstile pair). Never the dashboard env file.
+    env_file:
+      - path: ${CHECKER_ENV_FILE:-.env.checker}
+        required: false
+    environment:
+      PORT: "8080"
+      HOME: /tmp
+      CHECK_PUBLIC_URL: ${CHECK_PUBLIC_URL:-http://localhost:8080}
+      CHECK_DASHBOARD_URL: ${CHECK_DASHBOARD_URL:-}
+      CHECK_DAILY_LIMIT: ${CHECK_DAILY_LIMIT:-40}
+    ports:
+      - ${CHECKER_BIND:-127.0.0.1}:${CHECKER_PORT:-8080}:8080
+    tmpfs:
+      # Chromium temp profiles and shared memory: Playwright passes
+      # --disable-dev-shm-usage, so size /tmp instead of /dev/shm.
+      - /tmp:size=768m,mode=1777,noexec,nosuid,nodev
+    networks: [checker]
+    mem_limit: ${CHECKER_MEMORY:-2g}
+    cpus: ${CHECKER_CPUS:-2}
+    pids_limit: 512
+    stop_grace_period: 30s
+    # Readiness: liveness, a consistent /api/check config (503 when the
+    # Turnstile pair is incomplete) and an installed Chromium build.
+    healthcheck:
+      test: ["CMD", "node", "-e", 'const b="http://127.0.0.1:"+(process.env.PORT||8080),fs=require("node:fs"),d=process.env.PLAYWRIGHT_BROWSERS_PATH||require("node:os").homedir()+"/.cache/ms-playwright";Promise.all(["/health","/api/check"].map(p=>fetch(b+p,{signal:AbortSignal.timeout(4000)}))).then(async([h,c])=>{const j=await c.json();process.exit(h.ok&&c.ok&&"siteKey"in j&&fs.readdirSync(d).some(n=>n.startsWith("chromium"))?0:1)}).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+
+  # docker compose --profile ops run --rm -T backup > backups/consentui-$(date -u +%Y%m%dT%H%M%SZ).sqlite
+  backup:
+    <<: *hardened
+    profiles: [ops]
+    image: consentui-dashboard:${CONSENTUI_TAG:-local}
+    pull_policy: never
+    user: node
+    network_mode: none
+    entrypoint: ["node", "/opt/selfhost/selfhost.mjs", "backup", "--db", "/data/consentui.sqlite"]
+    volumes:
+      - consentui-data:/data:ro
+      - ./tools/selfhost.mjs:/opt/selfhost/selfhost.mjs:ro
+    tmpfs:
+      - /tmp:size=${CONSENTUI_BACKUP_TMPFS:-1g},mode=1777,noexec,nosuid,nodev
+
+  # docker compose --profile ops run --rm -T verify < backups/FILE.sqlite
+  verify:
+    <<: *hardened
+    profiles: [ops]
+    image: consentui-dashboard:${CONSENTUI_TAG:-local}
+    pull_policy: never
+    user: node
+    network_mode: none
+    entrypoint: ["node", "/opt/selfhost/selfhost.mjs", "verify"]
+    volumes:
+      - ./tools/selfhost.mjs:/opt/selfhost/selfhost.mjs:ro
+    tmpfs:
+      - /tmp:size=${CONSENTUI_BACKUP_TMPFS:-1g},mode=1777,noexec,nosuid,nodev
+
+  # Stop the dashboard first:
+  # docker compose --profile ops run --rm -T restore --replace --sha256 HEX < backups/FILE.sqlite
+  restore:
+    <<: *hardened
+    profiles: [ops]
+    image: consentui-dashboard:${CONSENTUI_TAG:-local}
+    pull_policy: never
+    user: node
+    network_mode: none
+    entrypoint: ["node", "/opt/selfhost/selfhost.mjs", "restore", "--db", "/data/consentui.sqlite"]
+    volumes:
+      - consentui-data:/data
+      - ./tools/selfhost.mjs:/opt/selfhost/selfhost.mjs:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+
+volumes:
+  consentui-data:
+
+networks:
+  dashboard: {}
+  checker: {}

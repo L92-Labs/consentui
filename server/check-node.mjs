@@ -33,7 +33,7 @@ export async function read(url, signal, profile) {
         family,
         lookup: (_host, _opts, cb) => cb(null, address, family),
         headers: {
-          "user-agent": "ConsentUI/1.9 browser check",
+          "user-agent": "ConsentUI/2.0 browser check",
           accept: "*/*",
           "accept-encoding": "identity",
           ...profileHeaders(profile),
@@ -81,6 +81,18 @@ function origin(input) {
     throw Error("Expected HTTPS origin or loopback");
   return u.origin;
 }
+export function launchIsolated() {
+  return chromium.launch({
+    timeout: 15000,
+    args: [
+      "--proxy-server=http://127.0.0.1:1",
+      "--proxy-bypass-list=<-loopback>",
+      "--disable-quic",
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    ],
+  });
+}
+
 export function scanner(env = process.env) {
   const external = env.CHECK_PUBLIC_URL && origin(env.CHECK_PUBLIC_URL);
   const dashboard = env.CHECK_DASHBOARD_URL
@@ -94,16 +106,7 @@ export function scanner(env = process.env) {
   const adapter = {
     read,
     dashboard,
-    launch: () =>
-      chromium.launch({
-        timeout: 15000,
-        args: [
-          "--proxy-server=http://127.0.0.1:1",
-          "--proxy-bypass-list=<-loopback>",
-          "--disable-quic",
-          "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-        ],
-      }),
+    launch: launchIsolated,
     reserve() {
       const now = Date.now(),
         today = new Date(now).toISOString().slice(0, 10);
@@ -162,6 +165,10 @@ export function scanner(env = process.env) {
         /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|js|json|svg|woff2)$/i.exec(
           path,
         );
+      if (path === "/checker.openapi.json") {
+        const schema = await readFile(new URL("../docs/checker.openapi.json", import.meta.url));
+        return res.writeHead(200, { "content-type": types.json }).end(schema);
+      }
       if (!match) return res.writeHead(404).end();
       let body = await readFile(new URL("../docs" + path, import.meta.url));
       if (path === "/checker.html")

@@ -1,0 +1,457 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ConsentUI browser checker",
+    "version": "2.0.0-alpha.1"
+  },
+  "paths": {
+    "/api/check": {
+      "get": {
+        "operationId": "checkerConfig",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckerConfig"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "checkSite",
+        "description": "Requires same-origin browser request and permission for this site. Pass a fresh challenge token if configured.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CheckerConfig": {
+        "type": "object",
+        "properties": {
+          "siteKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dashboard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "siteKey",
+          "dashboard"
+        ]
+      },
+      "CheckInput": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "maxLength": 2048
+          },
+          "approved": {
+            "const": true
+          },
+          "journey": {
+            "type": "boolean"
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "default",
+              "au",
+              "at",
+              "br",
+              "ca",
+              "ca-ab",
+              "ca-bc",
+              "ca-qc",
+              "cn",
+              "fr",
+              "de",
+              "hk",
+              "in",
+              "id",
+              "jp",
+              "my",
+              "mx",
+              "nz",
+              "ph",
+              "sg",
+              "za",
+              "kr",
+              "ch",
+              "tw",
+              "th",
+              "tr",
+              "ae",
+              "gb",
+              "us-ca",
+              "us-co",
+              "vn"
+            ]
+          },
+          "gpc": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "url",
+          "approved"
+        ]
+      },
+      "Observation": {
+        "type": "object",
+        "properties": {
+          "scenario": {
+            "type": "string"
+          },
+          "observed": {
+            "type": "boolean"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storage": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "google": {
+            "type": "object",
+            "properties": {
+              "default": {
+                "type": "object",
+                "properties": {
+                  "ad_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "analytics_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_user_data": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_personalization": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  }
+                },
+                "required": []
+              },
+              "update": {
+                "type": "object",
+                "properties": {
+                  "ad_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "analytics_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_user_data": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_personalization": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  }
+                },
+                "required": []
+              }
+            },
+            "required": []
+          },
+          "hits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "gcs": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gcd": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "gcs",
+                "gcd"
+              ]
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "config",
+                    "event",
+                    "default",
+                    "update"
+                  ]
+                }
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "unknownHosts": {
+                "type": "integer"
+              },
+              "firstParty": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "commands",
+              "truncated",
+              "unknownHosts",
+              "firstParty"
+            ]
+          }
+        },
+        "required": [
+          "scenario",
+          "observed",
+          "requests",
+          "storage",
+          "google",
+          "hits"
+        ]
+      },
+      "CheckReport": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            }
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "timezoneId": {
+                "type": "string"
+              },
+              "gpc": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "locale",
+              "timezoneId",
+              "gpc"
+            ]
+          },
+          "suggestions": {
+            "type": "object",
+            "properties": {
+              "vendors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "purpose"
+                  ]
+                }
+              },
+              "cookies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "vendor": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "vendor",
+                    "purpose"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "vendors",
+              "cookies"
+            ]
+          },
+          "screenshots": {
+            "type": "object",
+            "properties": {
+              "desktop": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "mobile": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "desktop",
+              "mobile"
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "results",
+          "skipped",
+          "suggestions",
+          "screenshots"
+        ]
+      },
+      "CheckError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}

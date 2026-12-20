@@ -42,6 +42,292 @@ const titles = {
 let shown = "projects",
   rows = [],
   overviewSeq = 0;
+// ---------- Shell copy: English/French navigation and welcome ----------
+// Only the shell (navigation, welcome, start guide, footer) is translated
+// here; editor and record copy stay English. Choice persists per browser.
+const shellCopy = {
+  en: {
+    skip: "Skip to content",
+    siteNav: "ConsentUI",
+    navProduct: "Product",
+    navChecker: "Free checker",
+    navTemplates: "Templates",
+    eyebrow: "Consent management for websites",
+    welcomeTitle: "One place for\nprivacy choices.",
+    "lede.individual":
+      "Publish notices, test regional rules and review signed consent records across your sites.",
+    "lede.agency":
+      "Run consent for every client from one workspace, with separate client spaces and branded reports.",
+    audienceLegend: "Who are you setting up for?",
+    audIndividual: "My own sites",
+    audIndividualHint: "A business, shop or blog",
+    audAgency: "Client sites",
+    audAgencyHint: "Agency or freelancer",
+    stepsTitle: "How it works",
+    onboardLabel: "Get set up",
+    "steps.individual": [
+      ["Create a workspace", "Sign in with a passkey or a workspace key."],
+      ["Design your notice", "Start from a template, then set purposes and your privacy policy."],
+      ["Install and verify", "Add one snippet, then confirm signed receipts arrive."],
+    ],
+    "steps.agency": [
+      ["Create your agency workspace", "One sign-in for you and your team."],
+      ["Add a space per client", "Keep each client’s sites, records and access apart."],
+      ["Share branded reports", "Send consent health reports under your own logo."],
+    ],
+    ctaTemplates: "Explore banner templates ↗",
+    ctaSample: "Explore a sample project",
+    ctaHint: "No key needed. Try a banner and see how choices are recorded.",
+    exploreNav: "Explore ConsentUI",
+    linkProduct: "How ConsentUI works",
+    linkChecker: "Check a site for free",
+    passkeyTitle: "Start with a passkey",
+    passkeyHint: "Use your device lock or password manager. No email required.",
+    keyTitle: "Use a workspace key",
+    keyLabel: "Workspace key",
+    keyPlaceholder: "Enter your private access key",
+    keySubmit: "Open workspace →",
+    specimenCaption: "Illustration of a notice and its signed receipt",
+    viewsNav: "Dashboard",
+    viewOverview: "Overview",
+    viewProjects: "Projects",
+    viewDecisions: "Decisions",
+    viewPasskeys: "Passkeys",
+    signOut: "Sign out",
+    guideTitle: "Get started",
+    guideSwitch: "Workspace type",
+    "guideLede.individual": "Three steps to a live, verified notice.",
+    "guideLede.agency": "Set up client spaces, then publish a notice for each client site.",
+    "guide.individual": [
+      ["Create your first project", "Name the site and add its origin.", ""],
+      ["Install the snippet", "Paste one line on each page, then check for receipts.", ""],
+      ["Check your live site", "See what loads before consent with the free checker.", "checker"],
+    ],
+    "guide.agency": [
+      ["Add a client workspace", "Each client gets separate sites, records and access.", "agency"],
+      ["Create a project per client site", "Publish a notice for each client domain.", ""],
+      ["Audit a client site", "Run the free checker before and after you install.", "checker"],
+    ],
+    actAgency: "Open client workspaces",
+    actAgencyInfo: "See agency features ↗",
+    actChecker: "Open the free checker ↗",
+    railEmpty: "Published sites appear here.",
+    railEmptyAgency: "Add one project per client site. Client workspaces live in Overview.",
+    recordsInstall: "Open install steps",
+    footHome: "ConsentUI home",
+    footChecker: "Free checker",
+    footGallery: "Banner gallery",
+    footEditions: "Editions",
+    footStatus: "Status",
+    footGuide: "Guide ↗",
+    footDetectors: "Detection directory ↗",
+    footShortcuts: "Keyboard shortcuts",
+    langSwitch: ["FR", " · Français", "Afficher en français", "fr"],
+  },
+  fr: {
+    skip: "Aller au contenu",
+    siteNav: "ConsentUI",
+    navProduct: "Produit",
+    navChecker: "Vérificateur gratuit",
+    navTemplates: "Modèles",
+    eyebrow: "Gestion du consentement pour vos sites",
+    welcomeTitle: "Le consentement,\nau même endroit.",
+    "lede.individual":
+      "Publiez vos bandeaux, testez les règles par région et consultez des preuves de consentement signées pour tous vos sites.",
+    "lede.agency":
+      "Gérez le consentement de chaque client depuis un seul espace, avec des espaces clients séparés et des rapports à votre marque.",
+    audienceLegend: "Pour qui configurez-vous ConsentUI\u00a0?",
+    audIndividual: "Mes propres sites",
+    audIndividualHint: "Entreprise, boutique ou blog",
+    audAgency: "Sites clients",
+    audAgencyHint: "Agence ou freelance",
+    stepsTitle: "Comment ça marche",
+    onboardLabel: "Bien démarrer",
+    "steps.individual": [
+      ["Créez un espace de travail", "Connectez-vous avec une passkey ou une clé d’espace."],
+      ["Concevez votre bandeau", "Partez d’un modèle, puis réglez les finalités et votre politique de confidentialité."],
+      ["Installez et vérifiez", "Ajoutez un seul extrait de code, puis vérifiez l’arrivée des reçus signés."],
+    ],
+    "steps.agency": [
+      ["Créez l’espace de votre agence", "Une seule connexion pour vous et votre équipe."],
+      ["Ajoutez un espace par client", "Séparez les sites, les preuves et les accès de chaque client."],
+      ["Partagez des rapports à votre marque", "Envoyez des rapports de conformité avec votre logo."],
+    ],
+    ctaTemplates: "Voir les modèles de bandeaux ↗",
+    ctaSample: "Essayer un projet d’exemple",
+    ctaHint: "Sans clé. Testez un bandeau et voyez comment les choix sont enregistrés.",
+    exploreNav: "Découvrir ConsentUI",
+    linkProduct: "Découvrir ConsentUI",
+    linkChecker: "Vérifier un site gratuitement",
+    passkeyTitle: "Commencez avec une passkey",
+    passkeyHint:
+      "Utilisez le verrouillage de votre appareil ou votre gestionnaire de mots de passe. Aucun e-mail requis.",
+    keyTitle: "Utiliser une clé d’espace",
+    keyLabel: "Clé d’espace de travail",
+    keyPlaceholder: "Votre clé d’accès privée",
+    keySubmit: "Ouvrir l’espace →",
+    specimenCaption: "Illustration d’un bandeau et de son reçu signé",
+    viewsNav: "Tableau de bord",
+    viewOverview: "Aperçu",
+    viewProjects: "Projets",
+    viewDecisions: "Décisions",
+    viewPasskeys: "Passkeys",
+    signOut: "Déconnexion",
+    guideTitle: "Premiers pas",
+    guideSwitch: "Type d’espace",
+    "guideLede.individual": "Trois étapes pour un bandeau en ligne et vérifié.",
+    "guideLede.agency": "Créez les espaces clients, puis publiez un bandeau pour chaque site client.",
+    "guide.individual": [
+      ["Créez votre premier projet", "Nommez le site et ajoutez son origine.", ""],
+      ["Installez l’extrait de code", "Collez une ligne sur chaque page, puis vérifiez les reçus.", ""],
+      ["Vérifiez votre site en ligne", "Voyez ce qui se charge avant le consentement avec le vérificateur gratuit.", "checker"],
+    ],
+    "guide.agency": [
+      ["Ajoutez un espace client", "Chaque client a ses propres sites, preuves et accès.", "agency"],
+      ["Créez un projet par site client", "Publiez un bandeau pour chaque domaine client.", ""],
+      ["Auditez un site client", "Lancez le vérificateur gratuit avant et après l’installation.", "checker"],
+    ],
+    actAgency: "Ouvrir les espaces clients",
+    actAgencyInfo: "Voir les fonctions agence ↗",
+    actChecker: "Ouvrir le vérificateur gratuit ↗",
+    railEmpty: "Vos sites publiés apparaissent ici.",
+    railEmptyAgency: "Ajoutez un projet par site client. Les espaces clients sont dans l’Aperçu.",
+    recordsInstall: "Voir l’installation",
+    footHome: "Accueil ConsentUI",
+    footChecker: "Vérificateur gratuit",
+    footGallery: "Galerie de bandeaux",
+    footEditions: "Éditions",
+    footStatus: "État du service",
+    footGuide: "Guide ↗",
+    footDetectors: "Annuaire des détecteurs ↗",
+    footShortcuts: "Raccourcis clavier",
+    langSwitch: ["EN", " · English", "Show in English", "en"],
+  },
+};
+function stored(name) {
+  try {
+    return localStorage.getItem(name);
+  } catch {
+    return null;
+  }
+}
+function keep(name, value) {
+  try {
+    localStorage.setItem(name, value);
+  } catch {}
+}
+let uiLang =
+  stored("consentui-ui-lang") ||
+  (/^fr\b/i.test(navigator.language || "") ? "fr" : "en");
+if (!shellCopy[uiLang]) uiLang = "en";
+let audience = stored("consentui-audience") === "agency" ? "agency" : "individual";
+const t = (k) => shellCopy[uiLang][k] ?? shellCopy.en[k] ?? "";
+function setLines(node, text) {
+  node.replaceChildren();
+  String(text)
+    .split("\n")
+    .forEach((part, i) => {
+      if (i) node.append(document.createElement("br"));
+      node.append(part);
+    });
+}
+function renderSteps(list, items, actions) {
+  list.replaceChildren(
+    ...items.map(([title, text, act]) => {
+      const li = document.createElement("li");
+      const body = el("div", null, "step-body");
+      body.append(el("b", title), el("span", text));
+      li.append(body);
+      const control = actions?.(act);
+      if (control) body.append(control);
+      return li;
+    }),
+  );
+}
+function guideAction(kind) {
+  if (kind === "checker") {
+    const a = el("a", t("actChecker"), "out");
+    a.href = "/checker/";
+    return a;
+  }
+  if (kind === "agency") {
+    if ($("agency").hidden) {
+      const a = el("a", t("actAgencyInfo"), "out");
+      a.href = "/home/";
+      return a;
+    }
+    const b = el("button", t("actAgency"), "primary");
+    b.type = "button";
+    b.onclick = () => {
+      $("agency").open = true;
+      $("agency").scrollIntoView({ block: "start" });
+      $("agency").querySelector("summary")?.focus({ preventScroll: true });
+    };
+    return b;
+  }
+  return null;
+}
+function renderGuide() {
+  const box = $("startGuide");
+  box.hidden =
+    $("app").hidden || sample || projects.length > 0 || role === "viewer";
+  if (box.hidden) return;
+  $("startGuideLede").textContent = t("guideLede." + audience);
+  for (const b of box.querySelectorAll("[data-audience]"))
+    b.setAttribute("aria-pressed", String(b.dataset.audience === audience));
+  renderSteps($("startSteps"), t("guide." + audience), guideAction);
+}
+function renderWelcome() {
+  $("welcomeLede").textContent = t("lede." + audience);
+  renderSteps($("welcomeSteps"), t("steps." + audience));
+  for (const input of document.querySelectorAll('input[name="audience"]'))
+    input.checked = input.value === audience;
+}
+function setAudience(value) {
+  audience = value === "agency" ? "agency" : "individual";
+  keep("consentui-audience", audience);
+  renderWelcome();
+  renderGuide();
+  if (!$("app").hidden) renderRail(current);
+}
+function applyShellCopy() {
+  document.documentElement.lang = uiLang;
+  for (const node of document.querySelectorAll("[data-t]")) {
+    const key = node.dataset.t;
+    if (key.includes(".")) continue;
+    setLines(node, t(key));
+  }
+  for (const node of document.querySelectorAll("[data-t-label]"))
+    node.setAttribute("aria-label", t(node.dataset.tLabel));
+  $("token").placeholder = t("keyPlaceholder");
+  const [code, name, title, lang] = t("langSwitch");
+  const sw = $("uiLang");
+  sw.lang = lang;
+  sw.title = title;
+  sw.querySelector(".lang-code").textContent = code;
+  sw.querySelector(".sr").textContent = name;
+  if (titles[shown] && !$("app").hidden)
+    $("viewTitle").textContent = viewName(shown);
+  renderWelcome();
+  renderGuide();
+}
+const viewName = (id) => t("view" + id[0].toUpperCase() + id.slice(1)) || titles[id];
+$("uiLang").onclick = () => {
+  uiLang = uiLang === "fr" ? "en" : "fr";
+  keep("consentui-ui-lang", uiLang);
+  applyShellCopy();
+};
+for (const input of document.querySelectorAll('input[name="audience"]'))
+  input.onchange = () => input.checked && setAudience(input.value);
+for (const b of $("startGuide").querySelectorAll("[data-audience]"))
+  b.onclick = () => setAudience(b.dataset.audience);
+// In the signed-in app the brand returns to Overview; signed out it links home.
+$("brandHome").onclick = (e) => {
+  if ($("views").hidden || e.metaKey || e.ctrlKey || e.shiftKey || e.button)
+    return;
+  e.preventDefault();
+  $("overviewNav").click();
+};
 function view(name, focus) {
   if (name !== "projects") {
     preview?.destroy();
@@ -54,7 +340,7 @@ function view(name, focus) {
     const nav = $("views").querySelector('[data-view="' + id + '"]');
     if (id === name) nav.setAttribute("aria-current", "page");
     else nav.removeAttribute("aria-current");
-    if (id === name) $("viewTitle").textContent = title;
+    if (id === name) $("viewTitle").textContent = viewName(id) || title;
   }
   const foot = document.querySelector(".foot");
   if (name === "projects") $("sitePicker").append(foot);
@@ -99,6 +385,7 @@ async function loadOverview() {
     canCreate: role !== "viewer",
   };
   renderOverview($("overview"), options);
+  renderGuide();
   lazyPanel("insights", async (root) => {
     const { insights } = await import("./insights.js");
     if (root.isConnected) await insights(root, { ...options, api, role });
@@ -261,6 +548,10 @@ function renderRail(project) {
     list.append(b);
   }
   if (query && !shownCount) list.append(el("p", "No sites match.", "hint"));
+  if (!projects.length)
+    list.append(
+      el("p", t(audience === "agency" ? "railEmptyAgency" : "railEmpty"), "hint rail-empty"),
+    );
 }
 $("projectQuery").oninput = () => renderRail(current);
 $("projectQuery").onkeydown = (e) => {
@@ -1452,6 +1743,7 @@ async function more() {
       empty(
         "No receipts yet",
         "Install the snippet and save a choice on your site. Signed receipts appear here.",
+        recordActions(),
       ),
     );
   for (const r of batch) {
@@ -1486,10 +1778,23 @@ function choiceChips(granted) {
     box.append(el("span", purposeCopy[p]?.[0] || p, "chip"));
   return box;
 }
-function empty(title, text) {
+function empty(title, text, actions = []) {
   const box = el("div", null, "blank");
   box.append(el("b", title), el("p", text));
+  if (actions.length) {
+    const row = el("div", null, "blank-actions");
+    row.append(...actions);
+    box.append(row);
+  }
   return box;
+}
+function recordActions() {
+  const install = el("button", t("recordsInstall"));
+  install.type = "button";
+  install.onclick = run(() => tab("install"));
+  const check = el("a", t("actChecker"), "out");
+  check.href = "/checker/";
+  return [install, check];
 }
 function download(data, name) {
   const a = document.createElement("a");
@@ -1824,3 +2129,4 @@ document.addEventListener("keydown", (e) => {
     organize();
   }
 });
+applyShellCopy();

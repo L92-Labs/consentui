@@ -226,7 +226,7 @@ async function handle(req, env, identify) {
           "table",
         ).first();
         check(ready?.n === 112, 503);
-        return reply({ status: "ready", version: "1.9.1" });
+        return reply({ status: "ready", version: "2.0.0-alpha.1" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }

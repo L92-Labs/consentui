@@ -119,6 +119,12 @@
         snippet: "gtag('consent', 'update', {\n  ad_storage: 'denied',\n  analytics_storage: 'denied',\n  ad_user_data: 'denied',\n  ad_personalization: 'denied'\n});",
         pass: "Confirm that the next request reflects the visitor’s choice.",
       };
+    if (rec.kind === "attempt")
+      return {
+        title: "Review what the request carries",
+        steps: ["Inspect the request in your browser before and after the choice.", "Check whether the script sets identifiers or sends optional data. Gate optional activity on its purpose."],
+        pass: "Confirm that requests respect the selected purposes on a fresh visit.",
+      };
     if (rec.kind === "accept")
       return {
         title: "Verify the accepted purposes",
@@ -191,6 +197,123 @@
     const str = (v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : null);
     const out = { label: str(p.label), locale: str(p.locale), timezoneId: str(p.timezoneId), gpc: typeof p.gpc === "boolean" ? p.gpc : null };
     return out.label || out.locale || out.timezoneId || out.gpc != null ? out : null;
+  }
+
+  // ---------- technical score ----------
+  // Transparent rubric, 100 points per device. Points come only from observed
+  // scenarios: a check that was not run, or whose choice the scanner could not
+  // make, earns 0 and lowers coverage. Coverage and outcome are reported apart.
+  const RUBRIC = [
+    ["initial", 30, "First load holds optional storage and denies by default"],
+    ["reject", 25, "Reject keeps optional storage and signals off"],
+    ["withdraw", 20, "Withdrawal turns accepted purposes back off"],
+    ["partial", 15, "Analytics-only choice stays analytics-only"],
+    ["accept", 10, "Accept updates only the accepted purposes"],
+  ];
+  const DEVICES = [["desktop", "Desktop", ""], ["phone", "Phone", "mobile"]];
+  const STATUS = { pass: "Passed", review: "Needs review", unsupported: "Not observed", missing: "Not tested" };
+  const keyFor = (device, s) => (device === "phone" ? (s === "initial" ? "mobile" : "mobile-" + s) : s);
+  const profileKey = (p) => (p ? [p.label, p.locale, p.timezoneId, p.gpc == null ? "" : p.gpc ? "gpc" : "nogpc"].map((v) => v || "").join("|") : "default");
+  const originOf = (v) => {
+    try {
+      const u = new URL(String(v));
+      return /^https?:$/.test(u.protocol) ? u.origin : null;
+    } catch {
+      return null;
+    }
+  };
+  function recognized(results) {
+    return results.some((r) => r?.observed && (strings(r.requests).length || strings(r.storage).length ||
+      SIGNALS.some((k) => r.google?.default?.[k] || r.google?.update?.[k])));
+  }
+  function scoreOf(by, recs, results) {
+    const devices = DEVICES.map(([device, name]) => {
+      const evidence = recognized(results.filter(r => isPhone(r.scenario) === (device === "phone")));
+      const checks = RUBRIC.map(([s, weight, label]) => {
+        const key = keyFor(device, s);
+        const row = by[key];
+        const reviews = !evidence || !row?.observed ? 0 : recs.filter((r) => r.scenario === key && r.level === "review").length;
+        const status = !row ? "missing" : !row.observed || !evidence ? "unsupported" : reviews ? "review" : "pass";
+        const points = status === "pass" ? weight : status === "review" && reviews === 1 ? Math.floor(weight / 2) : 0;
+        return { key: s, label, weight, status, reviews, points };
+      });
+      const observed = checks.filter((c) => c.status === "pass" || c.status === "review");
+      return {
+        device, name, checks,
+        points: observed.length ? checks.reduce((a, c) => a + c.points, 0) : null,
+        coverage: observed.reduce((a, c) => a + c.weight, 0),
+        observed: observed.length,
+      };
+    });
+    const scored = devices.some(d => d.observed);
+    const total = Math.round(devices.reduce((a, d) => a + d.points, 0) / devices.length);
+    const coverage = Math.round(devices.reduce((a, d) => a + d.coverage, 0) / devices.length);
+    return { scored, total: scored ? total : null, coverage, devices };
+  }
+  function band(score) {
+    if (!score.scored) return ["none", "Not scored", "No recognized services, requests, storage or consent signals were observed, so no score is given."];
+    if (score.coverage < 100) return ["partial", "Partial evidence", "Only " + score.coverage + "% of the rubric was observed. Unobserved checks earn 0 points, so the score is a floor, not a verdict."];
+    if (score.total >= 90) return ["strong", "Strong", "Every check was observed and few findings were flagged."];
+    if (score.total >= 70) return ["fair", "Fair", "Every check was observed. Some findings need review."];
+    return ["weak", "Weak", "Every check was observed. Several findings need review."];
+  }
+  // Sanitized baseline: origin, profile key, rubric results. No page content,
+  // screenshots, request URLs, storage names or finding text.
+  function baselineOf(data, profile, score) {
+    return {
+      kind: "consentui-baseline",
+      version: 1,
+      origin: originOf(data.origin),
+      profile: profileKey(profile),
+      savedAt: new Date().toISOString(),
+      scored: score.scored,
+      total: score.total,
+      coverage: score.coverage,
+      devices: score.devices.map((d) => ({
+        device: d.device, points: d.points, coverage: d.coverage,
+        checks: d.checks.map((c) => ({ key: c.key, status: c.status, points: c.points, reviews: c.reviews })),
+      })),
+    };
+  }
+  const int = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
+  // Strict reader for an untrusted baseline file. Returns { ok, base } or { ok: false, error }.
+  function readBaseline(text, origin, profile) {
+    let raw;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return { ok: false, error: "This file is not valid JSON." };
+    }
+    if (!raw || typeof raw !== "object" || raw.kind !== "consentui-baseline" || raw.version !== 1 || !Array.isArray(raw.devices))
+      return { ok: false, error: "This file is not a ConsentUI baseline." };
+    if (originOf(raw.origin) !== origin) return { ok: false, error: "The baseline is for a different origin. Compare scans of the same origin." };
+    if (raw.profile !== profile) return { ok: false, error: "The baseline used a different browser profile. Compare scans with the same profile." };
+    const invalid = { ok: false, error: "Inconsistent baseline. Download a new baseline from the original report." };
+    if (raw.origin !== origin || raw.devices.length !== DEVICES.length || raw.scored !== true) return invalid;
+    const devices = [];
+    for (const [device] of DEVICES) {
+      const d = raw.devices.find((x) => x?.device === device);
+      if (!Array.isArray(d?.checks) || d.checks.length !== RUBRIC.length) return invalid;
+      const checks = [];
+      let points = 0, coverage = 0;
+      for (const [key, weight] of RUBRIC) {
+        const c = d.checks.find(x => x?.key === key);
+        if (!c || typeof c.status !== "string" || !Object.hasOwn(STATUS, c.status) ||
+            int(c.reviews, 1000) === null || (c.status === "review") !== (c.reviews > 0)) return invalid;
+        const earned = c.status === "pass" ? weight : c.reviews === 1 ? Math.floor(weight / 2) : 0;
+        if (c.points !== earned) return invalid;
+        if (["pass", "review"].includes(c.status)) coverage += weight;
+        points += earned;
+        checks.push({key, status: c.status, points: earned});
+      }
+      if (d.points !== (coverage ? points : null) || d.coverage !== coverage) return invalid;
+      devices.push({device, points: d.points, coverage, checks});
+    }
+    const total = Math.round(devices.reduce((a,d) => a + (d.points ?? 0), 0) / devices.length);
+    const coverage = Math.round(devices.reduce((a,d) => a + d.coverage, 0) / devices.length);
+    if (!coverage || raw.total !== total || raw.coverage !== coverage) return invalid;
+    const savedAt = typeof raw.savedAt === "string" && !Number.isNaN(Date.parse(raw.savedAt)) ? new Date(raw.savedAt) : null;
+    return { ok: true, base: { scored: true, total, coverage, savedAt, devices } };
   }
 
   function illustration() {
@@ -321,6 +444,105 @@
         ),
       ),
     );
+
+    // ---------- technical score ----------
+    const score = scoreOf(by, recs, results, vendors);
+    const [bandKey, bandName, bandText] = band(score);
+    const origin = originOf(data.origin);
+    const pkey = profileKey(profile);
+    const pts = (v) => (v == null ? "—" : String(v));
+    const deviceCards = score.devices.map((d) =>
+      el("article", { class: "cr-dev", "data-device": d.device, "aria-labelledby": id + "-dev-" + d.device },
+        el("header", { class: "cr-devhead" },
+          el("h5", { id: id + "-dev-" + d.device }, d.name, d.device === "phone" ? el("span", { class: "cr-devsub" }, " 390 × 844") : null),
+          el("span", { class: "cr-devpts" }, el("b", null, pts(d.points)), "/100")),
+        el("p", { class: "cr-devcov" }, "Evidence coverage " + d.coverage + "% · " + d.observed + " of " + RUBRIC.length + " checks observed"),
+        el("div", { class: "cr-bar", "aria-hidden": "true" }, el("span", { class: "cr-bar-fill cr-w" + Math.round(d.coverage / 5) * 5 })),
+        el("ul", { class: "cr-checks" }, d.checks.map((c) =>
+          el("li", { class: "cr-check is-" + c.status, "data-check": c.key },
+            el("span", { class: "cr-checklabel" }, c.label),
+            el("span", { class: "cr-checkstate" }, STATUS[c.status] + (c.reviews > 1 ? " (" + c.reviews + ")" : c.reviews === 1 ? " (1)" : "")),
+            el("span", { class: "cr-checkpts" }, (score.scored ? c.points : 0) + "/" + c.weight)))),
+      ));
+    const compareOut = el("div", { class: "cr-compare", id: "scan-compare", hidden: true });
+    const compareMsg = el("p", { class: "cr-comparemsg", id: "scan-compare-status", role: "status", "aria-live": "polite" });
+    const tools = [];
+    const pdf = el("button", { type: "button", class: "cr-btn", id: "scan-pdf" }, "Save as PDF");
+    pdf.addEventListener("click", () => window.print());
+    tools.push(pdf);
+    if (!sample && origin && score.scored) {
+      const dl = el("button", { type: "button", class: "cr-btn", id: "scan-baseline" }, "Download baseline");
+      dl.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(baselineOf(data, profile, score), null, 2)], { type: "application/json" });
+        const a = el("a", { href: URL.createObjectURL(blob), download: "consentui-baseline-" + new URL(origin).host + ".json" });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        compareMsg.textContent = "Baseline saved. It holds the origin, profile and rubric results only.";
+      });
+      const fileId = id + "-baseline-file";
+      const file = el("input", { type: "file", id: fileId, class: "cr-file", accept: "application/json,.json" });
+      file.addEventListener("change", async () => {
+        const f = file.files?.[0];
+        file.value = "";
+        if (!f) return;
+        compareOut.hidden = true;
+        if (f.size > 65536) return void (compareMsg.textContent = "This file is too large to be a ConsentUI baseline.");
+        const res = readBaseline(await f.text(), origin, pkey);
+        if (!res.ok) return void (compareMsg.textContent = res.error);
+        compareOut.replaceChildren(...compareView(res.base, score));
+        compareOut.hidden = false;
+        compareMsg.textContent = "Page paths are omitted. Confirm both checks used the same page. Compared with the baseline" + (res.base.savedAt ? " saved " + res.base.savedAt.toISOString().slice(0, 10) : "") + ".";
+      });
+      tools.push(dl, el("label", { class: "cr-btn cr-filebtn", for: fileId }, "Compare with baseline", file));
+    }
+    const scoreSec = el(
+      "section",
+      { class: "cr-sec cr-score is-" + bandKey, id: "scan-score", "aria-labelledby": id + "-h-score", "data-score": score.scored ? String(score.total) : "none", "data-coverage": String(score.coverage) },
+      el("h4", { id: id + "-h-score" }, "Technical score"),
+      el("div", { class: "cr-scorehead" },
+        el("div", { class: "cr-gauge", role: "img", "aria-label": score.scored ? "Technical score " + score.total + " out of 100, evidence coverage " + score.coverage + "%" : "Not scored, evidence coverage " + score.coverage + "%" },
+          el("b", { class: "cr-gnum" }, pts(score.total)), el("span", { class: "cr-gmax" }, "/100")),
+        el("div", { class: "cr-scoretext" },
+          el("p", null, el("span", { class: "cr-tag cr-band" }, bandName), el("span", { class: "cr-tag cr-cov" }, "Evidence coverage " + score.coverage + "%")),
+          el("p", { class: "cr-sub" }, bandText),
+          el("p", { class: "cr-sub" }, "Technical checks of recognized services and Consent Mode signals only. It is not a legal compliance rating."))),
+      el("div", { class: "cr-devs" }, deviceCards),
+      el("details", { class: "cr-rubric" },
+        el("summary", null, "How the score works"),
+        el("ul", null,
+          RUBRIC.map(([, w, label]) => el("li", null, label + ": " + w + " points per device.")),
+          el("li", null, "A check with one review finding earns half its points. Two or more earn none."),
+          el("li", null, "A check that was not tested, or whose choice the scanner could not make, earns 0 and counts against coverage."),
+          el("li", null, "The total averages desktop and phone. A device without recognized evidence contributes zero. If both lack evidence, there is no score."))),
+      el("div", { class: "cr-row cr-scoretools" }, tools),
+      compareMsg,
+      compareOut,
+    );
+    function compareView(base, now) {
+      const delta = (a, b) => (a == null || b == null ? "" : b - a > 0 ? " (+" + (b - a) + ")" : b - a < 0 ? " (" + (b - a) + ")" : " (no change)");
+      const changes = [];
+      now.devices.forEach((d, i) => {
+        d.checks.forEach((c, j) => {
+          const b = base.devices[i].checks[j];
+          if (d.points !== null && base.devices[i].points !== null && (b.status !== c.status || b.points !== c.points))
+            changes.push(d.name + " · " + RUBRIC[j][2] + ": " + STATUS[b.status] + " → " + STATUS[c.status] + delta(b.points, c.points));
+        });
+      });
+      return [
+        el("h5", null, "Before and after"),
+        el("dl", { class: "cr-cmp" },
+          el("div", null, el("dt", null, "Score"), el("dd", { id: "scan-compare-score" }, pts(base.total) + " → " + pts(now.total) + delta(base.total, now.total))),
+          el("div", null, el("dt", null, "Coverage"), el("dd", null, base.coverage + "% → " + now.coverage + "%" + delta(base.coverage, now.coverage))),
+          now.devices.map((d, i) => el("div", null, el("dt", null, d.name), el("dd", null, pts(base.devices[i].points) + " → " + pts(d.points) + delta(base.devices[i].points, d.points))))),
+        changes.length ? el("ul", { class: "cr-cmpchanges" }, changes.map((t) => el("li", null, t))) : el("p", { class: "cr-sub" }, "No rubric check changed."),
+      ];
+    }
+    const printHead = el("div", { class: "cr-printhead", "aria-hidden": "true" },
+      el("img", { src: "mark.svg", alt: "", width: "28", height: "28" }),
+      el("div", null, el("b", null, "ConsentUI · Technical consent report"),
+        el("span", null, (sample ? "Synthetic sample · " : "") + String(data.origin).slice(0, 200) + " · " + new Date().toISOString().slice(0, 10))));
 
     // ---------- findings ----------
     const fixes = [];
@@ -544,7 +766,7 @@
           ? "The browser profile sets language, time zone and GPC only. Check notices that depend on IP location from a network in each market."
           : "This scan used default browser settings. Check language, GPC and IP-based notices from each market."),
         el("li", null, "Verify saved consent records and downstream behavior, including server-side tags and requests skipped by this scan.")));
-    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, head, verdict, matrix, findings, fixSec, !sample && shotSec, manual, sugSec, zoom.node);
+    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, head, verdict, scoreSec, matrix, findings, fixSec, !sample && shotSec, manual, sugSec, zoom.node);
     root.replaceChildren(wrap);
     if (tabOrder.length) {
       const first = tabOrder.find((r) => rowState(r)[0] === "review") || tabOrder[0];

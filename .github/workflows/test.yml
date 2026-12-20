@@ -18,7 +18,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm test
+      - name: Report regional catalog changes for human review
+        run: |
+          node tools/policy-packs.mjs check --format github --summary "$GITHUB_STEP_SUMMARY" || test "$?" -eq 2
       - run: npm run registry:check
+      - run: npm run api:generate -- --check
       - run: cmp dist/index.js docs/index.js && cmp dist/style.css docs/style.css
       - run: cmp dist/index.js public/index.js && cmp dist/style.css public/style.css
       - run: cmp dist/tags.js public/tags.js && cmp dist/visitor.js public/visitor.js

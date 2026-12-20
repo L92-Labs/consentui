@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ConsentUI · Open-source consent banner you can self-host</title>
+  <meta name="description" content="ConsentUI is an MIT-licensed consent banner and dashboard. Serve the SDK from your own site, keep choices in the visitor's browser and run the dashboard on SQLite or Cloudflare D1." />
+  <meta name="theme-color" content="#16120f" />
+  <link rel="canonical" href="https://consentui-beta.loiu92.workers.dev/home/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ConsentUI · Open-source consent banner you can self-host" />
+  <meta property="og:description" content="MIT-licensed consent banner and dashboard. Serve the SDK from your own site and run the dashboard on SQLite or Cloudflare D1." />
+  <meta property="og:url" content="https://consentui-beta.loiu92.workers.dev/home/" />
+  <link rel="icon" href="/mark.svg" />
+  <link rel="preload" href="/schibsted.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="home.css" />
+  <script type="module" src="home.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="/home/" aria-label="ConsentUI home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M30 16A14 14 0 1 1 16 2v7a7 7 0 1 0 7 7Z"/><path d="M20 2q10 1 10 10H20Z"/></svg>
+        <span>ConsentUI</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="#demo">Demo</a>
+        <a href="#guides">Guides</a>
+        <a href="#agencies">Agencies</a>
+        <a href="#self-host">Self-host</a>
+        <a href="#changelog">Changelog</a>
+      </nav>
+      <div class="top-actions">
+        <a class="link-quiet" href="https://github.com/L92-Labs/consentui" rel="noopener">GitHub</a>
+        <a class="btn btn-ink btn-sm" href="/">Open dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="release"><a href="#changelog"><span class="release-tag">2.0 alpha</span> Compare checks, designs and client sites</a></p>
+          <h1 id="hero-title">Consent, without the black&nbsp;box<span class="dot" aria-hidden="true">.</span></h1>
+          <p class="lede">ConsentUI is an open-source consent banner and dashboard under the MIT license. Serve the SDK from your own site, keep each choice in the visitor’s browser, and run the dashboard yourself when you need workspaces and records.</p>
+          <div class="cta-row">
+            <a class="btn btn-red" href="#demo">Try the live banner</a>
+            <a class="btn btn-line" href="/docs/guide.html">Read the setup guide</a>
+          </div>
+          <ul class="facts" aria-label="Project facts">
+            <li>MIT license</li>
+            <li>35 interface locales</li>
+            <li>No runtime dependencies in the core</li>
+            <li>The standalone SDK sends no telemetry</li>
+          </ul>
+        </div>
+
+        <div class="demo" id="demo" aria-labelledby="demo-title">
+          <div class="demo-head">
+            <h2 id="demo-title" class="demo-title">Live banner</h2>
+            <p class="demo-note">The real ConsentUI <span data-sdk-version>2.0 alpha</span> SDK, served from this site. Your choice stays in this browser.</p>
+          </div>
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true">
+              <span class="frame-url">your-site.example</span>
+            </div>
+            <div class="frame-page">
+              <div class="page-sketch" aria-hidden="true">
+                <span class="sk sk-nav"></span>
+                <span class="sk sk-h"></span>
+                <span class="sk sk-h sk-short"></span>
+                <span class="sk sk-p"></span>
+                <span class="sk sk-p"></span>
+                <span class="sk sk-p sk-short"></span>
+              </div>
+              <div class="stage" id="stage" aria-label="Banner preview">
+                <noscript><p class="stage-fallback">Enable JavaScript to run the live banner, or open the <a href="/docs/">configuration playground</a>.</p></noscript>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-panel">
+            <form class="controls" id="controls" aria-label="Banner options">
+              <fieldset>
+                <legend>Purposes</legend>
+                <label><input type="checkbox" name="purpose" value="analytics" checked /> Analytics</label>
+                <label><input type="checkbox" name="purpose" value="replay" checked /> Session replay</label>
+                <label><input type="checkbox" name="purpose" value="preferences" /> Preferences</label>
+                <label><input type="checkbox" name="purpose" value="marketing" /> Marketing</label>
+              </fieldset>
+              <fieldset>
+                <legend>Layout</legend>
+                <label><input type="radio" name="layout" value="panel" checked /> Panel</label>
+                <label><input type="radio" name="layout" value="compact" /> Compact</label>
+                <label><input type="radio" name="layout" value="concierge" /> Concierge</label>
+              </fieldset>
+              <fieldset>
+                <legend>Accent</legend>
+                <label><input type="radio" name="accent" value="#b3260f" checked /> Signal red</label>
+                <label><input type="radio" name="accent" value="#1f1a17" /> Ink</label>
+                <label><input type="radio" name="accent" value="default" /> SDK default</label>
+              </fieldset>
+              <label class="select">
+                <span>Language</span>
+                <select name="locale">
+                  <option value="en">English</option>
+                  <option value="fr">Français</option>
+                  <option value="de">Deutsch</option>
+                  <option value="es">Español</option>
+                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="ja">日本語</option>
+                  <option value="ar">العربية</option>
+                </select>
+              </label>
+            </form>
+
+            <div class="readout" aria-labelledby="readout-title">
+              <h3 id="readout-title">What your callback receives</h3>
+              <ul class="states" id="states">
+                <li data-purpose="analytics"><span>Analytics</span><b>Waiting</b></li>
+                <li data-purpose="replay"><span>Session replay</span><b>Waiting</b></li>
+                <li data-purpose="preferences"><span>Preferences</span><b>Unused</b></li>
+                <li data-purpose="marketing"><span>Marketing</span><b>Unused</b></li>
+              </ul>
+              <div class="readout-actions">
+                <button type="button" class="btn btn-line btn-sm" id="send">Run a test event</button>
+                <button type="button" class="btn btn-quiet btn-sm" id="reopen">Reopen settings</button>
+                <button type="button" class="btn btn-quiet btn-sm" id="reset">Reset choice</button>
+              </div>
+              <p class="log" id="log" role="status" aria-live="polite">No decision yet. Optional services stay off.</p>
+              <p class="fine">Language changes the interface text. Translate your own vendor disclosure separately. The test event never leaves this page.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section how" id="how" aria-labelledby="how-title">
+      <div class="wrap how-grid">
+        <div class="how-copy">
+          <h2 id="how-title">The banner asks. Your code decides what runs.</h2>
+          <p>ConsentUI renders the notice and stores the choice. You connect each purpose to a start and a stop function, so services run only after permission and stop when it is withdrawn.</p>
+          <ol class="flow">
+            <li><strong>Pick purposes.</strong> Analytics, replay, preferences and marketing. Omitted purposes stay off.</li>
+            <li><strong>The visitor chooses.</strong> Accept, reject or customize. Global Privacy Control forces marketing off.</li>
+            <li><strong>Your callback runs.</strong> Start allowed services, stop revoked ones, and change <code>policyVersion</code> when vendors change.</li>
+          </ol>
+          <p class="caveat">The snippet alone does not block tags already on your page. Remove unconditional scripts first, then load them through the callback.</p>
+        </div>
+        <div class="code-card">
+          <div class="tabs" role="tablist" aria-label="Install examples">
+            <button type="button" role="tab" id="tab-js" aria-controls="panel-js" aria-selected="true">JavaScript</button>
+            <button type="button" role="tab" id="tab-react" aria-controls="panel-react" aria-selected="false" tabindex="-1">React</button>
+            <button type="button" role="tab" id="tab-core" aria-controls="panel-core" aria-selected="false" tabindex="-1">Headless</button>
+          </div>
+<pre class="code" role="tabpanel" id="panel-js" aria-labelledby="tab-js" tabindex="0"><code><span class="k">import</span> { mountConsent, integrations } <span class="k">from</span> <span class="s">'consentui'</span>
+<span class="k">import</span> <span class="s">'consentui/style.css'</span>
+
+<span class="k">const</span> consent = mountConsent({
+  policyVersion: <span class="s">'1'</span>,
+  purposes: [<span class="s">'analytics'</span>],
+  vendors: <span class="s">'Example Analytics measures page visits.'</span>,
+  privacyUrl: <span class="s">'/privacy'</span>,
+  onChange: integrations([{
+    purpose: <span class="s">'analytics'</span>,
+    start(signal) {
+      <span class="k">const</span> track = () =&gt; fetch(<span class="s">'/pageview'</span>, { method: <span class="s">'POST'</span>, signal })
+      window.addEventListener(<span class="s">'popstate'</span>, track, { signal })
+    }
+  }])
+})
+<span class="c">// consent.open() reopens settings. consent.destroy() stops integrations.</span></code></pre>
+<pre class="code" role="tabpanel" id="panel-react" aria-labelledby="tab-react" tabindex="0"><code><span class="s">'use client'</span>
+<span class="k">import</span> <span class="s">'consentui/style.css'</span>
+<span class="k">import</span> { ConsentUI } <span class="k">from</span> <span class="s">'consentui/react'</span>
+
+<span class="k">export function</span> Privacy({ onChange }) {
+  <span class="k">return</span> &lt;ConsentUI
+    policyVersion=<span class="s">"1"</span>
+    locale=<span class="s">"en"</span>
+    privacyUrl=<span class="s">"/privacy"</span>
+    vendors=<span class="s">"Google Analytics measures usage."</span>
+    onChange={onChange} /&gt;
+}
+<span class="c">// Mount once near the root. Keep onChange stable across renders.</span></code></pre>
+<pre class="code" role="tabpanel" id="panel-core" aria-labelledby="tab-core" tabindex="0"><code><span class="k">import</span> { createConsent } <span class="k">from</span> <span class="s">'consentui/core'</span>
+
+<span class="k">const</span> consent = createConsent({
+  policyVersion: <span class="s">'2026-01'</span>,
+  purposes: [<span class="s">'analytics'</span>, <span class="s">'preferences'</span>],
+  onChange(choice) {
+    <span class="c">// Called immediately and on changes.</span>
+    document.documentElement.dataset.analytics = String(choice.analytics)
+  }
+})
+document.querySelector(<span class="s">'#accept'</span>).onclick = consent.acceptAll
+document.querySelector(<span class="s">'#reject'</span>).onclick = consent.rejectAll</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section guides" id="guides" aria-labelledby="guides-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="guides-title">Guides for the stack you already run</h2>
+          <p>Step-by-step installs for eleven platforms, plus the references you need before rollout.</p>
+        </div>
+        <div class="guides-grid">
+          <ul class="platforms" aria-label="Platform guides">
+            <li><a href="/docs/integrations/wordpress.html">WordPress</a></li>
+            <li><a href="/docs/integrations/woocommerce.html">WooCommerce</a></li>
+            <li><a href="/docs/integrations/shopify.html">Shopify</a></li>
+            <li><a href="/docs/integrations/webflow.html">Webflow</a></li>
+            <li><a href="/docs/integrations/magento.html">Magento</a></li>
+            <li><a href="/docs/integrations/prestashop.html">PrestaShop</a></li>
+            <li><a href="/docs/integrations/nextjs.html">Next.js</a></li>
+            <li><a href="/docs/integrations/nuxt.html">Nuxt</a></li>
+            <li><a href="/docs/integrations/sveltekit.html">SvelteKit</a></li>
+            <li><a href="/docs/integrations/astro.html">Astro</a></li>
+            <li><a href="/docs/integrations/gtm.html">Google Tag Manager</a></li>
+            <li class="all"><a href="/docs/integrations/">All installation guides</a></li>
+          </ul>
+          <dl class="refs">
+            <div><dt><a href="/docs/guide.html">Start here</a></dt><dd>Choose SDK only, hosted or self-hosted, then install.</dd></div>
+            <div><dt><a href="/docs/">Configuration playground</a></dt><dd>Pick purposes and language, then copy the JS, CSS and HTML.</dd></div>
+            <div><dt><a href="/docs/markets/">Regional setup</a></dt><dd>Notice guides by market and region.</dd></div>
+            <div><dt><a href="/docs/detectors.html">Tracker detection directory</a></dt><dd>Search the signals the scanner recognizes.</dd></div>
+            <div><dt><a href="/docs/compare/">Compare open-source tools</a></dt><dd>Side by side with other open-source consent banners.</dd></div>
+            <div><dt><a href="/docs/developers.html">Developers</a></dt><dd>OpenAPI reference, webhook signature testing and Terraform.</dd></div>
+          </dl>
+        </div>
+        <a class="checker" href="/checker/">
+          <span class="checker-copy">
+            <strong>Check what a page loads before and after consent</strong>
+            <span>The public checker compares requests, storage and Google consent signals across desktop and phone visits. Results are observations of one page load, not a compliance verdict.</span>
+          </span>
+          <span class="checker-go">Open the checker</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="section agencies" id="agencies" aria-labelledby="agencies-title">
+      <div class="wrap agencies-grid">
+        <div class="agencies-copy">
+          <h2 id="agencies-title">Run consent for every client from one workspace</h2>
+          <p>Agency tools in 1.9 sit on top of the same dashboard. Clients keep their own workspaces and grant you access. Nothing publishes without the existing approval flow.</p>
+          <div class="cta-row">
+            <a class="btn btn-ink" href="/#agency">Open agency tools</a>
+            <a class="btn btn-line" href="https://github.com/L92-Labs/consentui/blob/main/AGENCY.md" rel="noopener">Agency guide</a>
+          </div>
+        </div>
+        <dl class="feature-list">
+          <div><dt>Clients, brands and sites</dt><dd>File client workspaces into folders, add brands, then assign sites. The hierarchy organizes access, it never grants it.</dd></div>
+          <div><dt>Portfolio health</dt><dd>Every assigned site grouped by client and brand, with 30-day decisions, scan freshness, pending proposals and unpublished drafts.</dd></div>
+          <div><dt>Policy inheritance and rollback</dt><dd>Stage one brand policy as drafts across eligible sites. Existing drafts are skipped, never overwritten.</dd></div>
+          <div><dt>Proposal approval</dt><dd>Send a private link with the full submitted configuration. Client sign-off is recorded and advisory. Publishing stays with an authenticated owner.</dd></div>
+          <div><dt>White label</dt><dd>Your display name, accent and footer on proposals, reports and client access pages. Plain text only, no external assets.</dd></div>
+          <div><dt>Expiring client access</dt><dd>Read-only portfolio links for one client, valid for 7, 30 or 90 days, revocable at any time.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section selfhost" id="self-host" aria-labelledby="selfhost-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="selfhost-title">Three ways to run it. All of them yours.</h2>
+          <p>The SDK works alone. The dashboard adds workspaces, versioned notices, signed receipts and monitoring, on your infrastructure or the hosted beta.</p>
+        </div>
+        <div class="modes">
+          <article class="mode">
+            <h3>SDK only</h3>
+            <p>Serve the banner from your own site. Choices stay in the visitor’s browser for 180 days by default. No server-side record is created.</p>
+            <a href="/downloads/consentui-1.9.0.tgz" download>Download the 1.9.0 SDK and CLI</a>
+          </article>
+          <article class="mode">
+            <h3>Self-hosted</h3>
+            <p>Run the same dashboard with Node and SQLite, Docker, or Cloudflare Workers with D1. Public signups are opt-in.</p>
+            <a href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md#self-hosting" rel="noopener">Self-hosting guide</a>
+          </article>
+          <article class="mode">
+            <h3>Hosted beta</h3>
+            <p>Create a workspace with a passkey and keep the private recovery key. Or explore a sample project without one.</p>
+            <a href="/">Open the dashboard</a>
+          </article>
+        </div>
+        <div class="terminal-grid">
+          <figure class="terminal">
+            <figcaption>Node 24.10+ with SQLite</figcaption>
+<pre class="code code-dark" tabindex="0"><code><span class="c"># Generate once. Back up this file separately.</span>
+umask 077
+test ! -e .env.local &amp;&amp; printf <span class="s">'WORKSPACE_KEY=%s\nSIGNING_KEY=%s\n'</span> \
+  <span class="s">"$(openssl rand -hex 32)"</span> <span class="s">"$(openssl rand -hex 32)"</span> &gt; .env.local
+npm ci --include=dev
+node --env-file=.env.local server/local.mjs</code></pre>
+          </figure>
+          <figure class="terminal">
+            <figcaption>Docker</figcaption>
+<pre class="code code-dark" tabindex="0"><code>docker build -t consentui .
+docker run --rm --env-file .env.local \
+  -p 127.0.0.1:8787:8787 \
+  -v consentui-data:/data consentui</code></pre>
+          </figure>
+        </div>
+        <p class="selfhost-note">Before exposing the Node service, add TLS, rate limits, backups and access controls. Keep the signing key stable: changing it invalidates verification of older signatures.</p>
+      </div>
+    </section>
+
+    <section class="section limits" id="limits" aria-labelledby="limits-title">
+      <div class="wrap limits-grid">
+        <h2 id="limits-title">What ConsentUI does not claim</h2>
+        <ul class="limit-list">
+          <li><strong>It is not legal advice.</strong> Templates and regional defaults help you start. Review your actual tags, local language and legal requirements for each market.</li>
+          <li><strong>It cannot intercept independent trackers.</strong> Scripts that load unconditionally keep loading until you remove them or route them through the callback.</li>
+          <li><strong>The TCF 2.3 build is a preview.</strong> The public build has no assigned CMP ID, emits no TC string, and no certification or registration is claimed.</li>
+          <li><strong>The checker observes, it does not certify.</strong> Each report describes one page load. Incomplete steps need a manual review.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section log-section" aria-label="Roadmap and changelog">
+      <div class="wrap log-grid">
+        <div id="roadmap" class="roadmap">
+          <h2>Roadmap</h2>
+          <p class="sub">Under consideration. These are candidates for controlled testing, not dated commitments.</p>
+          <ul class="road">
+            <li><strong>Evidence classification</strong><span>Separate “library loaded”, “request attempted”, “response received” and “storage changed” in scan results.</span></li>
+            <li><strong>Wider tracker fixtures</strong><span>Candidates include Splunk RUM, Piwik PRO, Snowplow, Sentry Replay and embedded video and maps.</span></li>
+            <li><strong>Lifecycle and accessibility runs</strong><span>Reject, reload, new tab, partial grant, withdraw and re-grant, plus keyboard and 320 px checks for every template.</span></li>
+            <li><strong>Reviewed translations and regulator feeds</strong><span>Independently reviewed interface translations and additional regulator news sources.</span></li>
+          </ul>
+          <a class="more" href="https://github.com/L92-Labs/consentui/blob/main/COVERAGE.md" rel="noopener">Coverage review and gaps</a>
+        </div>
+        <div id="changelog" class="changelog">
+          <h2>Changelog</h2>
+          <ol class="releases">
+            <li><span class="ver">2.0 alpha</span><p>Per-device checker scores, baseline comparisons, screenshot palettes and portfolio reports.</p></li>
+            <li><span class="ver">1.9.1</span><p>Hosted checker on Cloudflare with regional desktop and phone journeys. The SDK and CLI remain at 1.9.0.</p></li>
+            <li><span class="ver">1.9.0</span><p>Agency portfolios, visual builder 3.0, consent checks and public guides.</p></li>
+            <li><span class="ver">1.8.0</span><p>Public tracker detection directory and consent delivery checks.</p></li>
+            <li><span class="ver">1.7.0</span><p>Responsive builder, agency review workflows and expanded consent monitoring.</p></li>
+            <li><span class="ver">1.6.0</span><p>Banner studio, agency portal, insights and agent workflows.</p></li>
+            <li><span class="ver">1.5.0</span><p>Client portfolios, white-label reports and listeners for an existing CMP.</p></li>
+          </ol>
+          <a class="more" href="https://github.com/L92-Labs/consentui/releases" rel="noopener">Full release history</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="wrap closing-row">
+        <h2 id="closing-title">Read the source. Ship the banner.</h2>
+        <div class="cta-row">
+          <a class="btn btn-red" href="/docs/">Open the playground</a>
+          <a class="btn btn-on-ink" href="https://github.com/L92-Labs/consentui" rel="noopener">View on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p class="foot-brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M30 16A14 14 0 1 1 16 2v7a7 7 0 1 0 7 7Z"/><path d="M20 2q10 1 10 10H20Z"/></svg>
+        ConsentUI 2.0 alpha · MIT · <a href="https://github.com/L92-Labs" rel="noopener">L92 Labs</a>
+      </p>
+      <nav class="foot-nav" aria-label="Footer">
+        <a href="/">Dashboard</a>
+        <a href="/checker/">Checker</a>
+        <a href="/docs/">Playground</a>
+        <a href="/docs/guide.html">Docs</a>
+        <a href="/status.html">Status</a>
+        <a href="https://github.com/L92-Labs/consentui" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,510 @@
+{
+  "catalogVersion": "2026.12",
+  "contentDigest": "sha256:861da368765a4233ad292729652a4730f1e2f97ae869b4707229a7d0514a8d1f",
+  "markets": [
+    {
+      "id": "alberta",
+      "locale": "en",
+      "name": "Alberta · PIPA",
+      "regions": [
+        "CA-AB"
+      ],
+      "review": "Review private-sector scope, collection and service providers.",
+      "sources": [
+        {
+          "label": "OPC consent guide",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-for-businesses/appropriate-handling-of-personal-information/collecting-personal-information-and-consent/consent/gl_omc_201805/"
+        },
+        {
+          "label": "Provincial laws",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/r_o_p/prov-pipeda/"
+        }
+      ]
+    },
+    {
+      "id": "australia",
+      "locale": "en",
+      "name": "Australia",
+      "regions": [
+        "AU"
+      ],
+      "review": "Review overseas recipients and direct marketing.",
+      "sources": [
+        {
+          "label": "Australia",
+          "url": "https://www.oaic.gov.au/privacy/australian-privacy-principles"
+        }
+      ]
+    },
+    {
+      "id": "brazil",
+      "locale": "pt-BR",
+      "name": "Brazil · LGPD",
+      "regions": [
+        "BR"
+      ],
+      "review": "Document each purpose, legal basis, controller and withdrawal channel.",
+      "sources": [
+        {
+          "label": "ANPD cookie guide",
+          "url": "https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-cookies-e-protecao-de-dados-pessoais.pdf"
+        }
+      ]
+    },
+    {
+      "id": "british-columbia",
+      "locale": "en",
+      "name": "British Columbia · PIPA",
+      "regions": [
+        "CA-BC"
+      ],
+      "review": "Review reasonable purposes and third-party disclosures.",
+      "sources": [
+        {
+          "label": "OPC consent guide",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-for-businesses/appropriate-handling-of-personal-information/collecting-personal-information-and-consent/consent/gl_omc_201805/"
+        },
+        {
+          "label": "Provincial laws",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/r_o_p/prov-pipeda/"
+        }
+      ]
+    },
+    {
+      "id": "california",
+      "locale": "auto",
+      "name": "California · CCPA / CPRA",
+      "regions": [
+        "US-CA"
+      ],
+      "review": "Map every sale or sharing flow to marketing. Review GPC, privacy links and downstream requests.",
+      "sources": [
+        {
+          "label": "California Attorney General",
+          "url": "https://oag.ca.gov/privacy/ccpa"
+        }
+      ]
+    },
+    {
+      "id": "canada",
+      "locale": "auto",
+      "name": "Canada · PIPEDA",
+      "regions": [
+        "CA"
+      ],
+      "review": "Explain meaningful choices, consequences and disclosures. Check provincial scope.",
+      "sources": [
+        {
+          "label": "OPC consent guide",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-for-businesses/appropriate-handling-of-personal-information/collecting-personal-information-and-consent/consent/gl_omc_201805/"
+        },
+        {
+          "label": "Provincial laws",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/r_o_p/prov-pipeda/"
+        }
+      ]
+    },
+    {
+      "id": "china",
+      "locale": "zh-Hans",
+      "name": "China",
+      "regions": [
+        "CN"
+      ],
+      "review": "Review separate transfer consent and local processing.",
+      "sources": [
+        {
+          "label": "China",
+          "url": "https://wb.flk.npc.gov.cn/flfg/PDF/f67af9f12e1b4c83a998cf5a876ce0e4.pdf"
+        }
+      ]
+    },
+    {
+      "id": "eu-eea",
+      "locale": "auto",
+      "name": "EU / EEA · GDPR and ePrivacy",
+      "regions": [
+        "AT",
+        "BE",
+        "BG",
+        "CY",
+        "CZ",
+        "DE",
+        "DK",
+        "EE",
+        "ES",
+        "FI",
+        "GR",
+        "HR",
+        "HU",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LT",
+        "LU",
+        "LV",
+        "MT",
+        "NL",
+        "NO",
+        "PL",
+        "PT",
+        "RO",
+        "SE",
+        "SI",
+        "SK"
+      ],
+      "review": "Review local ePrivacy rules, vendor purposes, retention and withdrawal.",
+      "sources": [
+        {
+          "label": "ePrivacy",
+          "url": "https://eur-lex.europa.eu/eli/dir/2002/58/oj/eng"
+        },
+        {
+          "label": "GDPR",
+          "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/"
+        }
+      ]
+    },
+    {
+      "id": "france",
+      "locale": "fr",
+      "name": "France · CNIL",
+      "regions": [
+        "FR"
+      ],
+      "review": "Check equal prominence for refusal and acceptance, tracker exemptions and renewal.",
+      "sources": [
+        {
+          "label": "CNIL guidance",
+          "url": "https://cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/FAQ"
+        }
+      ]
+    },
+    {
+      "id": "hong-kong",
+      "locale": "zh-Hant",
+      "name": "Hong Kong",
+      "regions": [
+        "HK"
+      ],
+      "review": "Review direct marketing notices and permitted uses.",
+      "sources": [
+        {
+          "label": "Hong Kong",
+          "url": "https://www.pcpd.org.hk/english/resources_centre/publications/files/guidance_ethical_e.pdf"
+        }
+      ]
+    },
+    {
+      "id": "india",
+      "locale": "auto",
+      "name": "India",
+      "regions": [
+        "IN"
+      ],
+      "review": "Check commencement dates, age and parental authorization.",
+      "sources": [
+        {
+          "label": "India",
+          "url": "https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf"
+        }
+      ]
+    },
+    {
+      "id": "indonesia",
+      "locale": "auto",
+      "name": "Indonesia",
+      "regions": [
+        "ID"
+      ],
+      "review": "Review local disclosure and overseas transfers.",
+      "sources": [
+        {
+          "label": "Indonesia",
+          "url": "https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022"
+        }
+      ]
+    },
+    {
+      "id": "japan",
+      "locale": "ja",
+      "name": "Japan · APPI",
+      "regions": [
+        "JP"
+      ],
+      "review": "Review third-party provision, associated identifiers and international transfers.",
+      "sources": [
+        {
+          "label": "PPC guidance",
+          "url": "https://www.ppc.go.jp/personalinfo/faq/APPI_QA/"
+        }
+      ]
+    },
+    {
+      "id": "malaysia",
+      "locale": "ms",
+      "name": "Malaysia",
+      "regions": [
+        "MY"
+      ],
+      "review": "Review language choices and processor contracts.",
+      "sources": [
+        {
+          "label": "Malaysia",
+          "url": "https://www.pdp.gov.my/en/akta/pdp-act-2010-en/"
+        }
+      ]
+    },
+    {
+      "id": "mexico",
+      "locale": "es",
+      "name": "Mexico",
+      "regions": [
+        "MX"
+      ],
+      "review": "Review privacy notice, rights and transfer terms.",
+      "sources": [
+        {
+          "label": "Mexico",
+          "url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf"
+        }
+      ]
+    },
+    {
+      "id": "new-zealand",
+      "locale": "en",
+      "name": "New Zealand",
+      "regions": [
+        "NZ"
+      ],
+      "review": "Review offshore disclosure and retention.",
+      "sources": [
+        {
+          "label": "New Zealand",
+          "url": "https://www.privacy.org.nz/resources-and-learning/knowledge-base/view/376/"
+        }
+      ]
+    },
+    {
+      "id": "philippines",
+      "locale": "auto",
+      "name": "Philippines",
+      "regions": [
+        "PH"
+      ],
+      "review": "Review data subject rights and retention.",
+      "sources": [
+        {
+          "label": "Philippines",
+          "url": "https://privacy.gov.ph/data-privacy-act/"
+        }
+      ]
+    },
+    {
+      "id": "quebec",
+      "locale": "fr",
+      "name": "Québec · private sector privacy law",
+      "regions": [
+        "CA-QC"
+      ],
+      "review": "Review French notices, profiling and confidentiality settings.",
+      "sources": [
+        {
+          "label": "OPC consent guide",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-for-businesses/appropriate-handling-of-personal-information/collecting-personal-information-and-consent/consent/gl_omc_201805/"
+        },
+        {
+          "label": "Provincial laws",
+          "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/r_o_p/prov-pipeda/"
+        }
+      ]
+    },
+    {
+      "id": "singapore",
+      "locale": "auto",
+      "name": "Singapore · PDPA",
+      "regions": [
+        "SG"
+      ],
+      "review": "Describe purposes, contact point and withdrawal process.",
+      "sources": [
+        {
+          "label": "PDPC guidance",
+          "url": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Advisory-Guidelines/AG-on-Key-Concepts/Advisory-Guidelines-on-Key-Concepts-in-the-PDPA-17-May-2022.pdf"
+        }
+      ]
+    },
+    {
+      "id": "south-africa",
+      "locale": "auto",
+      "name": "South Africa",
+      "regions": [
+        "ZA"
+      ],
+      "review": "Review electronic marketing and objection channels.",
+      "sources": [
+        {
+          "label": "South Africa",
+          "url": "https://inforegulator.org.za/acts/"
+        }
+      ]
+    },
+    {
+      "id": "south-korea",
+      "locale": "ko",
+      "name": "South Korea · PIPA",
+      "regions": [
+        "KR"
+      ],
+      "review": "Review separate optional permissions and overseas transfers, recipients and retention.",
+      "sources": [
+        {
+          "label": "PIPC",
+          "url": "https://pipc.go.kr/eng/user/ltn/new/noticeDetail.do?bbsId=BBSMSTR_000000000001&nttId=2771"
+        }
+      ]
+    },
+    {
+      "id": "switzerland",
+      "locale": "auto",
+      "name": "Switzerland",
+      "regions": [
+        "CH"
+      ],
+      "review": "Review transparency, profiling and recipients abroad.",
+      "sources": [
+        {
+          "label": "Switzerland",
+          "url": "https://www.edoeb.admin.ch/en/faq-data-protection"
+        }
+      ]
+    },
+    {
+      "id": "taiwan",
+      "locale": "zh-Hant",
+      "name": "Taiwan · PDPA",
+      "regions": [
+        "TW"
+      ],
+      "review": "Identify the collector, purposes, data categories, recipients, location, duration, rights and consequences of refusal.",
+      "sources": [
+        {
+          "label": "PDPA",
+          "url": "https://law.pdpc.gov.tw/LawContent.aspx?id=FL010627&media=print"
+        }
+      ]
+    },
+    {
+      "id": "thailand",
+      "locale": "auto",
+      "name": "Thailand",
+      "regions": [
+        "TH"
+      ],
+      "review": "Check local language, withdrawal and transfers.",
+      "sources": [
+        {
+          "label": "Thailand",
+          "url": "https://gppc.pdpc.or.th/"
+        }
+      ]
+    },
+    {
+      "id": "turkiye",
+      "locale": "auto",
+      "name": "Türkiye",
+      "regions": [
+        "TR"
+      ],
+      "review": "Check separate disclosure, permissions and transfer route.",
+      "sources": [
+        {
+          "label": "Türkiye",
+          "url": "https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law"
+        }
+      ]
+    },
+    {
+      "id": "uae",
+      "locale": "auto",
+      "name": "UAE",
+      "regions": [
+        "AE"
+      ],
+      "review": "Preview Arabic and English on mobile. Check the applicable federal or free-zone rules and localize the privacy link.",
+      "sources": [
+        {
+          "label": "UAE",
+          "url": "https://u.ae/en/about-the-uae/digital-uae/data/data-protection-laws"
+        }
+      ]
+    },
+    {
+      "id": "united-kingdom",
+      "locale": "en",
+      "name": "United Kingdom · UK GDPR / PECR",
+      "regions": [
+        "GB"
+      ],
+      "review": "Review storage technologies, exceptions and withdrawal.",
+      "sources": [
+        {
+          "label": "ICO guidance",
+          "url": "https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guide-to-pecr/cookies-and-similar-technologies/"
+        }
+      ]
+    },
+    {
+      "id": "us-states",
+      "locale": "en",
+      "name": "US states",
+      "regions": [
+        "US-CO",
+        "US-CT",
+        "US-DE",
+        "US-FL",
+        "US-IA",
+        "US-IN",
+        "US-KY",
+        "US-MD",
+        "US-MN",
+        "US-MT",
+        "US-NE",
+        "US-NH",
+        "US-NJ",
+        "US-OR",
+        "US-RI",
+        "US-TN",
+        "US-TX",
+        "US-UT",
+        "US-VA"
+      ],
+      "review": "Review applicability, sale, targeted advertising, appeals and universal signals per state.",
+      "sources": [
+        {
+          "label": "US states",
+          "url": "https://www.iapp.org/resources/article/us-state-privacy-legislation-tracker"
+        }
+      ]
+    },
+    {
+      "id": "vietnam",
+      "locale": "auto",
+      "name": "Vietnam",
+      "regions": [
+        "VN"
+      ],
+      "review": "Check local notice and cross-border assessment.",
+      "sources": [
+        {
+          "label": "Vietnam",
+          "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/luat39.signed.pdf"
+        }
+      ]
+    }
+  ],
+  "packVersion": "2026.12.1",
+  "schema": "consentui.policy-pack/1",
+  "scope": "Technical review aid for regional consent notice routing. Not legal advice. It does not decide whether a law applies and records no legal status. Review each market with qualified counsel and native speakers before publishing."
+}

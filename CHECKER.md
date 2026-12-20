@@ -101,3 +101,48 @@ Docs: [gcloud run deploy](https://docs.cloud.google.com/sdk/gcloud/reference/run
 - [ ] `approved:false` and non-HTTPS, port, IP and `.internal` URLs are rejected.
 - [ ] Turnstile on, daily limit set, concurrency 1, secrets not in env literals.
 - [ ] Results are described as attempts, not delivery.
+
+## Technical score and comparison
+
+The report scores each device independently. First load, rejection, withdrawal, analytics-only and acceptance carry 30, 25, 20, 15 and 10 points respectively. One review finding earns half the points rounded down. Two or more earn zero. An unavailable action earns zero and reduces coverage. A device without recognized evidence has no device score and contributes zero to the mean. If neither device has evidence, the report shows no score. Treat the result as a way to prioritize follow-up tests. A high score cannot establish legal compliance.
+
+Use **Download baseline** on a scored report and **Compare with baseline** after remediation. Keep the URL path, test profile and site configuration comparable. The file omits paths, so the checker can enforce origin and profile equality only. These local files are editable and unsigned. Imports validate the arithmetic and structure. **Save as PDF** opens the print dialog with the report isolated from the input fields. Check the print preview before sharing.
+
+The command history reflects the last 250 entries of an array-backed data layer. It keeps only recognized command types in queue order. Reloads and queue replacement can remove earlier entries. An unknown-host count covers up to 100 distinct unmatched hosts per step for external scripts and data calls. First-party hints match path shapes. Verify any suspected forwarding at the destination with the site operator.
+
+## Operator matrix
+
+Run from a source checkout with Node 24, installed dependencies and Playwright Chromium. Place a runner in each network you control. The runner label is supplied by the operator. Neither a label nor a browser profile proves the IP location.
+
+Save an approved plan outside version control. Choose only public, non-mutating pages you have permission to check. Use paths without personal data, query strings or fragments. Replace the example origin, then explicitly set approved to true.
+
+```json
+{
+  "approved": false,
+  "origin": "https://shop.example",
+  "paths": ["/", "/booking"],
+  "devices": ["desktop", "tablet", "mobile"],
+  "profiles": ["fr", "tw"],
+  "runner": "paris-1",
+  "gpc": false,
+  "revisit": true
+}
+```
+
+Run `npm run check:matrix -- plan.json report.json`. The operator process runs up to 12 combinations sequentially. Each combination uses one browser and fresh contexts per choice. With revisit enabled, it reloads the cached document in the same context after each confirmed choice. Compare storage and signals after reload. A returned page alone does not prove persistence. A failure after acceptance can prevent withdrawal. The matrix uses Chromium at desktop, tablet or phone dimensions and touch settings. It does not emulate Safari or physical hardware. It never submits checkout or booking forms.
+
+The output uses one-based page numbers in plan order, omits screenshots and request URLs, and refuses to overwrite an existing file. Keep the plan for interpreting the results. Exit 2 means one or more scenarios could not be completed. Exit 0 means the requested actions were observed, including any that raise review concerns.
+
+## Browser API
+
+The [OpenAPI contract](docs/checker.openapi.json) covers the two methods at `/api/check`. Run `npm run api:generate` after changing the contract or profiles. Use the same-origin browser client from the alpha SDK. Call it only from a user-initiated action after explicit permission. The existing challenge flow still applies.
+
+```ts
+import { checkerConfig, checkSite } from "consentui/checker";
+const config = await checkerConfig();
+if (config.siteKey) throw new Error("Use the checker page to complete verification");
+if (permissionCheckbox.checked) {
+  const report = await checkSite({ url: siteField.value, approved: true, region: "fr" });
+  displayReport(report);
+}
+```

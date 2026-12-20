@@ -35,7 +35,7 @@ export function checkWorker(req, env) {
       fetch(url, {
         redirect: "manual",
         signal,
-        headers: { ...profileHeaders(profile), accept: "*/*", "user-agent": "ConsentUI/1.9 browser check" },
+        headers: { ...profileHeaders(profile), accept: "*/*", "user-agent": "ConsentUI/2.0 browser check" },
       }),
   });
 }

@@ -3948,3 +3948,391 @@ h1{font-weight:650;letter-spacing:-.045em}
   align-items: center;
   min-height: 24px;
 }
+
+/* ---------- Shell 20: red ConsentUI identity, site navigation, audience
+   onboarding (individual vs agency), start guide and empty states.
+   Red comes from --accept (studio.css), so light and dark stay paired. ---------- */
+.brand {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.brand:focus-visible,
+#siteNav a:focus-visible,
+.intro-links a:focus-visible,
+.sg-steps a:focus-visible,
+.blank-actions a:focus-visible {
+  outline: 2px solid var(--accept);
+  outline-offset: 3px;
+}
+#siteNav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+#siteNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+#siteNav a:hover {
+  color: var(--ink);
+  background: var(--wash);
+}
+.topbar:has(> #views:not([hidden])) #siteNav {
+  display: none;
+}
+.lang-btn {
+  font: 650 12.5px/1 var(--sans);
+  letter-spacing: 0.04em;
+}
+#welcome .eyebrow {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accept);
+}
+#welcome h1 {
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+.audience {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  max-width: 520px;
+}
+.audience legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.audience-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.audience label {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 56px;
+  padding: 11px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sheet);
+  cursor: pointer;
+  transition:
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+.audience label:hover {
+  border-color: color-mix(in srgb, var(--accept) 45%, var(--rule));
+}
+.audience input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accept);
+}
+.audience label > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.audience b {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.audience small {
+  font: 450 12.5px/1.35 var(--sans);
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+.audience label:has(:checked) {
+  border-color: var(--accept);
+  box-shadow: inset 0 0 0 1px var(--accept);
+  background: color-mix(in srgb, var(--accept-wash) 55%, var(--sheet));
+}
+.audience label:has(:focus-visible) {
+  outline: 2px solid var(--accept);
+  outline-offset: 2px;
+}
+.welcome-steps,
+.sg-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+}
+.welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 18px;
+  max-width: 600px;
+  margin: 0 0 24px;
+}
+.welcome-steps li,
+.sg-steps li {
+  counter-increment: step;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.welcome-steps li::before,
+.sg-steps li::before {
+  content: counter(step);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accept);
+  color: var(--accept-ink, #fff);
+  font: 700 12px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.step-body {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+.step-body b {
+  font-size: 14px;
+  font-weight: 650;
+}
+.step-body span {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.intro-links {
+  display: none;
+}
+/* Onboarding band: after the sign-in card in DOM and on phones, so sign-in
+   stays above the fold; a full-width band under the hero on desktop. */
+#welcome .onboard {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px clamp(24px, 4vw, 56px);
+  padding-top: 28px;
+  border-top: 1px solid var(--rule);
+}
+#welcome .onboard .audience {
+  margin: 0;
+}
+#welcome .onboard .welcome-steps {
+  max-width: none;
+  margin: 0;
+  padding-top: 25px;
+}
+
+/* Start guide: shown on Overview while a workspace has no projects. */
+.start-guide {
+  margin: 18px 0;
+  padding: clamp(16px, 2.4vw, 24px);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accept);
+  border-radius: 12px;
+  background: var(--sheet);
+}
+.sg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+.sg-head h2 {
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+.sg-head .hint {
+  margin: 0;
+}
+.sg-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.sg-switch button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.sg-switch button[aria-pressed="true"] {
+  background: var(--sheet);
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: var(--shadow-sm), inset 0 -2px 0 var(--accept);
+}
+.sg-switch button:focus-visible {
+  outline: 2px solid var(--accept);
+  outline-offset: 1px;
+}
+.sg-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.sg-steps li {
+  padding: 14px;
+  border: 1px solid var(--rule-2);
+  border-radius: 10px;
+  background: var(--sheet-2);
+}
+.sg-steps .step-body {
+  flex: 1 1 auto;
+}
+.step-body > :is(button, a) {
+  justify-self: start;
+  margin-top: 8px;
+}
+.sg-steps .step-body > a,
+.blank-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accept);
+}
+.blank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 12px;
+}
+.rail-empty {
+  margin: 10px 4px 0;
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  #siteNav a {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 900px) {
+  #welcome .onboard {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 24px;
+  }
+  #welcome .onboard .welcome-steps {
+    padding-top: 0;
+  }
+}
+@media (max-width: 760px) {
+  #siteNav {
+    display: none;
+  }
+  .intro-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+  }
+  .intro-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    font-size: 14px;
+    font-weight: 560;
+    color: var(--accept);
+  }
+  #welcome .onboard .welcome-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+@media (max-width: 480px) {
+  /* Phones keep the sign-in card above the fold (320x640 contract). */
+  #welcome .eyebrow {
+    display: none;
+  }
+  .audience-options {
+    gap: 8px;
+  }
+  .audience label {
+    padding: 10px;
+    gap: 8px;
+  }
+  .sg-switch {
+    width: 100%;
+  }
+  .sg-switch button {
+    flex: 1;
+  }
+}
+@media (max-width: 420px) {
+  /* Brand, language, theme and sign-out share one row down to 320px. */
+  .tools {
+    gap: 4px;
+  }
+  .tools .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  #logout {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .audience-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topbar {
+    column-gap: 6px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .brand .mark {
+    width: 24px;
+    height: 24px;
+  }
+  #logout {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .audience label {
+    transition: none;
+  }
+}
+
+/* Keep sign-in above the optional walkthrough on phones and portrait tablets. */
+@media (max-width: 900px) {
+  #welcome:has(#passkeys:not([hidden]), #backup:not([hidden])) .access {
+    grid-row: 1;
+  }
+}

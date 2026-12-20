@@ -93,9 +93,14 @@ async function partial(page) {
 // isolated context. Record attempted calls even when no data is forwarded.
 export async function inspectSite(
   site,
-  { launch, read, signal, journey, profile },
+  { launch, read, signal, journey, profile, device, revisit = false },
 ) {
   const { gpc, ...visitor } = visitorProfile(profile);
+  if (
+    device !== undefined &&
+    (!journey || !["desktop", "tablet", "mobile"].includes(device))
+  )
+    throw Error("device");
   const browser = await launch();
   let closing;
   const close = () => (closing ??= browser.close().catch(() => {}));
@@ -173,11 +178,14 @@ export async function inspectSite(
     async function visit(mobile, choice) {
       if (signal.aborted) throw Error("timeout");
       const ctx = await browser.newContext({
-        viewport: mobile
-          ? { width: 390, height: 844 }
-          : { width: 1280, height: 800 },
-        isMobile: mobile,
-        hasTouch: mobile,
+        viewport:
+          device === "tablet"
+            ? { width: 820, height: 1180 }
+            : mobile
+              ? { width: 390, height: 844 }
+              : { width: 1280, height: 800 },
+        isMobile: mobile || device === "tablet",
+        hasTouch: mobile || device === "tablet",
         serviceWorkers: "block",
         acceptDownloads: false,
         ...visitor,
@@ -195,6 +203,8 @@ export async function inspectSite(
       });
       let names = new Set(),
         hits = [],
+        unknown = new Set(),
+        proxyHints = new Set(),
         first = true;
       try {
         await ctx.route("**/*", async (route) => {
@@ -204,6 +214,28 @@ export async function inspectSite(
               kind = req.resourceType();
             const vendor = requestVendor(u);
             if (vendor) names.add(vendor);
+            // Retain counts and fixed labels only. Hostnames, paths and query
+            // parameters can contain identifiers, even on first-party URLs.
+            else if (
+              u.origin !== origin &&
+              unknown.size < 100 &&
+              ["script", "xhr", "fetch", "ping"].includes(kind)
+            )
+              unknown.add(u.hostname);
+            if (u.origin === origin) {
+              if (
+                /\/(?:g|mp)\/collect\/?$/.test(u.pathname) &&
+                /^G-[A-Z0-9]+$/.test(u.searchParams.get("tid") || "")
+              )
+                proxyHints.add("Google measurement");
+              if (
+                /\/api\/\d+\/envelope\/?$/.test(u.pathname) &&
+                u.searchParams.has("sentry_key")
+              )
+                proxyHints.add("Sentry envelope");
+              if (/\/intake\/v[23]\/rum\/events\/?$/.test(u.pathname))
+                proxyHints.add("Elastic RUM");
+            }
             const gcs = u.searchParams.get("gcs"),
               gcd = u.searchParams.get("gcd");
             if (
@@ -259,13 +291,21 @@ export async function inspectSite(
         await page.waitForTimeout(1400);
         const record = async (scenario, observed) => {
           const data = await page.evaluate(() => {
-            const google = {};
-            for (const cmd of Array.from(window.dataLayer || []).slice(-250)) {
+            const google = {},
+              sequence = [];
+            const queue = Array.isArray(window.dataLayer)
+              ? window.dataLayer
+              : [];
+            const truncated = queue.length > 250;
+            for (const cmd of queue.slice(-250)) {
+              if (cmd?.[0] === "config" || cmd?.[0] === "event")
+                sequence.push(cmd[0]);
               if (
                 cmd?.[0] !== "consent" ||
                 !["default", "update"].includes(cmd[1])
               )
                 continue;
+              sequence.push(cmd[1]);
               const states = {};
               for (const k of [
                 "analytics_storage",
@@ -279,6 +319,8 @@ export async function inspectSite(
             }
             return {
               google,
+              sequence,
+              truncated,
               keys: [
                 ...Object.keys(localStorage),
                 ...Object.keys(sessionStorage),
@@ -323,7 +365,27 @@ export async function inspectSite(
             storage: observed ? [...stored] : [],
             google: observed ? google : {},
             hits: observed ? hits : [],
+            ...(observed && journey
+              ? {
+                  evidence: {
+                    commands: Array.isArray(data.sequence)
+                      ? data.sequence
+                          .slice(-250)
+                          .filter((k) =>
+                            ["default", "update", "config", "event"].includes(
+                              k,
+                            ),
+                          )
+                      : [],
+                    truncated: data.truncated === true,
+                    unknownHosts: unknown.size,
+                    firstParty: [...proxyHints],
+                  },
+                }
+              : {}),
           });
+          unknown.clear();
+          proxyHints.clear();
           names = new Set();
           hits = [];
         };
@@ -331,36 +393,53 @@ export async function inspectSite(
         // the legacy mobile load), each in a fresh context.
         if (!choice || choice === "reject") {
           await record(mobile ? "mobile" : "initial", true);
-          screenshots[mobile ? "mobile" : "desktop"] = await page
-            .screenshot({ type: "jpeg", quality: 55, timeout: 5000 })
-            .then((b) => b.toString("base64"))
-            .catch(() => null);
+          if (!device)
+            screenshots[mobile ? "mobile" : "desktop"] = await page
+              .screenshot({ type: "jpeg", quality: 55, timeout: 5000 })
+              .then((b) => b.toString("base64"))
+              .catch(() => null);
         }
         if (!choice) return;
         const prefix = mobile ? "mobile-" : "";
+        unknown.clear();
+        proxyHints.clear();
         names.clear();
         hits = [];
+        // The matrix runner can replay the original page in the same context.
+        // Keep these separate from the first-visit observations. A reload
+        // measures state only, not whether a specific decision was remembered.
+        const recheck = async (key, observed) => {
+          if (!device || !revisit || !observed) return;
+          first = true;
+          await page.reload({ waitUntil: "domcontentloaded", timeout: 15000 });
+          await page.waitForTimeout(1400);
+          await record(prefix + key + "-reload", true);
+        };
         if (choice === "partial") {
-          await record(prefix + "partial", await partial(page));
+          const applied = await partial(page);
+          await record(prefix + "partial", applied);
+          await recheck(choice, applied);
           return;
         }
         const clicked = await click(page, choice);
         await record(prefix + choice, clicked);
+        await recheck(choice, clicked);
         if (choice === "accept") {
           const opened = clicked && (await click(page, "reopen"));
+          unknown.clear();
+          proxyHints.clear();
           names.clear();
           hits = [];
-          await record(
-            prefix + "withdraw",
-            opened && (await click(page, "withdraw")),
-          );
+          const withdrawn = opened && (await click(page, "withdraw"));
+          await record(prefix + "withdraw", withdrawn);
+          await recheck("withdraw", withdrawn);
         }
       } finally {
         await ctx.close().catch(() => {});
       }
     }
     if (journey) {
-      for (const mobile of [false, true])
+      for (const mobile of device ? [device === "mobile"] : [false, true])
         for (const choice of ["reject", "accept", "partial"])
           await visit(mobile, choice);
     } else {
@@ -371,6 +450,7 @@ export async function inspectSite(
     const found = new Set(results.flatMap((r) => r.requests.concat(r.storage)));
     return {
       origin,
+      ...(device ? { device } : {}),
       results,
       screenshots,
       skipped,

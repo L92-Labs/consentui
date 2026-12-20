@@ -1,3 +1,89 @@
+# Design tools v2
+
+Three additions to the visual builder. None of them changes the SDK, the
+brand schema or saved configs: they only write fields that already exist.
+
+## 65 templates and a gallery filter
+
+`public/looks.js` grows from 31 to 65 looks. The 1.9 order is unchanged:
+Orselle first, then the 1.6 and 1.9 looks, then the 34 new `looks20` looks,
+and Dusk last. Every look passes `validBrand()`, and each one has a distinct
+theme, position and brand. Each new look has no `fail` finding in
+`auditBrand()`. Its accent reaches 4.5:1 against white text, and any custom
+surface/ink pair reaches 7:1. The new set covers all 7 layouts and the light,
+dark and auto themes. It uses the bundled font, logos and illustrations, and
+the device, preference and safe part styles.
+
+`cards(root, choose)` keeps its signature. It now puts a filter bar
+(`.look-filter`, `role="group"`) before the list, with the filters All,
+Light, Dark, Bars, Panels, Modals and Brand assets, and a polite
+"N of 65 templates" count. A filter only sets `hidden` on cards, so the cards
+stay in the DOM in list order. Groups come from `lookGroups(look)` and are
+never stored. The bar loads `/builder3.css` if the page does not have it yet,
+which covers both the banner gallery and the editor's template picker.
+
+## Palette from a site screenshot (local only)
+
+**Builder 3.0 → Palette from screenshot.** To add a PNG, JPEG, WebP or GIF of
+up to 20 MB, choose it, drop it on the zone, or focus the zone and paste it.
+
+- The file is decoded in the tab with `createImageBitmap`, drawn on a canvas
+  of at most 160 px, read with `getImageData` and then dropped. It is never
+  uploaded, fetched, written to storage, or turned into an object or data URL.
+  The tab's CSP (`img-src 'self'`) needs no change.
+- `extractColors(rgba)` groups pixels into 4-bit buckets, merges colors closer
+  than 36 RGB units, and returns up to 8 colors with their share of the image.
+  Transparent pixels and colors under 0.2% are ignored.
+- `suggestPalettes(colors)` returns up to 4 palettes. The surface is the main
+  neutral color, or the most common color if there is no neutral. The ink is
+  the color with the most contrast against the surface, moved toward black or
+  white until it reaches 7:1. The accents are saturated colors with distinct
+  hues. `accessibleAccent()` darkens each one, keeping its hue, until white
+  text reaches 4.5:1, and the row says when it did.
+- Each row shows the button and text contrast ratios. **Use accent** sets the
+  action color only. **Use all** also sets the background and text color. Both
+  write the existing `#accent`, `#surface` and `#ink` fields, so undo, drafts,
+  the preview and the audit see the change. Rows are checked with
+  `validBrand()` before they are applied.
+- Status messages go to the panel's polite live region. **Clear screenshot**
+  removes the preview and the suggestions and returns focus to the file input.
+
+## Revision design comparison
+
+Under **Drafts and previous versions → Browse history**, each revision row
+keeps **Load** as its first button and adds **Compare**. The comparison
+(`#versionsCompare`) shows:
+
+- two small notice mockups (layout, position, theme, surface/ink, accent,
+  corners, font, shadow, border), drawn through the CSSOM and labelled with
+  `role="img"`;
+- a table of changed design settings, built by `designDiff(a, b)` from
+  `versions.js`: theme, position and every brand field, with nested device,
+  preference and part styles compared one value at a time (for example
+  `devices.mobile.layout`). Colors get swatches, and the summary is announced;
+- the non-design settings that also differ (name, origin, vendors and so on);
+- **Compare with**: the editor (unsaved changes, read live) or any other
+  revision;
+- **Load vN in the editor**, which uses the same confirmation as Load. Close
+  returns focus to the row's Compare button.
+
+Nothing is published or saved by comparing.
+
+## Tests
+
+`tests/design20.spec.js` covers:
+
+- the 1.9 order with Dusk last, 60+ distinct valid templates and their
+  contrast floors, and the gallery filter;
+- palette math on synthetic pixels;
+- a synthetic site screenshot added by file input, drop and paste, with no
+  network request during analysis, accessible results, Use all and Use
+  accent, nothing stored, refusal of a file that is not an image, and Clear;
+- comparing a revision with the editor and with another revision, live
+  editor changes, Close focus, and Load.
+
+Evidence is written to `.wrangler/design20/`.
+
 # Visual builder 3.0 (ConsentUI 1.9)
 
 The **Builder 3.0** panel sits under *Appearance & layout*. It is created by
@@ -58,9 +144,10 @@ validated on read and import). They hold no project, origin or account data.
 
 ## Gallery
 
-`public/looks.js` has 31 looks: Orselle first, the 12 1.6 looks, 18 new 1.9
-looks (`looks3`) and Dusk last. Each passes `validBrand()` and is distinct.
-New assets: `public/b3/` (6 illustrations, 3 logos).
+`public/looks.js` has 65 looks: Orselle first, the 12 1.6 looks, 18 1.9
+looks (`looks3`), 34 design tools v2 looks (`looks20`) and Dusk last. Each
+passes `validBrand()` and is distinct. Assets: `public/b3/` (6 illustrations,
+3 logos). See *Design tools v2* above for the filter bar.
 
 ## SDK exports (src/brand.ts)
 
