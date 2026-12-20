@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -12,11 +12,13 @@
     "tools/cli.mjs",
     "tools/init.mjs",
     "tools/audit.mjs",
+    "tools/evidence17.mjs",
     "tools/scan-evidence.mjs",
     "tools/mcp.mjs",
     "tools/agent.mjs",
     "server/monitor.mjs",
     "public/index.js",
+    "public/signals.js",
     "dist/tcf-license.txt"
   ],
   "exports": {
@@ -42,7 +44,10 @@
     "start": "node server/local.mjs",
     "platform": "npm run demo && cp dist/index.js dist/style.css public/ && cp dist/tags.js public/",
     "monitor": "node tools/monitor.mjs",
-    "setup": "node tools/init.mjs"
+    "setup": "node tools/init.mjs",
+    "release:check": "node tools/release-sdk.mjs",
+    "release:health": "node tools/release-health.mjs",
+    "restore:drill": "node tools/restore-drill.mjs"
   },
   "peerDependencies": {
     "playwright": ">=1.55",

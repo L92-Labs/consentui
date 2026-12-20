@@ -11,6 +11,9 @@ export function monitorEvidence(report) {
         ? { unavailable: true }
         : {
             banner: page.banner,
+            ...(page.results[0]?.dialogQA && {
+              dialogQA: page.results[0].dialogQA,
+            }),
             proxy: page.results.some((row) => row.proxyIndicators.length > 0),
             results: page.results.map(
               ({ scenario, complete, matches, granted, delayedMatches }) => ({

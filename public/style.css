@@ -493,9 +493,11 @@
   font-size:1.1em;font-weight:550;letter-spacing:normal;text-align:center;
 }
 .consentui[data-layout="concierge"] .cu-actions {
-  margin:1rem -1rem 0;gap:0;
+  margin:1rem -1rem 0;gap:1px;
   grid-template-columns:repeat(3,minmax(0,1fr));
   border-top:1px solid var(--cu-line);
+  /* Hairlines between joined cells keep Reject and Accept distinct when they sit side by side. */
+  background:var(--cu-line);
 }
 .consentui[data-layout="concierge"] .cu-actions button {
   grid-column:auto;min-width:0;border:0;border-radius:0;padding:.72em .4em;
@@ -540,3 +542,7 @@
 }
 .consentui[data-margin][data-position="left"]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {left:var(--edge)}
 .consentui[data-margin][data-position="right"]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {right:var(--edge)}
+
+.consentui[data-launcher="left"] > button { inset-inline: auto; left: 1rem; margin-inline: 0 }
+.consentui[data-launcher="right"] > button { inset-inline: auto; right: 1rem; margin-inline: 0 }
+.consentui[data-launcher="center"] > button { inset-inline: 0; margin-inline: auto }

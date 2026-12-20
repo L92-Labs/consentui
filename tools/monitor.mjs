@@ -1,8 +1,76 @@
 import { audit, scanOptions } from "./audit.mjs";
-import { summary } from "../server/monitor.mjs";
+import { maxScanPages, summary } from "../server/monitor.mjs";
 import { pathToFileURL } from "node:url";
 import { createHmac } from "node:crypto";
 import { monitorEvidence } from "./scan-evidence.mjs";
+
+import { mkdir, readdir, lstat, unlink } from "node:fs/promises";
+import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+
+async function screenshotPaths(env) {
+  const dir = resolve(env.CONSENTUI_EVIDENCE_DIR);
+  const days = Number(env.CONSENTUI_EVIDENCE_DAYS || 7);
+  if (!Number.isInteger(days) || days < 1 || days > 90)
+    throw Error("Invalid evidence retention");
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const folder = await lstat(dir);
+  if (!folder.isDirectory() || folder.mode & 0o077)
+    throw Error("Use a private evidence directory");
+  const cutoff = Date.now() - days * 86400000;
+  for (const file of await readdir(dir, { withFileTypes: true })) {
+    if (
+      !file.isFile() ||
+      !/^consentui-[a-f0-9-]{36}-[1-5]\.png$/.test(file.name)
+    )
+      continue;
+    const path = resolve(dir, file.name);
+    try {
+      if ((await lstat(path)).mtimeMs < cutoff) await unlink(path);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  const run = randomUUID();
+  return Array.from({ length: maxScanPages }, (_, i) =>
+    resolve(dir, `consentui-${run}-${i + 1}.png`),
+  );
+}
+
+// Project even injected/pre-normalized reports onto the wire schema.
+function uploadEvidence(raw) {
+  const evidence = monitorEvidence(raw);
+  if (!Array.isArray(evidence.pageReports)) return evidence;
+  return {
+    inventory: evidence.inventory,
+    newVendors: evidence.newVendors,
+    pageReports: evidence.pageReports.map((page, i) => {
+      if (page.unavailable === true) return { unavailable: true };
+      const qa =
+        raw.pages?.[i]?.results?.find((row) => row.scenario === "initial")
+          ?.dialogQA ?? page.dialogQA;
+      return {
+        banner: page.banner,
+        proxy: page.proxy,
+        ...(qa !== undefined && {
+          dialogQA: {
+            accessible: qa.accessible,
+            equalProminence: qa.equalProminence,
+          },
+        }),
+        results: page.results.map(
+          ({ scenario, complete, matches, granted, delayedMatches }) => ({
+            scenario,
+            complete,
+            matches,
+            granted,
+            delayedMatches,
+          }),
+        ),
+      };
+    }),
+  };
+}
 
 export async function monitor(env, scan = audit, request = fetch) {
   const site = new URL(env.CONSENTUI_SITE);
@@ -25,6 +93,11 @@ export async function monitor(env, scan = audit, request = fetch) {
     (!/^[a-f0-9-]{36}$/.test(project) || !env.CONSENTUI_MONITOR_KEY)
   )
     throw Error("Invalid project ID or missing monitor key");
+  if (
+    env.CONSENTUI_RUNNER &&
+    !/^[A-Za-z0-9_-]{1,32}$/.test(env.CONSENTUI_RUNNER)
+  )
+    throw Error("Invalid runner label");
   const checks = {};
   const call = async (path, opts = {}) =>
     request(new URL(path, base), {
@@ -97,7 +170,10 @@ export async function monitor(env, scan = audit, request = fetch) {
   }
   let evidence, sanitized;
   try {
-    evidence = monitorEvidence(await scan(site.href, scanOptions(env)));
+    const options = scanOptions(env);
+    if (env.CONSENTUI_EVIDENCE_DIR)
+      options.bannerFiles = await screenshotPaths(env);
+    evidence = uploadEvidence(await scan(site.href, options));
     sanitized = summary(evidence);
   } catch {
     // The runner may encounter initialization, navigation or browser errors.
@@ -144,31 +220,8 @@ export async function monitor(env, scan = audit, request = fetch) {
     ". Scan: " +
     payload.state +
     ".";
-  if (env.CONSENTUI_EMAIL_TO) {
-    const { spawn } = await import("node:child_process");
-    const to = env.CONSENTUI_EMAIL_TO;
-    const sent =
-      /^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(to) &&
-      (await new Promise((resolve) => {
-        const child = spawn("/usr/sbin/sendmail", ["-i", "-t"], {
-          stdio: ["pipe", "ignore", "ignore"],
-          timeout: 8000,
-          env: { PATH: "/usr/bin:/bin" },
-        });
-        child.once("error", () => resolve(false));
-        child.stdin.on("error", () => resolve(false));
-        child.once("close", (code) => resolve(code === 0));
-        child.stdin.end(
-          "To: " +
-            to +
-            "\nSubject: ConsentUI monitor failed\n\n" +
-            message +
-            "\n",
-        );
-      }));
-    (result.notifications ??= {}).email = sent ? "sent" : "failed";
-  }
   const deliveries = [
+    ["email", env.CONSENTUI_EMAIL_TO],
     [
       "webhook",
       env.CONSENTUI_ALERT_WEBHOOK,
@@ -194,7 +247,10 @@ export async function monitor(env, scan = audit, request = fetch) {
       let status = "failed";
       for (let i = 0; i < attempts; i++) {
         if (i) await new Promise((resolve) => setTimeout(resolve, i * 500));
-        const sent = await notifyFailure(url, request, body, channel, secret);
+        const sent =
+          channel === "email"
+            ? await sendEmail(env, message, request)
+            : await notifyFailure(url, request, body, channel, secret);
         (result.deliveries ??= []).push({
           channel,
           attempt: i + 1,
@@ -211,6 +267,35 @@ export async function monitor(env, scan = audit, request = fetch) {
     }),
   );
   return result;
+}
+
+async function sendEmail(env, message, request) {
+  const { spawn } = await import("node:child_process");
+  const to = env.CONSENTUI_EMAIL_TO;
+  if (!/^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(to)) return false;
+  if (env.CONSENTUI_EMAIL_WEBHOOK) {
+    if (!env.CONSENTUI_EMAIL_SECRET) return false;
+    return notifyFailure(
+      env.CONSENTUI_EMAIL_WEBHOOK,
+      request,
+      { to, subject: "ConsentUI monitor failed", text: message },
+      "email",
+      env.CONSENTUI_EMAIL_SECRET,
+    );
+  }
+  return await new Promise((resolve) => {
+    const child = spawn("/usr/sbin/sendmail", ["-i", "-t"], {
+      stdio: ["pipe", "ignore", "ignore"],
+      timeout: 8000,
+      env: { PATH: "/usr/bin:/bin" },
+    });
+    child.once("error", () => resolve(false));
+    child.stdin.on("error", () => resolve(false));
+    child.once("close", (code) => resolve(code === 0));
+    child.stdin.end(
+      "To: " + to + "\nSubject: ConsentUI monitor failed\n\n" + message + "\n",
+    );
+  });
 }
 
 async function notifyFailure(endpoint, request, payload, channel, secret) {

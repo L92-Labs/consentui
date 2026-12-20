@@ -36,6 +36,7 @@ export function mountConsent(
   const root = document.createElement("div");
   root.className = "consentui";
   root.lang = lang;
+  root.dir = /^(ar|he|fa|ur)(-|$)/i.test(lang) ? "rtl" : "ltr";
   root.dataset.position = options.position ?? "left";
   root.dataset.theme = options.theme ?? "auto";
   const dialog = document.createElement("dialog");
@@ -62,6 +63,9 @@ export function mountConsent(
       root.dataset.margin = "custom";
       root.style.setProperty("--cu-margin", b.margin + "px");
     }
+    if (b.fontSize) dialog.style.fontSize = b.fontSize + "px";
+    if (b.border !== undefined) dialog.style.borderWidth = b.border + "px";
+    if (b.launcher) root.dataset.launcher = b.launcher;
     root.dataset.layout = b.layout;
     if (b.spacing) root.dataset.spacing = b.spacing;
     if (b.shadow) root.dataset.shadow = b.shadow;

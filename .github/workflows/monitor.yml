@@ -11,7 +11,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,8 +25,15 @@ jobs:
       - run: npx playwright install --with-deps chromium --only-shell
       - name: Probe service and exercise consent controls
         env:
-          CONSENTUI_SITE: https://consent-demo.loiu92.com/
-          CONSENTUI_EXPECT_SIGNUP: "true"
+          CONSENTUI_SITE: ${{ vars.CONSENTUI_SITE || 'https://consent-demo.loiu92.com/' }}
+          CONSENTUI_BASE: ${{ vars.CONSENTUI_BASE }}
+          CONSENTUI_RUNNER: scheduled
+          CONSENTUI_OBSERVATION_MS: ${{ vars.CONSENTUI_OBSERVATION_MS }}
+          CONSENTUI_ALERT_RETRIES: ${{ vars.CONSENTUI_ALERT_RETRIES || '2' }}
+          CONSENTUI_EMAIL_TO: ${{ secrets.CONSENTUI_EMAIL_TO }}
+          CONSENTUI_EMAIL_WEBHOOK: ${{ secrets.CONSENTUI_EMAIL_WEBHOOK }}
+          CONSENTUI_EMAIL_SECRET: ${{ secrets.CONSENTUI_EMAIL_SECRET }}
+          CONSENTUI_EXPECT_SIGNUP: ${{ vars.CONSENTUI_EXPECT_SIGNUP || 'true' }}
           CONSENTUI_PROJECT: ${{ vars.CONSENTUI_PROJECT }}
           CONSENTUI_MONITOR_KEY: ${{ secrets.CONSENTUI_MONITOR_KEY }}
           CONSENTUI_KNOWN_VENDORS: ${{ vars.CONSENTUI_KNOWN_VENDORS }}

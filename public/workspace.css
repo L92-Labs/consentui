@@ -1,39 +1,22 @@
 /* Scoped to the account panel. Preserve dashboard colors in both themes. */
+/* Panel frame and summary rhythm come from the shared overview panel rules
+   in dashboard.css; nested sections here stay rule-divided. */
 #accessPanel {
-  padding: 0 clamp(16px, 2.4vw, 28px);
   container-type: inline-size;
 }
 #accessPanel summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding-block: 17px;
-  margin: 0;
-  list-style: none;
-  font-size: 15px;
   scroll-margin-top: 120px;
 }
-#accessPanel summary::-webkit-details-marker {
-  display: none;
+#governance details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-block: 14px;
+  margin: 0;
+  font-size: 15px;
 }
-#accessPanel summary::after {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  margin: 0 5px 4px;
-}
-#accessPanel[open] > summary::after,
-#governance details[open] > summary::after {
-  transform: rotate(225deg);
-  margin-block: 4px 0;
-}
-#accessPanel summary:hover,
-#accessPanel summary:focus-visible,
+#governance details > summary:hover,
+#governance details > summary:focus-visible,
 #governance details[open] > summary {
   color: var(--accept);
 }
@@ -274,9 +257,6 @@
 #governance .ws-recovery > summary {
   color: var(--alert);
 }
-#governance .ws-recovery > summary::after {
-  color: inherit;
-}
 #governance .ws-recovery[open] > summary {
   padding-bottom: 0;
 }
@@ -326,7 +306,7 @@
   }
 }
 
-#clients {padding: 0 20px 20px; overflow-wrap:anywhere}
+#clients {overflow-wrap:anywhere}
 #clients .client-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:16px;align-items:center;border-top:1px solid var(--rule);padding:16px 0}
 #clients small {display:block;color:var(--ink-2);margin-top:4px}
 #clients details {margin-block:16px}
@@ -339,7 +319,7 @@
 #clients input[type=color] {width:100%;height:44px}
 #clients .hint {margin:16px 0;padding:8px 12px}
 #partnerCode {overflow-wrap:anywhere;white-space:pre-wrap}
-@media(max-width:820px){#clients .client-row {grid-template-columns:100%;gap:8px}#clients{padding-inline:12px}}
+@media(max-width:820px){#clients .client-row {grid-template-columns:100%;gap:8px}}
 .editions {max-width:1160px;margin:auto;padding:clamp(18px,4vw,52px)}
 .editions h1 {font:400 clamp(36px,5vw,68px)/1.03 var(--serif);max-width:20ch;margin-block:44px 20px}
 .editions p {max-width:72ch;color:var(--ink-2)}

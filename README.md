@@ -3,14 +3,16 @@
 
 [Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
-A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 33 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
+A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 35 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
 
 [Try 13 interactive banners](https://consentui-beta.loiu92.workers.dev/banners) · [Markets and analytics](INSIGHTS.md) · [Client handoff](OPERATIONS.md) · [Integrations](INTEGRATIONS.md)
 
-**1.6.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+[Visual builder](BUILDER.md) · [International QA](INTERNATIONAL.md) · [Monitoring](MONITORING.md) · [Tracker coverage and gaps](COVERAGE.md) · [Release checks](PRODUCTION.md)
+
+**1.7.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
 [Compare editions](https://consentui-beta.loiu92.workers.dev/editions) · [Use an existing CMP](TCF.md#using-a-clients-existing-cmp-in-15) · [Agency setup](AGENCY.md)
 
-[Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-16)
+[Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-17)
 
 [Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md)
 
@@ -37,7 +39,7 @@ Open the [configuration playground](https://l92-labs.github.io/consentui/), sele
 
 ## Install from source
 
-Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.6.0.tgz`. No npm release or hosted service required.
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.7.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 

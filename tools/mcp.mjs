@@ -115,12 +115,13 @@ async function call(name, args) {
       steps: [
         "Run scan_website against your configured site. Review suggested vendors, consent purposes and check_regional_coverage.",
         "Use generate_client_report for aggregate findings only.",
-        "Use get_project and save_draft with the exact revision and updated timestamp. Ask the owner to publish.",
+        "With a project credential, run plan_setup for a bilingual dry run. Review and save with save_plan_draft if authorized. Hand off to the owner for publication.",
         "Install get_install output once, replacing direct trackers. Run audit_consent, then check_installation. Missing evidence is inconclusive.",
       ],
       tools: agentTools.map(([name]) => name),
     };
-  if (agentTools.some(([tool]) => tool === name)) return runAgent(name, args);
+  if (agentTools.some(([tool]) => tool === name))
+    return runAgent(name, args, last);
   if (name === "check_regional_coverage") {
     const {
       regions = unique(...markets.map((m) => m.regions)),
@@ -248,7 +249,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "1.6.0" },
+      serverInfo: { name: "consentui", version: "1.7.0" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };

@@ -7,9 +7,11 @@ const purposes = new Map(vendors.map(({ name, purpose }) => [name, purpose]));
 const unique = (values) => [...new Set(values)];
 
 function knownNames(names) {
-  return Array.isArray(names) &&
+  return (
+    Array.isArray(names) &&
     names.length <= purposes.size &&
-    names.every((name) => purposes.has(name));
+    names.every((name) => purposes.has(name))
+  );
 }
 
 export function violationsFor(scenario, matches, granted) {
@@ -82,7 +84,16 @@ function summarizePages(inputs, inventory) {
       return null;
     const checks = summarizeChecks(input.results, inventory || !input.banner);
     if (!checks) return null;
-    pages.push({ banner: input.banner, proxy: input.proxy, checks });
+    const qa = input.dialogQA;
+    if (
+      qa !== undefined &&
+      (!input.banner ||
+        inventory ||
+        typeof qa?.accessible !== "boolean" ||
+        typeof qa?.equalProminence !== "boolean")
+    )
+      return null;
+    pages.push({ banner: input.banner, proxy: input.proxy, checks, qa });
   }
 
   const available = pages.filter(Boolean);
@@ -94,32 +105,50 @@ function summarizePages(inputs, inventory) {
     inventory,
   };
 
-  const planned = unique(available.flatMap((page) => page.checks.map((c) => c.scenario)));
+  const planned = unique(
+    available.flatMap((page) => page.checks.map((c) => c.scenario)),
+  );
   const checks = planned.map((scenario) => {
     const applicable = available.filter(
-      (page) => scenario !== analyticsOnly || page.checks.some((c) => c.scenario === scenario),
+      (page) =>
+        scenario !== analyticsOnly ||
+        page.checks.some((c) => c.scenario === scenario),
     );
-    const rows = applicable.map((page) => page.checks.find((c) => c.scenario === scenario));
+    const rows = applicable.map((page) =>
+      page.checks.find((c) => c.scenario === scenario),
+    );
     const observed = rows.filter(Boolean);
     return {
       scenario,
       complete:
-        available.length === pages.length &&
-        rows.every((row) => row?.complete),
+        available.length === pages.length && rows.every((row) => row?.complete),
       matches: unique(observed.flatMap((row) => row.matches)),
       violations: unique(observed.flatMap((row) => row.violations)),
-      delayedMatches: unique(observed.flatMap((row) => row.delayedMatches ?? [])),
+      delayedMatches: unique(
+        observed.flatMap((row) => row.delayedMatches ?? []),
+      ),
     };
   });
-  return { checks, coverage };
+  const tested = available.filter((page) => page.qa);
+  const dialogQA = tested.length
+    ? {
+        checked: tested.length,
+        accessibilityFailures: tested.filter((page) => !page.qa.accessible)
+          .length,
+        prominenceFailures: tested.filter((page) => !page.qa.equalProminence)
+          .length,
+      }
+    : undefined;
+  return { checks, coverage, dialogQA };
 }
 
 // Retain catalog names and aggregate counts. Drop raw browser evidence.
 export function summary(input) {
   if (input?.unavailable === true) return { state: "unavailable", checks: [] };
-  const pageSummary = input?.pageReports === undefined
-    ? null
-    : summarizePages(input.pageReports, input.inventory);
+  const pageSummary =
+    input?.pageReports === undefined
+      ? null
+      : summarizePages(input.pageReports, input.inventory);
   if (input?.pageReports !== undefined && !pageSummary) return null;
   const checks = pageSummary?.checks ?? summarizeChecks(input?.results);
   if (!checks) return null;
@@ -135,7 +164,10 @@ export function summary(input) {
     return null;
 
   const coverage = pageSummary?.coverage;
+  const dialogQA = pageSummary?.dialogQA;
   const review =
+    dialogQA?.accessibilityFailures ||
+    dialogQA?.prominenceFailures ||
     newVendors?.length ||
     checks.some((c) => !c.complete || c.violations.length) ||
     coverage?.proxyPages ||
@@ -145,5 +177,6 @@ export function summary(input) {
     checks,
     ...(newVendors && { newVendors: unique(newVendors) }),
     ...(coverage && { coverage }),
+    ...(dialogQA && { dialogQA }),
   };
 }

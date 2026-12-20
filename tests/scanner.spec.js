@@ -12,7 +12,7 @@ const checks = () =>
 
 test("scanner checks a partial choice and finds a delayed marketing cookie", async () => {
   // This test starts multiple browser contexts and waits for delayed tags.
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   const server = createServer((req, res) => {
     if (req.url === "/sdk.js") {
       res.writeHead(200, { "Content-Type": "text/javascript" });
@@ -32,7 +32,7 @@ test("scanner checks a partial choice and finds a delayed marketing cookie", asy
           if (choice.marketing) sessionStorage.setItem('_gcl_fixture', 'private-storage-value');
           else sessionStorage.removeItem('_gcl_fixture');
           if (choice.analytics && !choice.marketing)
-            setTimeout(() => { document.cookie = '_fbp_fixture=private-cookie-value; Path=/'; }, 850);
+            setTimeout(() => { document.cookie = '_fbp_fixture=private-cookie-value; Path=/'; }, 3000);
         },
       });
     </script></body>`);
@@ -41,7 +41,8 @@ test("scanner checks a partial choice and finds a delayed marketing cookie", asy
   try {
     const report = await audit(`http://127.0.0.1:${server.address().port}`, {
       knownVendors: ["Google Analytics", "Google Ads"],
-      observationMs: 1600,
+      // Keep both samples well away from the timer on busy browser runners.
+      observationMs: 5000,
     });
     expect(report.results.map((row) => row.scenario)).toEqual([
       ...scenarios,

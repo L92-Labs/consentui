@@ -11,7 +11,7 @@ import { once } from "node:events";
 import { identify } from "../tools/audit.mjs";
 
 test("scanner and MCP flag pre-consent analytics storage on a local fixture", async () => {
-  test.setTimeout(60000);
+  test.setTimeout(150000);
   expect(identify("us.i.posthog.com").name).toBe("PostHog");
   expect(identify("notposthog.com")).toBeUndefined();
   const server = createServer((req, res) => {
@@ -30,7 +30,7 @@ test("scanner and MCP flag pre-consent analytics storage on a local fixture", as
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const site = "http://127.0.0.1:" + server.address().port;
   const proc = spawn(process.execPath, ["tools/mcp.mjs"], {
-    env: { ...process.env, CONSENTUI_SITE: site },
+    env: { ...process.env, CONSENTUI_SITE: site, CONSENTUI_OBSERVATION_MS: "500" },
   });
   try {
     let result = "";

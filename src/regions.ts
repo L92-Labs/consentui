@@ -168,7 +168,7 @@ export const markets = [
     "auto",
     "Check separate disclosure, permissions and transfer route.",
   ),
-  market("UAE", "AE", "auto", "Check applicable federal or free-zone rules."),
+  market("UAE", "AE", "auto", "Preview Arabic and English on mobile. Check the applicable federal or free-zone rules and localize the privacy link."),
   market(
     "Mexico",
     "MX",

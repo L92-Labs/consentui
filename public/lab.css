@@ -1,0 +1,24 @@
+.lab main {
+  display:grid;
+  gap:20px;
+  width:min(100% - 32px, 740px);
+  margin:clamp(24px,5vw,64px) auto;
+  padding:0;
+}
+.lab main h1 { font: 650 clamp(32px,5vw,54px)/1.08 var(--sans); letter-spacing:-.045em; margin:0 0 8px }
+.lab main .sec {
+  display:grid;
+  justify-items:start;
+  gap:16px;
+  min-width:0;
+  padding:clamp(18px,4vw,32px);
+  background:var(--sheet);
+  border:1px solid var(--rule);
+  border-radius:12px;
+}
+.lab main :is(p,h2,label) {margin:0;line-height:1.5}
+.lab main label {display:grid; gap:6px; width:100%; min-width:0}
+.lab main input {width:100%;min-width:0;max-width:100%}
+.lab main #error:empty {display:none}
+.lab main #error {color:var(--alert)}
+@media(max-width:520px){.lab main button{width:100%;min-height:44px}}

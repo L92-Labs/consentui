@@ -1,4 +1,9 @@
-import { mountConsent, resolveLocale, resolvePolicy } from "./index.js";
+import {
+  translations,
+  mountConsent,
+  resolveLocale,
+  resolvePolicy,
+} from "./index.js";
 
 // Each notice gets its own viewport so media queries and modal positioning
 // use the selected device width. No saved choices or installed tags run here.
@@ -47,6 +52,28 @@ export function compareNotices(current, draft, region, width, photo) {
   ))
     market.add(new Option(code, code));
   market.value = region;
+  const language = add(picker, "select");
+  language.setAttribute("aria-label", "Comparison language");
+  language.add(new Option("Configured language", ""));
+  const names = new Intl.DisplayNames("en", { type: "language" });
+  for (const code of Object.keys(translations).sort())
+    language.add(new Option(names.of(code) + " · " + code, code));
+  const switches = add(picker, "div");
+  switches.className = "compare-switches";
+  function toggle(label) {
+    const row = add(switches, "label");
+    const box = add(row, "input");
+    box.type = "checkbox";
+    row.append(" " + label);
+    return box;
+  }
+  const draftOnly = toggle("Draft preview");
+  const settings = toggle("Show choices");
+  const gpc = toggle("Simulate GPC");
+  if (navigator.globalPrivacyControl === true) {
+    gpc.checked = gpc.disabled = true;
+    gpc.parentElement.append(" (browser signal)");
+  }
   const info = add(modal, "p");
   info.className = "hint";
   const grid = add(modal, "div");
@@ -69,6 +96,8 @@ export function compareNotices(current, draft, region, width, photo) {
       : withPhoto
         ? "Same website capture for both notices."
         : "Neutral background · Select the captured width to compare on your website.";
+    if (gpc.checked) info.textContent += " GPC locks marketing where enabled.";
+    diff.hidden = draftOnly.checked;
     const effective = (c) => ({ ...c, ...resolvePolicy(c, market.value) });
     const after = effective(draft),
       before = current && effective(current);
@@ -80,13 +109,22 @@ export function compareNotices(current, draft, region, width, photo) {
           ["Mobile", after, 375],
         ]
       : [
-          ["Published", before, width],
+          ["Published", draftOnly.checked ? null : before, width],
           ["Draft", after, width],
         ]) {
       const h = w === 375 ? 812 : w === 768 ? 1024 : 900;
       if (!c) continue;
       const col = add(grid, "section");
       add(col, "h3", label);
+      const locale = language.value || resolveLocale(c.locale);
+      const rtl = locale === "ar" || locale === "he";
+      add(
+        col,
+        "small",
+        locale +
+          (rtl ? " · RTL" : " · LTR") +
+          (c.copy?.[locale] ? " · Custom wording" : " · Default wording"),
+      );
       const stage = add(col, "div");
       stage.className = "compare-stage";
       stage.style.maxWidth = w + "px";
@@ -96,6 +134,8 @@ export function compareNotices(current, draft, region, width, photo) {
       frame.width = w;
       frame.height = h;
       const doc = frame.contentDocument;
+      doc.documentElement.lang = locale;
+      doc.documentElement.dir = rtl ? "rtl" : "ltr";
       doc.addEventListener("keydown", modal.onkeydown, true);
       doc.documentElement.style.overflow = "hidden";
       const sheet = add(doc.head, "link");
@@ -117,11 +157,14 @@ export function compareNotices(current, draft, region, width, photo) {
           volatile: true,
           storageKey: "compare",
           policyVersion: "preview",
-          messages: c.copy?.[resolveLocale(c.locale)],
+          locale,
+          gpcSignal: gpc.checked,
+          messages: c.copy?.[locale],
           onChange() {},
         },
         doc.body,
       );
+      if (settings.checked) demo.open();
       const resize = new ResizeObserver(() => {
         const scale = Math.min(1, stage.clientWidth / w);
         frame.style.transform = "scale(" + scale + ")";
@@ -168,7 +211,8 @@ export function compareNotices(current, draft, region, width, photo) {
     }
     if (!diff.children.length) add(diff, "p", "No changes in this revision.");
   }
-  device.onchange = market.onchange = draw;
+  for (const control of [device, market, language, draftOnly, settings, gpc])
+    control.onchange = draw;
   modal.onkeydown = (e) => {
     if (e.key === "Escape") {
       e.preventDefault();

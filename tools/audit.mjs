@@ -1,3 +1,4 @@
+import { dialogQA } from "./evidence17.mjs";
 import { vendors, contrastWithWhite } from "../dist/index.js";
 import { pathToFileURL } from "node:url";
 import {
@@ -23,40 +24,36 @@ const pathSignatures = [
   [/^\/api\/(?:plausible|analytics)\/event\/?$/i, "Analytics event endpoint"],
 ];
 
-export function identify(host) {
-  return vendors.find((v) =>
-    v.domains.some((d) => host === d || host.endsWith("." + d)),
-  );
-}
-
-export function requestVendor(u) {
-  const vendor = identify(u.hostname)?.name;
-  if (vendor === "Google Tag Manager" && u.pathname === "/gtag/js") {
-    const id = u.searchParams.get("id") || "";
-    if (/^G-[A-Z0-9]+$/.test(id)) return "Google Analytics";
-    if (id.startsWith("AW-")) return "Google Ads";
-  }
-  return vendor;
-}
-
-function fromKey(key) {
-  return vendors.find((vendor) =>
-    vendor.cookies.some((prefix) => key.startsWith(prefix)),
-  );
-}
+import {
+  identify,
+  requestVendor,
+  proxySignal,
+  fromKey,
+} from "../public/signals.js";
+export { identify, requestVendor, proxySignal, fromKey };
 
 async function inspect(page, context, seenHosts, observed, indicators) {
-  const storage = await page.evaluate(() => [
-    ...Object.keys(localStorage),
-    ...Object.keys(sessionStorage),
+  // Sample both stores at the same checkpoint, even on busy QA runners.
+  const [cookies, { storage, sdkSignals }] = await Promise.all([
+    context.cookies().then(rows => rows.map(({ name }) => name)),
+    page.evaluate(() => ({
+      storage: [...Object.keys(localStorage), ...Object.keys(sessionStorage)],
+      sdkSignals: ["DD_RUM", "DD_LOGS", "Sentry", "posthog", "clarity", "dtrum", "ADRUM", "BOOMR"].filter(key => key in window),
+    })),
   ]);
-  const cookies = (await context.cookies()).map(({ name }) => name);
   const hosts = [...seenHosts];
   const matches = unique(
     [...observed],
     [...cookies, ...storage].map((key) => fromKey(key)?.name),
   ).filter(Boolean);
-  return { hosts, storage, cookies, matches, proxyIndicators: [...indicators] };
+  return {
+    hosts,
+    storage,
+    cookies,
+    matches,
+    sdkSignals,
+    proxyIndicators: [...indicators],
+  };
 }
 
 function jsonArray(raw, name) {
@@ -181,11 +178,13 @@ async function scenarioResult(
     page.on("request", (request) => {
       const u = new URL(request.url());
       if (!["https:", "http:"].includes(u.protocol)) return;
-      if (u.origin !== url.origin || identify(u.hostname)) {
+      const name = requestVendor(u);
+      if (u.origin !== url.origin || name) {
         if (hosts.size < 250) hosts.add(u.hostname);
-        const name = requestVendor(u);
         if (name) observed.add(name);
       } else if (!request.isNavigationRequest()) {
+        const proxy = proxySignal(u);
+        if (proxy) indicators.add(proxy);
         for (const [pattern, label] of pathSignatures)
           if (pattern.test(u.pathname)) indicators.add(label);
       }
@@ -205,8 +204,21 @@ async function scenarioResult(
       }
     }
 
-    const action = (position) =>
-      ".cu-actions button:nth-child(" + position + ")";
+    const action = (position) => {
+      const buttons = ".cu-actions";
+      if (position === 2 || position === 3)
+        return (
+          buttons +
+          ":has(.cu-accept) button:nth-child(" +
+          (5 - position) +
+          "), .consentui " +
+          buttons +
+          ":not(:has(.cu-accept)) button:nth-child(" +
+          position +
+          ")"
+        );
+      return buttons + " button:nth-child(" + position + ")";
+    };
     async function accept() {
       await press(action(2));
       if (await page.locator(".consentui .cu-fields:visible").count()) {
@@ -271,7 +283,7 @@ async function scenarioResult(
       }
     }
 
-    const checkpointMs = Math.min(500, Math.floor(observationMs / 2));
+    const checkpointMs = Math.min(250, Math.floor(observationMs / 2));
     await page.waitForTimeout(checkpointMs);
     const early = await inspect(page, context, hosts, observed, indicators);
     await page.waitForTimeout(observationMs - checkpointMs);
@@ -313,6 +325,15 @@ async function scenarioResult(
       cookies: unique(early.cookies, late.cookies),
       storage: unique(early.storage, late.storage),
       matches,
+      requestMatches: [...observed],
+      storageMatches: unique(
+        ...[early, late].map((r) =>
+          [...r.cookies, ...r.storage]
+            .map((key) => fromKey(key)?.name)
+            .filter(Boolean),
+        ),
+      ),
+      sdkSignals: unique(early.sdkSignals, late.sdkSignals),
       proxyIndicators: unique(early.proxyIndicators, late.proxyIndicators),
       delayedMatches: late.matches.filter(
         (name) => !early.matches.includes(name),
@@ -329,13 +350,27 @@ async function scenarioResult(
       : [];
     if (leftOrigin())
       throw Error("Page left configured origin during observation");
-    let accent;
+    let accent, font;
     if (scenario === "initial") {
+      if (banner && !inventory)
+        result.dialogQA = await dialogQA(bannerDialog.first());
+      font = await page.evaluate(() => {
+        const family = getComputedStyle(document.body).fontFamily;
+        return /monospace|courier/i.test(family)
+          ? "mono"
+          : /\bgeorgia\b|times new roman|(?:^|,\s*)serif/i.test(family)
+            ? "serif"
+            : "system";
+      });
       const colors = await page.evaluate(() => {
         const meta = document.querySelector(
           'meta[name="theme-color"]',
         )?.content;
-        const buttons = [...document.querySelectorAll("button,a")].slice(0, 40);
+        const buttons = [
+          ...document.querySelectorAll(
+            "button:not(.consentui *),a:not(.consentui *)",
+          ),
+        ].slice(0, 40);
         return [
           meta,
           ...buttons.map((b) => {
@@ -360,11 +395,11 @@ async function scenarioResult(
         const { writeFile } = await import("node:fs/promises");
         const image = await bannerDialog
           .first()
-          .screenshot({ type: "png", timeout: 3000, animations: "disabled" });
+          .screenshot({ type: "png", timeout: 12000, animations: "disabled" });
         await writeFile(bannerFile, image, { mode: 0o600, flag: "wx" });
       }
     }
-    return { result, banner, links, accent };
+    return { result, banner, links, accent, font };
   } finally {
     await context.close();
   }
@@ -428,8 +463,10 @@ export async function audit(target, options = {}) {
           observationMs,
           inventory,
           discover,
-          pages.length === 1 ? bannerFile : undefined,
+          options.bannerFiles?.[pages.length - 1] ??
+            (pages.length === 1 ? bannerFile : undefined),
         );
+        if (initial.font) page.font = initial.font;
         if (initial.accent) page.accent = initial.accent;
         page.banner = initial.banner;
         page.results.push(initial.result);
@@ -475,6 +512,9 @@ export async function audit(target, options = {}) {
                 hosts: [],
                 cookies: [],
                 storage: [],
+                requestMatches: [],
+                storageMatches: [],
+                sdkSignals: [],
                 proxyIndicators: [],
                 delayedMatches: [],
                 violations: [],
@@ -486,6 +526,9 @@ export async function audit(target, options = {}) {
           page.results.some(
             (result) =>
               !result.complete ||
+              (result.dialogQA &&
+                (!result.dialogQA.accessible ||
+                  !result.dialogQA.equalProminence)) ||
               result.violations.length > 0 ||
               result.proxyIndicators.length > 0,
           ) ||
@@ -509,6 +552,9 @@ export async function audit(target, options = {}) {
       mode: inventory ? "inventory" : "audit",
       pages,
       suggestions: {
+        proxyIndicators: unique(...rows.map((r) => r.proxyIndicators)),
+        sdkSignals: unique(...rows.map((r) => r.sdkSignals)),
+        ...(pages[0]?.font && { font: pages[0].font }),
         ...(pages[0]?.accent ? { accent: pages[0].accent } : {}),
         vendors: vendors
           .filter(({ name }) => matches.includes(name))

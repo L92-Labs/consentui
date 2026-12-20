@@ -744,11 +744,11 @@ body.night {
     .workspace:has(
       #settings:not([hidden]) #canvasPane:not(.fieldFocus, .expanded)
     ) {
-    grid-template-rows: 52px 44px minmax(0, 54%) minmax(0, 1fr) 44px;
+    grid-template-rows: 62px 48px minmax(0, 54%) minmax(0, 1fr) 46px;
   }
   #settings #canvasPane:not(.fieldFocus, .expanded) {
     display: grid;
-    grid-template-rows: 44px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   #settings #canvasPane:not(.fieldFocus, .expanded) #canvasStage {
     display: grid;
@@ -836,4 +836,180 @@ body.night {
     justify-content: center;
     align-items: center;
   }
+}
+/* Editor rhythm: one gutter per breakpoint, toolbar controls centered on one line. */
+#projectsView {
+  --studio-gutter: 22px;
+  --studio-gutter-end: 20px;
+}
+@media (max-width: 900px) {
+  #projectsView {
+    --studio-gutter: 14px;
+    --studio-gutter-end: 14px;
+  }
+}
+#settings .canvasBar button {
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+}
+#settings .canvasBar #browseLooks {
+  align-items: center;
+  justify-content: center;
+}
+#settings .canvasBar,
+#settings .canvasBar:is(*) {
+  padding-inline: var(--studio-gutter);
+}
+#projectsView .editor-main {
+  padding-inline: var(--studio-gutter-end);
+}
+#projectsView #publishBar {
+  padding-right: var(--studio-gutter-end);
+}
+@media (max-width: 900px) {
+  #projectsView #publishBar {
+    padding-inline: var(--studio-gutter);
+  }
+  #projectsView .pane {
+    padding-inline: var(--studio-gutter);
+  }
+  #settings #canvasStage,
+  #settings #canvasPane.expanded #canvasStage {
+    padding-inline: var(--studio-gutter);
+  }
+}
+/* Phone canvas: the stage scrolls, so a stacked notice is never cut off inside the screen. */
+@media (max-width: 599px) {
+  #settings #canvasPane #canvasStage {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    grid-template-rows: minmax(min-content, 1fr) auto;
+  }
+  #settings #canvasPane #gScreen {
+    grid-template-rows: 36px minmax(min-content, 1fr);
+  }
+  #settings #canvasPane #gScreen:has(#siteControls[hidden]) {
+    grid-template-rows: minmax(min-content, 1fr);
+  }
+  #settings #canvasPane #gNotice {
+    max-height: none;
+    overflow: visible;
+  }
+}
+/* Phone toolbar: actions on one row, the device switch on a full-width row under it. */
+@media (max-width: 599px) {
+  #projectsView .workspace:has(#settings:not([hidden])) {
+    grid-template-rows: 62px 48px auto minmax(0, 1fr) 46px;
+  }
+  #settings .canvasBar {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 48px;
+    padding-block: 6px;
+    box-sizing: border-box;
+  }
+  #settings .canvasBar :is(#browseLooks, #b17Inline, #canvasToggle) {
+    flex: none;
+    min-height: 36px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  #settings .canvasBar #canvasToggle {
+    margin-left: auto;
+  }
+  #settings .canvasBar #preview {
+    flex: none;
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  #settings #deviceButtons {
+    order: 10;
+    flex: 1 0 100%;
+    margin: 0;
+  }
+  #settings #deviceButtons button {
+    flex: 1;
+    min-height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+/* Device sizes only apply to a visible canvas. */
+@media (max-width: 599px) and (max-height: 754px) {
+  #settings #canvasPane:not(.expanded) #deviceButtons {
+    display: none;
+  }
+}
+@media (max-width: 599px) and (min-height: 755px) {
+  #settings #canvasPane.fieldFocus:not(.expanded) #deviceButtons {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  #settings .canvasBar {
+    gap: 4px;
+  }
+  #settings .canvasBar :is(#browseLooks, #b17Inline, #canvasToggle) {
+    padding-inline: 6px;
+  }
+}
+
+/* Keep publishing controls outside the tablet canvas controls. */
+@media (min-width: 600px) and (max-width: 900px) {
+  #projectsView #settings #publishBar { padding-left: 342px; gap: 5px; }
+  #settings .canvasBar #b17Inline { padding-inline: 6px }
+  #projectsView #publishBar #saveState { min-width: 0; line-height: 1.15; }
+}
+@media (max-width: 760px), (min-width: 901px) and (max-width: 1160px) {
+  #settings #publishBar #b17Autosave {
+    font-size: 0 !important;
+    padding-inline: 6px;
+    min-width: 40px;
+    min-height: 36px;
+    gap: 0;
+  }
+  #settings #publishBar #b17SaveNote:not(:empty) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+}
+@media (max-width: 599px) {
+  #projectsView #settings #publishBar { gap: 4px; padding-inline: var(--studio-gutter) }
+  #projectsView #settings #publishBar button { padding-inline: 6px; white-space: nowrap }
+  #settings #canvasPane.expanded { grid-template-rows: max-content minmax(0,1fr); grid-template-columns: minmax(0,1fr) }
+  #settings #canvasPane.expanded #canvasStage { min-height: 0; align-self: stretch; }
+}
+/* Panes own their screen-reader text, so it scrolls and clips with them. */
+#projectsView .pane {
+  position: relative;
+}
+#projectsView #publishBar button {
+  white-space: nowrap;
+}
+/* Compact status leaves room for the draft controls. */
+@media (min-width: 600px) and (max-width: 760px) {
+  #projectsView #publishBar #saveState {
+    position: static;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #projectsView #publishBar #shortState {display:block;font-size:11px;font-weight:600}
+}
+@media (max-width: 359px), (min-width: 600px) and (max-width: 690px) {
+  #projectsView #settings #publishBar {gap:3px;padding-right:8px}
+  #projectsView #settings #publishBar button {font-size:11px;padding-inline:4px; min-height:36px}
+  #projectsView #settings #publishBar #historyLink {width:30px;min-width:30px}
+  #projectsView #settings #publishBar #b17Autosave {min-width:36px}
+}
+@media (min-width: 600px) and (max-width: 690px) {
+  #projectsView #settings #publishBar {padding-left:326px}
+  #projectsView #settings #publishBar #saveState {font-size:11px;overflow-wrap:anywhere}
+  #projectsView #settings .canvasBar {padding-right:4px}
 }

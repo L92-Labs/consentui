@@ -1,0 +1,254 @@
+/* Visual builder 2.0 (ConsentUI 1.7). Orselle tokens from studio.css. */
+.b17-sr {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.b17-hidden {
+  visibility: hidden;
+}
+
+/* Canvas bar: "Edit text" toggle */
+.builder-tools .b17-toggle[aria-pressed="true"],
+.b17-switch[aria-checked="true"] {
+  background: var(--accept-wash, #fce9e2);
+  border-color: var(--accept, #c92e15);
+  color: var(--forest, #70200f);
+}
+#gScreen.b17-text-mode
+  #gNotice
+  :is([data-edit="copyTitle"], [data-edit="copyIntro"]) {
+  cursor: text;
+  outline: 1px dashed var(--accept, #c92e15);
+  outline-offset: 2px;
+}
+
+/* Inline overlay sits on the block it edits, inheriting the notice type. */
+#gNotice .b17-inline {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: inherit;
+  outline: 2px solid var(--accept, #c92e15);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px
+    color-mix(in srgb, var(--accept, #c92e15) 14%, transparent);
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+
+
+/* Snap handle and guides */
+/* Absolute: the replica keeps the published notice geometry. */
+#gNotice .b17-move {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 12px;
+  translate: -50% 0;
+  border-radius: 999px;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#gNotice .b17-move svg {
+  fill: currentColor;
+}
+#gNotice .b17-move:hover,
+#gNotice .b17-move:focus-visible {
+  color: currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline: 2px solid #329771;
+  outline-offset: 1px;
+}
+#gNotice.b17-dragging {
+  cursor: grabbing;
+  opacity: 0.92;
+  box-shadow: 0 18px 48px #0004 !important;
+  transition: none;
+}
+#gNotice.b17-dragging .b17-move {
+  cursor: grabbing;
+}
+.b17-guides {
+  position: absolute;
+  inset: 8px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  pointer-events: none;
+}
+.b17-guides[hidden] {
+  display: none;
+}
+.b17-guides i {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding-bottom: 6px;
+  border: 1.5px dashed
+    color-mix(in srgb, var(--sheet, #fffefa) 70%, transparent);
+  border-radius: var(--radius, 6px);
+  font: 600 11px/1 var(--sans, system-ui);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sheet, #fffefa);
+  text-shadow: 0 1px 2px #0008;
+  background: #1d1c1914;
+}
+.b17-guides i.on {
+  border-style: solid;
+  border-color: var(--accept, #c92e15);
+  background: color-mix(in srgb, var(--accept, #c92e15) 16%, transparent);
+}
+.land:has(> .b17-guides) {
+  position: relative;
+}
+
+/* Recovery bar */
+.b17-recover {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 22px 8px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--rule, #d5d2cc);
+  border-left: 3px solid var(--accept, #c92e15);
+  border-radius: var(--radius, 6px);
+  background: var(--sheet-2, #faf9f5);
+  color: var(--ink, #1d1c19);
+  font: 400 13px/1.4 var(--sans, system-ui);
+}
+.b17-recover[hidden] {
+  display: none;
+}
+.b17-recover p {
+  margin: 0 auto 0 0;
+  min-width: min(100%, 220px);
+  flex: 1;
+}
+.b17-recover button {
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.b17-recover .b17-primary {
+  background: var(--ink, #1d1c19);
+  border-color: var(--ink, #1d1c19);
+  color: var(--sheet, #fffefa);
+}
+
+/* Publish bar: autosave switch */
+.b17-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.b17-switch::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--rule, #d5d2cc)
+    radial-gradient(
+      circle 5px at 7px 50%,
+      var(--sheet, #fffefa) 98%,
+      transparent
+    )
+    no-repeat;
+  transition: background-position 0.15s ease-out;
+}
+.b17-switch[aria-checked="true"]::before {
+  background-color: var(--accept, #c92e15);
+  background-position: 10px 0;
+}
+.b17-switch[hidden] {
+  display: none;
+}
+.b17-note {
+  color: var(--ink-3, #66635f);
+  font: 400 12px/1.3 var(--sans, system-ui);
+  font-variant-numeric: tabular-nums;
+  max-width: 22ch;
+}
+.b17-note:empty {
+  display: none;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .b17-note {
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* Mobile: compact switch, keep 44px touch targets on canvas controls */
+@media (max-width: 599px) {
+  /* Phone: switch only; the name stays for assistive tech and the title tooltip. */
+  .b17-switch {
+    gap: 0;
+    min-width: 40px;
+    justify-content: center;
+  }
+  .b17-switch .b17-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .b17-switch::before {
+    width: 26px;
+    height: 16px;
+  }
+  .b17-note {
+    display: none;
+  }
+  .b17-recover {
+    margin: 0 12px 8px;
+  }
+  #gNotice .b17-move {
+    width: 56px;
+    height: 14px;
+  }
+  /* 44px touch target without moving the notice content. */
+  #gNotice .b17-move::after {
+    content: "";
+    position: absolute;
+    inset: -24px -4px -6px;
+  }
+  #gScreen.b17-text-mode #gNotice .b17-move::after {
+    inset: -6px -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b17-switch::before {
+    transition: none;
+  }
+}

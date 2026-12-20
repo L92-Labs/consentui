@@ -66,6 +66,7 @@ function draw() {
 cards(document.querySelector(".look-list"), (item) => {
   look = item;
   draw();
+  if(matchMedia("(max-width: 599px)").matches) stage.scrollIntoView({block:"nearest"});
 });
 $("language").onchange = draw;
 $("size").onchange = resize;

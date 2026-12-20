@@ -1,3 +1,5 @@
+import { translations } from "./index.js";
+
 const token = location.hash.slice(1);
 history.replaceState(null, "", location.pathname);
 const content = document.querySelector("#content"),
@@ -8,12 +10,12 @@ function add(tag, text, parent = content) {
   parent.append(el);
   return el;
 }
-async function request(action = "", review_id) {
+async function request(action = "", review_id, entry) {
   const response = await fetch("/api/portal" + action, {
     method: "POST",
     credentials: "omit",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, review_id }),
+    body: JSON.stringify({ token, review_id, ...entry }),
   });
   if (!response.ok) throw Error();
   return response.json();
@@ -26,6 +28,98 @@ function details(values) {
   }
 }
 const date = (t) => new Date(t).toISOString().slice(0, 10);
+function preview(site) {
+  const lang = site.locale === "auto" ? "en" : site.locale;
+  const copy = {
+    ...(translations[lang] || translations.en),
+    ...site.copy?.[lang],
+  };
+  const card = add("article", "");
+  card.className = "proposal-preview";
+  card.lang = lang;
+  card.dir = "auto";
+  card.classList.toggle("dark", site.theme === "dark");
+  for (const key of site.brand?.order || ["heading", "message", "policy"]) {
+    if (key === "heading") add("strong", copy.title, card);
+    if (key === "message") add("p", copy.intro + " " + site.vendors, card);
+    if (key === "policy") add("p", copy.policy + " · " + site.privacyUrl, card);
+  }
+  add("small", site.purposes.map((p) => copy[p]).join(" · "), card);
+  const actions = add("div", "", card);
+  const order =
+    site.brand?.layout === "concierge"
+      ? ["reject", "edit", "accept"]
+      : ["reject", "accept", "edit"];
+  for (const key of order) add("span", copy[key] || key, actions);
+  add(
+    "small",
+    "Default notice · " + lang + " · " + site.theme + " · " + site.position,
+  );
+}
+
+function comments(data) {
+  const area = add("section", "");
+  area.className = "portal-feedback";
+  add("h2", "Proposal feedback", area);
+  add(
+    "small",
+    "Proposal " +
+      data.review_id +
+      " · Comments are shared with the sender, workspace owner and anyone with this link.",
+    area,
+  );
+  const history = add("ol", "", area);
+  function show(entry) {
+    const item = add("li", "", history);
+    add(
+      "small",
+      entry.section + " · " + new Date(entry.created).toLocaleString(),
+      item,
+    );
+    add("p", entry.message, item);
+  }
+  data.feedback.forEach(show);
+  const fields = add("div", "", area);
+  const section = add("select", "", add("label", "Comment on", fields));
+  for (const name of [
+    "Notice",
+    "Purposes",
+    "Vendors",
+    "Privacy policy",
+    "Regional rules",
+  ])
+    section.add(new Option(name, name));
+  const message = add("textarea", "", add("label", "Feedback", fields));
+  message.rows = 3;
+  message.maxLength = 1000;
+  const send = add("button", "Send feedback", fields);
+  const note = add("p", "", fields);
+  note.role = "status";
+  send.onclick = async () => {
+    if (!message.value.trim()) {
+      note.textContent = "Enter a comment first.";
+      message.focus();
+      return;
+    }
+    fields.inert = true;
+    try {
+      const entry = await request("/feedback", data.review_id, {
+        section: section.value,
+        message: message.value,
+      });
+      show(entry);
+      message.value = "";
+      note.textContent = "Feedback saved. Sign-off is separate.";
+    } catch {
+      note.textContent =
+        "Feedback unavailable. Check the current proposal with the sender. Each link allows 50 comments.";
+    } finally {
+      fields.inert = false;
+    }
+  };
+  return fields;
+}
+
 try {
   const data = await request();
   document.querySelector("#brand").textContent = data.brand;
@@ -39,6 +133,7 @@ try {
   );
   if (review) {
     add("h2", "Proposed notice");
+    preview(site);
     details({
       Environment: site.environment,
       "Optional purposes": site.purposes.join(", "),
@@ -47,6 +142,7 @@ try {
       "Consent lifetime": site.expiresInDays + " days",
       "Regional rules": site.rules.length,
     });
+    const feedback = comments(data);
     const full = add("details", "");
     full.open = true;
     add("summary", "Full proposed configuration", full);
@@ -61,6 +157,7 @@ try {
       try {
         await request("/approve", data.review_id);
         button.remove();
+        feedback.remove();
         status.textContent = "Approval recorded. The live notice is unchanged.";
       } catch {
         status.textContent =
@@ -79,7 +176,7 @@ try {
       "p",
       "Includes repeat decisions for the current notice revision. Opt-in means at least one optional purpose.",
     );
-    add("button", "Print report").onclick = () => window.print();
+    add("button", "Print report or save PDF").onclick = () => window.print();
   }
   content.hidden = false;
   status.textContent =

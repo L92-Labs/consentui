@@ -15,6 +15,9 @@
   <link rel="stylesheet" href="/insights.css" />
   <link rel="stylesheet" href="/builder.css" />
 <link rel="stylesheet" href="/studio.css" />
+  <link rel="stylesheet" href="/agency-tools.css" />
+  <link rel="stylesheet" href="/builder-plus.css" />
+  <link rel="stylesheet" href="/international.css" />
 <body>
   <script src="/theme.js"></script>
     <script src="/identity.js" defer></script>
@@ -343,6 +346,10 @@
                     <option>bar</option><option>modal</option><option>drawer</option><option>concierge</option><option>ribbon</option><option>compact</option>
                   </select></label>
                   <label>Spacing<select id="spacing"><option>compact</option><option selected>regular</option><option>airy</option></select></label>
+                  <label>Text size<select id="fontSize"><option value="">Template default</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option></select></label>
+                  <label>Border<select id="border"><option value="">Template default</option><option value="0">None</option><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option></select></label>
+                  <label>Privacy button<select id="launcher"><option value="">Follow notice</option><option value="left">Bottom left</option><option value="center">Bottom center</option><option value="right">Bottom right</option></select></label>
+                  <label>Privacy center<select id="centerStyle"><option value="">Default</option><option value="branded">Match notice</option><option value="plain">Unboxed</option></select></label>
                   <label>Shadow<select id="shadow"><option>none</option><option selected>soft</option><option>deep</option>
                   </select></label
                 >
@@ -477,7 +484,11 @@
                 daily cleanup.
               </p>
               <div id="templates" class="starter">
-                <h3>Start faster</h3>
+                <h3>Guided setup</h3>
+                <p class="hint">1. Enter a site origin above. Prepare an editable design, then review your privacy URL.</p>
+                <label>Starting design<select id="starterLook"></select></label>
+                <button type="button" id="prepareSite">Prepare from domain</button>
+                <p class="hint">2. Choose services or import a scan from a site you control. Verify each suggestion before applying it.</p>
                 <label
                   >Start with a template<select id="template">
                     <option value="">Choose your own settings</option>
@@ -491,19 +502,19 @@
                   and connect your services during installation.
                 </p>
                 <label class="file"
-                  >Import scanner report or Cookiebot/OneTrust cookie JSON (enter
+                  >Import scan or cookie inventory (JSON or CSV, enter
                   origin first)<input
                     id="scanner"
                     type="file"
-                    accept=".json,application/json"
+                    accept=".json,application/json,.csv,text/csv"
                 /></label>
                 <p class="hint">
                   Run
-                  <code
-                    >npx consentui init --site https://your-site.example/ --output review.json</code
+                  <code id="starterCommand"
+                    >node tools/cli.mjs init --site https://your-site.example/ --output review.json</code
                   >
-                  on a site you control. Review detected vendors before applying
-                  them. Report files stay in this tab.
+                  from your built ConsentUI checkout. Files stay in this tab.</p>
+                <p class="hint">3. Verify the disclosure, purposes, languages and placement in Preview before creating the project.
                 </p>
                 </div>
               <button type="button" id="discover" hidden>Scan saved site for vendors and style</button>

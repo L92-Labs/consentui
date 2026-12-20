@@ -1,0 +1,127 @@
+.tcf-dialog,
+.tcf-open {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #153a30;
+  background: #fff;
+  border: 1px solid #bdd0c8;
+  border-radius: 18px;
+}
+.tcf-dialog {
+  padding: 0;
+  width: min(620px, 94vw);
+  max-height: 92dvh;
+  box-shadow: 0 15px 55px #001a1633;
+}
+.tcf-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.tcf-dialog::backdrop {
+  background: #081f1ab3;
+}
+.tcf-dialog > div:first-child {
+  overflow: auto;
+  padding: clamp(16px, 4vw, 28px);
+  overscroll-behavior: contain;
+}
+.tcf-dialog :is(h2, h3, h4, p) {
+  margin: 0 0 12px;
+  color: inherit;
+}
+.tcf-dialog h2 {
+  font:
+    normal 32px/1.1 Georgia,
+    serif;
+}
+.tcf-dialog :is(h3, h4) {
+  margin-top: 22px;
+}
+.tcf-dialog small,
+.tcf-dialog a {
+  display: block;
+  color: inherit;
+  margin-bottom: 10px;
+}
+.tcf-dialog label {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  align-items: center;
+  cursor: pointer;
+}
+.tcf-dialog input {
+  appearance: auto;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: #165c46;
+}
+.tcf-dialog .tcf-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 14px;
+  border-top: 1px solid #91ac9f;
+}
+.tcf-dialog button,
+.tcf-open {
+  cursor: pointer;
+  min-height: 44px;
+  font:
+    600 14px/1.35 system-ui,
+    sans-serif;
+  background: #165c46;
+  color: white;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+}
+.tcf-open {
+  position: fixed;
+  inset: auto auto 16px 16px;
+  z-index: 1000;
+}
+.tcf-dialog :focus-visible,
+.tcf-open:focus-visible {
+  outline: 3px solid #cf7620;
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .tcf-dialog .tcf-actions {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 10px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .tcf-dialog {
+    background: #15241f;
+    color: #effbf5;
+  }
+  .tcf-dialog button,
+  .tcf-open {
+    background: #a5e4c8;
+    color: #11281e;
+  }
+}
+.tcf-dialog small,
+.tcf-dialog summary {
+  font:
+    normal 14px/1.5 system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.tcf-dialog summary {
+  cursor: pointer;
+  min-height: 36px;
+  text-decoration: underline;
+}
+.tcf-dialog details {
+  margin: 0 0 10px 34px;
+}
+.tcf-dialog h4 {
+  font-size: 17px;
+}

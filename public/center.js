@@ -35,6 +35,24 @@ export function center(project, instance, notice, tags) {
     const panel = node("div", "");
     panel.className = "cu-center";
     panel.dataset.theme = notice.theme || "auto";
+    const b = notice.brand;
+    if (b?.centerStyle === "plain") {
+      panel.style.padding = "0";
+      panel.style.borderRadius = "0";
+    } else if (b?.centerStyle === "branded") {
+      panel.style.borderRadius = b.radius + "px";
+      panel.style.fontFamily = {
+        serif: "Georgia,serif",
+        system: "system-ui,sans-serif",
+        mono: "monospace",
+      }[b.font];
+      if (b.fontSize) panel.style.fontSize = b.fontSize + "px";
+      if (b.surface && b.ink) {
+        for (const prop of ["ink", "muted", "accent"])
+          panel.style.setProperty("--center-" + prop, b.ink);
+        panel.style.setProperty("--center-bg", b.surface);
+      }
+    }
     const summary = node("div", "");
     summary.className = "cu-center-summary";
     const description = node("div", "");

@@ -2,7 +2,6 @@
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 #insightsBody :is(section, details, h3, label) {
   margin-block: 1rem;

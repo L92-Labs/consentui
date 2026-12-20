@@ -1,0 +1,51 @@
+name: Release readiness
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+  schedule:
+    - cron: "11,41 * * * *"
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node tools/restore-drill.mjs
+      - run: node tools/release-sdk.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consentui-cdn
+          path: .wrangler/releases/
+          if-no-files-found: error
+          retention-days: 14
+  monitor:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.CONSENTUI_BASE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Probe deployed SDK and readiness
+        env:
+          CONSENTUI_BASE: ${{ vars.CONSENTUI_BASE }}
+          CONSENTUI_EXPECT_VERSION: ${{ vars.CONSENTUI_EXPECT_VERSION }}
+          CONSENTUI_RELEASE_WEBHOOK: ${{ secrets.CONSENTUI_RELEASE_WEBHOOK }}
+        run: node tools/release-health.mjs

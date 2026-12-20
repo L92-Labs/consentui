@@ -1,0 +1,47 @@
+#translationReview,
+.regulatory-links,
+.geo-grid [aria-live] {
+  overflow-wrap: anywhere;
+}
+#translationReview {
+  white-space: pre-line;
+  unicode-bidi: plaintext;
+}
+#translationDraft :is(input, textarea),
+#copyTitle,
+#copyIntro {
+  text-align: start;
+}
+.notice-compare .compare-controls > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.notice-compare .compare-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.notice-compare .compare-controls input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+.notice-compare .compare-pair section {
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .notice-compare .compare-controls {
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  .notice-compare .compare-controls select {
+    flex-basis: 100%;
+  }
+}
+.notice-compare .compare-switches {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}

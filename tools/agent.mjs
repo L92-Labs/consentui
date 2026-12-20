@@ -1,7 +1,12 @@
 import { open, constants } from "node:fs/promises";
 
+import { randomUUID } from "node:crypto";
+import { validBrand } from "../dist/index.js";
+import { suggestConfiguration } from "./scan-evidence.mjs";
+
 const file = process.env.CONSENTUI_AGENT_FILE;
 const writable = process.env.CONSENTUI_AGENT_WRITE === "1";
+const canPropose = writable && process.env.CONSENTUI_AGENT_PROPOSE === "1";
 const fields = {
   revision: { type: "integer", minimum: 1 },
   updated: { type: ["integer", "null"] },
@@ -14,6 +19,29 @@ const fields = {
   },
   privacyUrl: { type: "string", format: "uri" },
 };
+const layouts = [
+  "panel",
+  "bar",
+  "modal",
+  "drawer",
+  "concierge",
+  "ribbon",
+  "compact",
+];
+const bilingual = {
+  en: {
+    title: "Your privacy choices",
+    intro:
+      "Choose which optional services can run. You can accept all, reject all or choose by purpose. Change your choices at any time in Privacy settings.",
+  },
+  fr: {
+    title: "Vos choix de confidentialité",
+    intro:
+      "Choisissez les services facultatifs à activer. Vous pouvez tout accepter, tout refuser ou choisir par finalité. Modifiez vos choix à tout moment dans les paramètres de confidentialité.",
+  },
+};
+// One plan per stdio session. Object identity ties it to this exact local scan.
+let plan;
 export const agentTools = !file
   ? []
   : [
@@ -42,11 +70,52 @@ export const agentTools = !file
         "verify_installation",
         "Check the current publication, signed opt-in and rejection evidence, and latest full monitor run.",
       ],
+      [
+        "plan_setup",
+        "Dry-run a bilingual notice, design and installation plan from the last scan for this project. Preserves existing translations. No writes.",
+        {
+          type: "object",
+          properties: { layout: { enum: layouts } },
+          additionalProperties: false,
+        },
+      ],
+      ...(canPropose
+        ? [
+            [
+              "submit_proposal",
+              "Explicitly request human approval of the exact reviewed draft. Requires a dedicated proposal grant and enabled project approvals. Never publishes.",
+              {
+                type: "object",
+                properties: {
+                  revision: fields.revision,
+                  updated: { type: "integer", minimum: 1 },
+                },
+                required: ["revision", "updated"],
+                additionalProperties: false,
+              },
+            ],
+          ]
+        : []),
       ...(writable
         ? [
             [
               "create_account",
               "Redeem an operator reservation once. Creates a workspace and a staging project with a placeholder notice.",
+            ],
+            [
+              "save_plan_draft",
+              "Save a reviewed plan as a draft with verified disclosures. Return owner handoff instructions. Does not request formal approval or publish.",
+              {
+                type: "object",
+                properties: {
+                  planId: { type: "string" },
+                  vendors: fields.vendors,
+                  privacyUrl: fields.privacyUrl,
+                  purposes: fields.purposes,
+                },
+                required: ["planId", "vendors", "privacyUrl", "purposes"],
+                additionalProperties: false,
+              },
             ],
             [
               "save_draft",
@@ -93,7 +162,7 @@ async function credentials() {
   }
 }
 
-export async function runAgent(name, args) {
+export async function runAgent(name, args, report) {
   const { base, site, project, token } = await credentials().catch(() => {
     throw Error("Check the private agent file and its permissions (0600)");
   });
@@ -241,7 +310,116 @@ export async function runAgent(name, args) {
   const updated = draft?.updated ?? null;
   if (name === "get_project")
     return { project, revision: current.revision, updated, config, draft };
-  if (!writable || name !== "save_draft") throw Error("Write disabled");
+  const source = draft?.config ?? config;
+  if (name === "plan_setup") {
+    plan = undefined;
+    if (!report?.coverage?.scanned || report.origin !== site)
+      throw Error(
+        "Run scan_website successfully for the configured project origin first.",
+      );
+    if (draft && draft.revision !== current.revision)
+      throw Error("Ask the owner to resolve the stale draft before planning.");
+    const suggestion = suggestConfiguration(report);
+    const brand = {
+      ...(source.brand ?? {
+        accent: suggestion.draft.accent ?? "#185449",
+        radius: 14,
+        font: "system",
+        layout: "panel",
+      }),
+    };
+    if (args.layout !== undefined) {
+      if (!layouts.includes(args.layout))
+        throw Error("Choose a supported layout.");
+      brand.layout = args.layout;
+    }
+    if (!validBrand(brand))
+      throw Error("Check the suggested design before continuing.");
+    const copy = Object.fromEntries(
+      Object.entries(bilingual).filter(([lang]) => !source.copy?.[lang]),
+    );
+    if (Object.keys(source.copy ?? {}).length + Object.keys(copy).length > 40)
+      throw Error("Review the translation limit with the owner.");
+    plan = {
+      planId: randomUUID(),
+      base,
+      project,
+      site,
+      report,
+      revision: current.revision,
+      updated,
+      brand,
+      copy,
+    };
+    return {
+      dryRun: true,
+      planId: plan.planId,
+      site,
+      revision: current.revision,
+      updated,
+      suggested: {
+        purposes: [
+          ...new Set([...source.purposes, ...suggestion.draft.purposes]),
+        ],
+        observedVendors: suggestion.draft.vendors,
+        design: {
+          layout: brand.layout,
+          accent: brand.accent,
+          font: brand.font,
+          radius: brand.radius,
+        },
+        copy: bilingual,
+        addLocales: Object.keys(copy),
+        locale: source.locale,
+      },
+      review: suggestion.review,
+      next: writable
+        ? "Verify the full vendor disclosure, purposes and public privacy URL. Call save_plan_draft with the plan ID and reviewed values."
+        : "Share the suggestions with the owner for manual review.",
+      installation: [
+        "The owner reviews the draft, regional rules, translations and consent controls, then publishes.",
+        "Confirm the published revision in get_install. Add its script once and remove duplicate tracker loaders. Configure public service IDs in Install.",
+        "Run audit_consent on the authorized site, then verify_installation after monitoring. Review missing evidence with the owner.",
+      ],
+    };
+  }
+  if (canPropose && name === "submit_proposal") {
+    if (
+      !draft ||
+      draft.config.awaitingReview ||
+      !Number.isSafeInteger(args.updated) ||
+      args.updated !== updated ||
+      args.revision !== current.revision ||
+      draft.revision !== current.revision
+    )
+      throw Error(
+        "Review the current completed draft and supply its exact revision and updated timestamp.",
+      );
+    await request(root + "proposal", "POST", { updated });
+    return {
+      site,
+      project,
+      revision: current.revision,
+      updated,
+      state: "pending_owner_approval",
+      published: false,
+    };
+  }
+  const planned = name === "save_plan_draft";
+  if (!writable || (!planned && name !== "save_draft"))
+    throw Error("Write disabled");
+  if (planned) {
+    if (
+      !plan ||
+      args.planId !== plan.planId ||
+      plan.report !== report ||
+      plan.base !== base ||
+      plan.site !== site ||
+      plan.project !== project
+    )
+      throw Error("Run plan_setup again and review the current plan.");
+    args = { ...args, revision: plan.revision, updated: plan.updated };
+  }
   if (
     args.revision !== current.revision ||
     args.updated !== updated ||
@@ -257,9 +435,43 @@ export async function runAgent(name, args) {
     !Array.isArray(purposes)
   )
     throw Error("Supply disclosures and a same-site privacy URL.");
-  return request(root + "draft", "PUT", {
+  const patch = { vendors, purposes, privacyUrl };
+  if (planned) {
+    const url = new URL(privacyUrl);
+    if (
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !vendors.trim() ||
+      vendors.length > 800 ||
+      vendors.trim() === "Unreviewed setup. Replace before installation." ||
+      !purposes.length ||
+      new Set(purposes).size !== purposes.length ||
+      purposes.some((p) => !fields.purposes.items.enum.includes(p))
+    )
+      throw Error(
+        "Verify the full disclosure, purposes and a public privacy URL without credentials, query or fragment.",
+      );
+    patch.brand = plan.brand;
+    patch.copy = { ...source.copy, ...plan.copy };
+    plan = undefined;
+  }
+  const saved = await request(root + "draft", "PUT", {
     revision: current.revision,
     updated,
-    config: { ...(draft?.config ?? config), vendors, purposes, privacyUrl },
+    config: { ...source, ...patch },
   });
+  if (!planned) return saved;
+  return {
+    site,
+    project,
+    revision: current.revision,
+    updated: saved.updated,
+    state: "draft_saved",
+    published: false,
+    ownerAction:
+      "Open Projects → Drafts and previous versions → Load draft. Review disclosures, regional rules and both translations. Preview before requesting approval or publishing.",
+    approvalRequested: false,
+  };
 }

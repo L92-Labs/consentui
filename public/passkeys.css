@@ -34,7 +34,7 @@
 .pk-info small {
   display: block;
   color: var(--ink-2);
-  font: 13px/1.6 system-ui;
+  font: 13px/1.6 var(--sans);
   margin-top: 5px;
 }
 .pk-current {

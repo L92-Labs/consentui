@@ -99,7 +99,45 @@ function report({ brand, client, color, logo, sites, start, now }) {
     "footer",
     "Current notice revisions only. Counts include repeat decisions. Opt-in means at least one optional purpose. Monitoring reflects the latest recorded scan, not a legal assessment.",
   );
-  return "<!doctype html>\n" + doc.documentElement.outerHTML;
+  return doc;
+}
+function printReport(doc) {
+  // A separate text-only report tree keeps dashboard controls and private links out of print.
+  if (
+    getComputedStyle(document.body)
+      .getPropertyValue("--agency-print-ready")
+      .trim() !== "1"
+  )
+    return false;
+  const page = document.createElement("section");
+  page.id = "agency-print";
+  page.style.setProperty(
+    "--accent",
+    doc.body.style.getPropertyValue("--accent"),
+  );
+  page.append(...doc.body.children);
+  const title = document.title;
+  document.title = doc.title;
+  document.body.classList.add("printing-agency");
+  document.body.append(page);
+  try {
+    window.print();
+    return true;
+  } finally {
+    page.remove();
+    document.body.classList.remove("printing-agency");
+    document.title = title;
+  }
+}
+function kitPicker(parent, kits, apply) {
+  if (!kits.length) return;
+  const picker = add(add(parent, "label", "Saved template"), "select");
+  picker.add(new Option("Choose a template", ""));
+  for (const kit of kits) picker.add(new Option(kit.name, kit.id));
+  picker.onchange = () => {
+    const kit = kits.find((k) => k.id === picker.value);
+    if (kit) apply(kit);
+  };
 }
 export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
   const panel = document.getElementById("agency");
@@ -215,38 +253,72 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
       );
       add(help, "code", me.id);
       const tools = add(root, "div");
-      workflows(tools, result.workspaces, api, valid);
+      const library = add(root, "div");
+      const filter = add(line, "select");
+      filter.setAttribute("aria-label", "Filter by folder");
+      filter.add(new Option("All folders", ""));
+      let state = { folders: [], clients: [], kits: [] };
+      function updateLibrary(next) {
+        state = next;
+        const previous = filter.value;
+        filter.replaceChildren(
+          new Option("All folders", ""),
+          new Option("Unfiled", "none"),
+        );
+        for (const f of state.folders) filter.add(new Option(f.name, f.id));
+        filter.value = [...filter.options].some((o) => o.value === previous)
+          ? previous
+          : "";
+        render(false);
+      }
+      filter.onchange = render;
+      workflows(tools, result.workspaces, api, valid, library, updateLibrary);
       const list = add(root, "div"),
         editor = add(root, "div");
-      function render() {
+      function render(reset = true) {
         list.replaceChildren();
-        editor.replaceChildren();
+        if (reset) editor.replaceChildren();
         const term = search.value.toLowerCase().trim();
-        for (const group of result.workspaces) {
-          if (
-            ![
-              group.label,
-              ...group.sites.flatMap((s) => [s.name, s.origin]),
-            ].some((v) => v.toLowerCase().includes(term))
-          )
-            continue;
-          const item = add(list, "article", null, "client-row"),
-            title = add(item, "div");
-          add(title, "b", group.label);
-          add(
-            title,
-            "small",
-            group.role +
-              " · " +
-              group.sites.length +
-              (group.sites.length === 1 ? " site" : " sites"),
-          );
-          add(item, "span", summary(group.sites, result.now).join(" · "));
-          const buttons = add(item, "div", null, "client-actions");
-          if (group.role !== "owner")
-            action(buttons, "Open", () => switchTo(group.id));
-          if (group.sites.length)
-            action(buttons, "Create report", () => compose(group));
+        const assigned = new Map(
+          state.clients.map((c) => [c.workspace, c.folder]),
+        );
+        for (const folder of [
+          ...state.folders,
+          { id: "none", name: "Unfiled" },
+        ]) {
+          if (filter.value && filter.value !== folder.id) continue;
+          let heading = false;
+          for (const group of result.workspaces) {
+            if ((assigned.get(group.id) || "none") !== folder.id) continue;
+            if (
+              ![
+                group.label,
+                ...group.sites.flatMap((s) => [s.name, s.origin]),
+              ].some((v) => v.toLowerCase().includes(term))
+            )
+              continue;
+            if (!heading && state.folders.length) {
+              add(list, "h3", folder.name, "agency-folder");
+              heading = true;
+            }
+            const item = add(list, "article", null, "client-row"),
+              title = add(item, "div");
+            add(title, "b", group.label);
+            add(
+              title,
+              "small",
+              group.role +
+                " · " +
+                group.sites.length +
+                (group.sites.length === 1 ? " site" : " sites"),
+            );
+            add(item, "span", summary(group.sites, result.now).join(" · "));
+            const buttons = add(item, "div", null, "client-actions");
+            if (group.role !== "owner")
+              action(buttons, "Open", () => switchTo(group.id));
+            if (group.sites.length)
+              action(buttons, "Create report", () => compose(group));
+          }
         }
         if (!list.children.length)
           add(list, "p", "No matching clients or sites.");
@@ -272,6 +344,11 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
           color = input("Accent", "#176349", "color"),
           file = input("Logo · PNG or JPEG up to 256 KB", "", "file");
         file.accept = "image/png,image/jpeg";
+        kitPicker(fields, state.kits, (kit) => {
+          brand.value = kit.brand;
+          color.value = kit.color;
+          preview();
+        });
         const pick = add(add(fields, "label", "Sites in report"), "select");
         for (const s of group.sites)
           pick.add(new Option(s.name + " · " + s.origin, s.id));
@@ -335,7 +412,12 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
           note.style.borderLeft = "4px solid " + color.value;
         }
         const buttons = add(editor, "div", null, "client-actions");
-        const download = action(buttons, "Download HTML report", async () => {
+        const download = action(buttons, "Download HTML report", () =>
+          exportReport(false),
+        );
+        action(buttons, "Print or save PDF", () => exportReport(true));
+        async function exportReport(printOnly) {
+          if (download.disabled) return;
           if (!client.value.trim() || !brand.value.trim()) {
             note.textContent = "Enter a client and agency name.";
             return;
@@ -351,7 +433,7 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
             const sites = current?.sites.filter((s) => ids.has(s.id));
             if (!sites || sites.length !== ids.size || !sites.length)
               throw Error();
-            const html = report({
+            const doc = report({
               brand: brand.value.trim(),
               client: client.value.trim(),
               color: color.value,
@@ -360,6 +442,13 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
               start: fresh.start,
               now: fresh.now,
             });
+            if (printOnly) {
+              if (!printReport(doc))
+                note.textContent =
+                  "Print styles unavailable. Download the HTML report to print offline.";
+              return;
+            }
+            const html = "<!doctype html>\n" + doc.documentElement.outerHTML;
             const a = document.createElement("a");
             a.download = "consent-report-" + day(fresh.now) + ".html";
             a.href = URL.createObjectURL(
@@ -376,7 +465,7 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
             download.disabled = false;
             fields.inert = false;
           }
-        });
+        }
         download.className = "primary";
         action(buttons, "Cancel", () => editor.replaceChildren());
         fields.oninput = preview;
@@ -395,7 +484,7 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
   }
 }
 
-async function workflows(root, groups, api, valid) {
+async function workflows(root, groups, api, valid, library, updateLibrary) {
   const active = () => valid() && root.isConnected;
   const sites = groups
     .filter((g) => g.role !== "viewer")
@@ -453,6 +542,9 @@ async function workflows(root, groups, api, valid) {
     ["7", "7 days"],
     ["30", "30 days"],
   ]);
+  period.add(new Option("Monthly · calendar day", "monthly"));
+  const domain = field(fields, "Portal host", "", [["", "Default host"]]);
+  const templates = add(fields, "div");
   const email = field(fields, "Recipient email", "");
   email.type = "email";
   email.maxLength = 254;
@@ -469,6 +561,8 @@ async function workflows(root, groups, api, valid) {
     role.parentElement.hidden = !invite;
     days.parentElement.hidden = scheduled;
     period.parentElement.hidden = !scheduled;
+    domain.parentElement.hidden =
+      scheduled || invite || domain.options.length === 1;
     email.parentElement.hidden = !mail;
     create.disabled = scheduled && !mail;
     create.textContent = scheduled
@@ -523,7 +617,11 @@ async function workflows(root, groups, api, valid) {
         color: color.value,
         role: role.value,
         days: Number(days.value),
-        intervalDays: Number(period.value),
+        intervalDays:
+          period.value === "monthly" ? "monthly" : Number(period.value),
+        host: domain.parentElement.hidden
+          ? undefined
+          : domain.value || undefined,
         recipient,
       });
       if (!active()) return;
@@ -560,11 +658,251 @@ async function workflows(root, groups, api, valid) {
       update();
     }
   }
+  const folders = section("Client folders");
+  const kits = section("Brand kits and templates");
+  const history = section("Proposal history");
+  const hosts = section("Portal domain");
+  const result = add(library, "div");
+  result.role = "status";
+  async function change(path, values, success) {
+    if (root.inert) return;
+    root.inert = true;
+    result.textContent = "";
+    try {
+      const data = await api(
+        "agency/" + path,
+        values ? "POST" : "DELETE",
+        values,
+      );
+      if (!active()) return;
+      result.textContent =
+        typeof success === "function" ? success(data) : success;
+      await refresh();
+    } catch (e) {
+      result.textContent =
+        e.status === 409
+          ? "Already in use or changed. Refresh and check access."
+          : "Could not save. Check the fields and try again.";
+    } finally {
+      root.inert = false;
+    }
+  }
+  function draw(state) {
+    updateLibrary(state);
+    for (const box of [folders, kits, history, hosts])
+      box.replaceChildren(box.firstElementChild);
+    templates.replaceChildren();
+    kitPicker(templates, state.kits, (k) => {
+      brand.value = k.brand;
+      color.value = k.color;
+    });
+    templates.hidden = !state.kits.length;
+    draftKits?.(state.kits);
+    if (drafts) {
+      drafts.replaceChildren();
+      if (state.batches.length)
+        add(
+          drafts,
+          "p",
+          "Rollback removes only untouched drafts. Edited, submitted and published sites stay unchanged.",
+        );
+      for (const b of state.batches) {
+        const row = add(drafts, "div", null, "agency-links");
+        const desc = add(row, "div");
+        add(desc, "b", b.names);
+        add(
+          desc,
+          "small",
+          new Date(b.created).toLocaleString() +
+            " · " +
+            b.theme +
+            " · " +
+            b.position +
+            " · " +
+            b.remaining +
+            " of " +
+            b.total +
+            " untouched",
+        );
+        action(row, "Roll back drafts", () => {
+          if (confirm("Remove untouched drafts for " + b.names + "?"))
+            change(
+              "rollback",
+              { batch: b.id },
+              (data) => data.removed + " drafts removed.",
+            );
+        });
+      }
+    }
+    const row = add(folders, "div", null, "client-fields");
+    const name = field(row, "New folder", "");
+    action(row, "Create folder", () =>
+      change("folders", { name: name.value }, "Folder created."),
+    );
+    if (state.folders.length) {
+      const placement = add(folders, "div", null, "client-fields");
+      const group = field(
+        placement,
+        "Client workspace",
+        groups[0].id,
+        groups.map((g) => [g.id, g.label]),
+      );
+      const folder = field(placement, "Move to", "", [
+        ["", "Unfiled"],
+        ...state.folders.map((f) => [f.id, f.name]),
+      ]);
+      group.onchange = () => {
+        folder.value =
+          state.clients.find((c) => c.workspace === group.value)?.folder || "";
+      };
+      group.onchange();
+      action(placement, "Move client", () =>
+        change(
+          "clients",
+          { workspace: group.value, folder: folder.value || null },
+          "Client moved.",
+        ),
+      );
+      for (const f of state.folders) {
+        const line = add(folders, "div", null, "agency-links");
+        add(
+          line,
+          "b",
+          f.name +
+            " · " +
+            state.clients.filter((c) => c.folder === f.id).length,
+        );
+        action(line, "Remove folder", () => {
+          if (confirm("Remove " + f.name + " and move its clients to Unfiled?"))
+            change("folders/" + f.id, null, "Folder removed.");
+        });
+      }
+    }
+    add(
+      kits,
+      "p",
+      "Reuse the name and color in reports and private links. Apply the theme and position to bulk drafts.",
+    );
+    const fields = add(kits, "div", null, "client-fields");
+    const title = field(fields, "Template name", "");
+    const studio = field(fields, "Brand name", "");
+    const accent = field(fields, "Template accent", "#176349");
+    accent.type = "color";
+    const theme = field(
+      fields,
+      "Template theme",
+      "auto",
+      ["auto", "light", "dark"].map((v) => [v, v]),
+    );
+    const position = field(
+      fields,
+      "Template position",
+      "left",
+      ["left", "center", "right"].map((v) => [v, v]),
+    );
+    action(fields, "Save template", () =>
+      change(
+        "kits",
+        {
+          name: title.value,
+          brand: studio.value,
+          color: accent.value,
+          theme: theme.value,
+          position: position.value,
+        },
+        "Template saved.",
+      ),
+    );
+    for (const k of state.kits) {
+      const line = add(kits, "div", null, "agency-links");
+      const desc = add(line, "div");
+      add(desc, "b", k.name + " · " + k.brand);
+      add(desc, "small", [k.color, k.theme, k.position].join(" · "));
+      action(line, "Delete template", () => {
+        if (confirm("Delete " + k.name + "?"))
+          change("kits/" + k.id, null, "Template deleted.");
+      });
+    }
+    add(
+      history,
+      "p",
+      state.feedback.length
+        ? "Latest 100 comments and sign-offs. The owner publishes separately."
+        : "No comments or sign-offs yet.",
+    );
+    for (const entry of state.feedback) {
+      const row = add(history, "article", null, "agency-entry");
+      add(row, "b", entry.client + " · " + entry.site + " · " + entry.section);
+      add(
+        row,
+        "small",
+        (entry.current ? "Current" : "Past") +
+          " · r" +
+          entry.revision +
+          " · " +
+          new Date(entry.created).toLocaleString(),
+      );
+      add(row, "small", "Proposal " + entry.review_id);
+      add(row, "p", entry.message);
+    }
+    const current = domain.value;
+    domain.replaceChildren(new Option("Default host", ""));
+    if (state.domain) {
+      const { host, verified, challenge } = state.domain;
+      add(
+        hosts,
+        "p",
+        host + (verified ? " · Verified" : " · Pending verification"),
+      );
+      if (verified) {
+        domain.add(new Option(host, host));
+        if (current === host) domain.value = current;
+        add(
+          hosts,
+          "p",
+          "Select this host when creating private reports or review links.",
+        );
+      } else {
+        add(
+          hosts,
+          "p",
+          "Create this DNS TXT record. Ask your operator to verify it and configure HTTPS, then refresh.",
+        );
+        add(hosts, "code", "_consentui." + host + " TXT " + challenge);
+      }
+      action(hosts, "Remove domain", () => {
+        if (
+          confirm(
+            "Remove this host from new links? Revoke existing links separately.",
+          )
+        )
+          change("domain", null, "Domain removed.");
+      });
+    } else {
+      add(
+        hosts,
+        "p",
+        "Use a dedicated hostname. A verified DNS record and operator setup are required.",
+      );
+      const row = add(hosts, "div", null, "client-fields");
+      const host = field(row, "Custom hostname", "");
+      host.maxLength = 253;
+      host.placeholder = "portal.example.com";
+      action(row, "Get TXT record", () =>
+        change(
+          "domain",
+          { host: host.value.toLowerCase().trim() },
+          "DNS instructions ready.",
+        ),
+      );
+    }
+  }
   async function refresh() {
     try {
       const state = await api("agency");
       if (!active()) return;
       mail = state.mail;
+      draw(state);
       update();
       manage.replaceChildren(manage.firstElementChild);
       if (!state.links.length) add(manage, "p", "No links or deliveries yet.");
@@ -587,10 +925,12 @@ async function workflows(root, groups, api, valid) {
                 " " +
                 new Date(item.used).toLocaleString()
               : item.due
-                ? "Every " +
-                  item.interval_days +
-                  " days · next " +
-                  day(item.due)
+                ? (item.interval_days
+                    ? "Every " + item.interval_days + " days"
+                    : "Monthly") +
+                  (item.attempt ? " · attempt " + item.attempt : "") +
+                  " · next " +
+                  new Date(item.due).toLocaleString()
                 : "Expires " + day(item.expires),
           ]
             .filter(Boolean)
@@ -619,6 +959,7 @@ async function workflows(root, groups, api, valid) {
         add(manage, "p", "Unable to load links. Refresh and retry.");
     }
   }
+  let draftKits, drafts;
   if (sites.length) {
     const bulk = section("Bulk drafts");
     add(
@@ -639,6 +980,15 @@ async function workflows(root, groups, api, valid) {
       "left",
       ["left", "center", "right"].map((v) => [v, v]),
     );
+    const preset = add(options, "div");
+    draftKits = (kits) => {
+      preset.hidden = !kits.length;
+      preset.replaceChildren();
+      kitPicker(preset, kits, (k) => {
+        theme.value = k.theme;
+        position.value = k.position;
+      });
+    };
     const boxes = sites.map((s) => {
       const label = add(bulk, "label", null, "agency-check"),
         box = add(label, "input");
@@ -665,6 +1015,7 @@ async function workflows(root, groups, api, valid) {
           position: position.value,
         });
         note.textContent = created + " drafts saved. Open each site to review.";
+        await refresh();
       } catch (e) {
         note.textContent =
           e.status === 409
@@ -674,6 +1025,7 @@ async function workflows(root, groups, api, valid) {
         apply.disabled = false;
       }
     });
+    drafts = add(bulk, "div");
   }
   await refresh();
 }

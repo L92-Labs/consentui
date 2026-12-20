@@ -21,12 +21,17 @@ export function studio(changed) {
  <p>Use this browser’s on-device translator. The first use may download a language pack. Review the draft before applying it.</p>
  <label>Translate into<select id="translateTo"></select></label>
  <button id="translate" type="button">Generate translation</button>
+ <button id="manualTranslation" type="button">Draft manually</button>
  <p id="translationReview" role="status"></p>
+ <div id="translationDraft" hidden>
+ <label>Suggested heading<input id="draftTitle" maxlength="120"></label>
+ <label>Suggested introduction<textarea id="draftIntro" maxlength="500"></textarea></label>
+ <p>Check meaning, names and links with a fluent reviewer. Apply only after review. Use Compare to check languages and layout.</p></div>
  <button id="applyTranslation" type="button" hidden>Apply to editor</button></details>
  <h3 class="sub-h">Decision reports</h3>
  <label class="check"><input id="reportCountry" type="checkbox"><span>Include country code in receipts when available</span></label>
  <label class="check"><input id="reportDevice" type="checkbox"><span>Include viewport size group with each decision</span></label>
- <label class="check"><input id="reportFunnel" type="checkbox"><span>Count initial prompts and answers. Sends an anonymous count before consent. Review before enabling.</span></label>
+ <label class="check"><input id="reportFunnel" type="checkbox"><span>Count prompt displays and first answers, including refusals. A/B tests also count by layout. Sends anonymous counts before consent. Review before enabling.</span></label>
  <label class="check"><input id="experiment" type="checkbox"><span>Randomize panel and bar layout with equal choices</span></label>`;
   const services = ["ga4", "posthog", "gtm", "meta", "clarity", "plausible"];
   for (const id of services) {
@@ -43,10 +48,47 @@ export function studio(changed) {
   let generation = 0;
   function clearTranslation() {
     generation++;
-    $("applyTranslation").hidden = true;
+    $("translationDraft").hidden = $("applyTranslation").hidden = true;
+    $("applyTranslation").onclick = null;
     $("translationReview").textContent = "";
     $("translate").disabled = false;
   }
+  function direction(field, lang) {
+    field.lang = lang;
+    field.dir = ["ar", "he"].includes(lang) ? "rtl" : "ltr";
+  }
+  function review(result, target, seq) {
+    $("draftTitle").value = result.title;
+    $("draftIntro").value = result.intro;
+    for (const id of ["draftTitle", "draftIntro"]) direction($(id), target);
+    $("translationDraft").hidden = $("applyTranslation").hidden = false;
+    $("applyTranslation").onclick = () => {
+      if (generation !== seq) return;
+      const title = $("draftTitle").value.trim();
+      const intro = $("draftIntro").value.trim();
+      if (!title || !intro || title.length > 120 || intro.length > 500) {
+        $("translationReview").textContent = "Fill both fields within the character limits.";
+        return;
+      }
+      if (copy[target] && !confirm("Replace the existing custom translation?")) return;
+      copy[target] = { title, intro };
+      $("copyLang").value = target;
+      show();
+      changed();
+    };
+  }
+  $("manualTranslation").onclick = () => {
+    clearTranslation();
+    const target = $("translateTo").value;
+    if (target === $("copyLang").value) {
+      $("translationReview").textContent = "Choose a different target language.";
+      return;
+    }
+    $("translationReview").textContent = copy[target]
+      ? "Editing a copy of your target wording."
+      : "Starting from the default wording. Translate your custom text manually.";
+    review(copy[target] || translations[target], target, generation);
+  };
   $("translateTo").onchange = clearTranslation;
   $("translate").onclick = async () => {
     clearTranslation();
@@ -60,7 +102,7 @@ export function studio(changed) {
     }
     if (!globalThis.Translator?.create) {
       note.textContent =
-        "On-device translation is unavailable in this browser. Use the language selector to edit translations manually.";
+        "On-device translation is unavailable in this browser. Choose Draft manually.";
       return;
     }
     const title = $("copyTitle").value.trim(),
@@ -99,19 +141,7 @@ export function studio(changed) {
         result.title +
         "\n" +
         result.intro;
-      $("applyTranslation").hidden = false;
-      $("applyTranslation").onclick = () => {
-        if (
-          generation !== seq ||
-          (copy[targetLanguage] &&
-            !confirm("Replace the existing custom translation?"))
-        )
-          return;
-        copy[targetLanguage] = result;
-        $("copyLang").value = targetLanguage;
-        show();
-        changed();
-      };
+      review(result, targetLanguage, seq);
     } catch {
       if (seq === generation)
         note.textContent =
@@ -125,6 +155,7 @@ export function studio(changed) {
     clearTranslation();
     $("translateTo").value = $("copyLang").value === "en" ? "fr" : "en";
     const lang = $("copyLang").value;
+    for (const id of ["copyTitle", "copyIntro"]) direction($(id), lang);
     const v = copy[lang] || translations[lang];
     $("copyTitle").value = v.title;
     $("copyIntro").value = v.intro;

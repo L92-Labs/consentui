@@ -2,6 +2,10 @@ export type Brand = {
   accent: string;
   radius: number;
   width?: number;
+  fontSize?: number;
+  border?: number;
+  launcher?: "left" | "right" | "center";
+  centerStyle?: "branded" | "plain";
   margin?: number;
   surface?: string;
   ink?: string;
@@ -30,6 +34,14 @@ export function validBrand(b: Brand) {
     !!b &&
     typeof b.accent === "string" &&
     contrastWithWhite(b.accent) >= 4.5 &&
+    (b.fontSize === undefined ||
+      (Number.isInteger(b.fontSize) && b.fontSize >= 14 && b.fontSize <= 20)) &&
+    (b.border === undefined ||
+      (Number.isInteger(b.border) && b.border >= 0 && b.border <= 3)) &&
+    (b.launcher === undefined ||
+      ["left", "right", "center"].includes(b.launcher)) &&
+    (b.centerStyle === undefined ||
+      ["branded", "plain"].includes(b.centerStyle)) &&
     (b.width === undefined ||
       (Number.isInteger(b.width) && b.width >= 300 && b.width <= 760)) &&
     (b.margin === undefined ||

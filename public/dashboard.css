@@ -89,7 +89,6 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 15px/1.55 var(--sans);
-  font-feature-settings: "tnum" 1;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   caret-color: var(--accept);
@@ -120,7 +119,13 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.num {
+/* Schibsted's tnum also swaps , . : for figure-width glyphs: tabular figures
+   only where numbers line up, never on running prose. */
+.num,
+table,
+dd,
+output,
+time {
   font-variant-numeric: tabular-nums lining-nums;
 }
 .mono {
@@ -3797,3 +3802,107 @@ html:has(>body.night),body.night {
 }
 .mark{border-radius:8px;transform:rotate(-6deg)}
 h1{font-weight:650;letter-spacing:-.045em}
+
+/* ---------- Shell rhythm: one spacing scale for the topbar, welcome and
+   overview panels across phone, tablet and desktop. ---------- */
+@media (min-width: 901px) and (max-width: 1100px) {
+  /* Two-column hero: layer the receipt over the notice instead of
+     overflowing the narrow intro column. */
+  .sp-receipt {
+    left: auto;
+    right: 0;
+  }
+}
+@media (max-width: 900px) {
+  #welcome {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+    margin: 40px auto 32px;
+  }
+  #welcome .access {
+    width: 100%;
+    max-width: 560px;
+  }
+  .specimen {
+    margin-top: 36px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    padding-block: 9px;
+    min-height: 56px;
+  }
+  /* The nav row sits on the rule so its active underline meets it. */
+  .topbar:has(> #views:not([hidden])) {
+    padding-bottom: 0;
+  }
+  #views {
+    margin-top: 8px;
+  }
+  #welcome {
+    margin: 28px auto 24px;
+    gap: 28px;
+  }
+  .intro-cta {
+    gap: 14px 18px;
+  }
+}
+@media (max-width: 480px) {
+  #welcome {
+    margin: 28px auto 20px;
+    gap: 28px;
+  }
+  #welcome h1 {
+    margin-bottom: 16px;
+  }
+  #welcome .lede {
+    margin-bottom: 22px;
+  }
+  .intro-cta .hint {
+    max-width: 34ch;
+  }
+}
+
+/* Overview panels: one disclosure frame for insights, usage, clients and team. */
+#overviewView > .panel {
+  padding: 0 clamp(16px, 2.4vw, 24px);
+}
+#overviewView > .panel[open] {
+  padding-bottom: clamp(16px, 2.4vw, 24px);
+}
+#overviewView > .panel > summary {
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  padding-block: 14px;
+  margin: 0;
+  font-size: 15px;
+}
+#overviewView > .panel > summary:is(:hover, :focus-visible) {
+  color: var(--accept);
+}
+/* canvas.css hides the team panel chevron; every overview panel keeps one. */
+#overviewView > .panel > summary::before {
+  display: inline-block;
+}
+/* Nested disclosures: boxed, evenly spaced, 48px targets. Team sections stay
+   rule-divided (workspace.css). */
+#overviewView > .panel details:not(#accessPanel details, .fold) {
+  margin-block: 10px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+#overviewView > .panel details:not(#accessPanel details, .fold)[open] {
+  padding-bottom: 16px;
+}
+#overviewView > .panel details:not(#accessPanel details, .fold) > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-block: 12px;
+  margin: 0;
+}
+#overviewView > .panel details:not(#accessPanel details, .fold)[open] > summary {
+  margin-bottom: 6px;
+}

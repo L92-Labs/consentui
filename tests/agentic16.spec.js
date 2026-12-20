@@ -87,7 +87,7 @@ test("configured discovery yields an importable draft and a metadata-only report
         ["generate_client_report"],
       ]);
       const [hello, error, scan, patch, aggregate] = parse(out);
-      expect(hello.serverInfo.version).toBe("1.6.0");
+      expect(hello.serverInfo.version).toBe("1.7.0");
       expect(error.code).toBe(-32602);
       expect(scan.manualReview).toBe(true);
       expect(patch.draft).toEqual(report.onboarding.draft);

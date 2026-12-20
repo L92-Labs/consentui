@@ -46,3 +46,6 @@
 #clients .agency-box [hidden] {
   display: none;
 }
+#clients .client-tools {
+  margin-bottom: 14px;
+}

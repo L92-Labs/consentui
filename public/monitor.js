@@ -5,6 +5,36 @@ function node(tag, text, cls) {
   if (cls) element.className = cls;
   return element;
 }
+function downloadButton(revision, audits, label) {
+  const button = node("button", label);
+  button.type = "button";
+  button.onclick = () => {
+    const reports = audits.map(
+      ({ created, runner, state, checks, coverage, dialogQA, newVendors }) => ({
+        created,
+        runner,
+        state,
+        checks,
+        coverage,
+        dialogQA,
+        newVendors,
+      }),
+    );
+    const file = new Blob([JSON.stringify({ revision, reports }, null, 2)], {
+      type: "application/json",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download =
+      "consent-monitor-" +
+      (audits.length === 1 ? audits[0].created : "history") +
+      ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  };
+  return button;
+}
+
 export function renderChecks(data, project) {
   const date = (t) => new Date(t).toLocaleString();
   const latest = data.audits[0];
@@ -138,7 +168,10 @@ export function renderChecks(data, project) {
         ),
       );
     }
-    runs.append(week);
+    runs.append(
+      week,
+      downloadButton(project.revision, data.audits, "Download history (JSON)"),
+    );
   }
   for (const [index, report] of data.audits.entries()) {
     const { added, removed } = changes[index];
@@ -159,7 +192,20 @@ export function renderChecks(data, project) {
         "badge" + (report.state === "pass" && !added.length ? "" : " warn"),
       ),
     );
-    row.append(head);
+    row.append(
+      head,
+      downloadButton(project.revision, [report], "Download report (JSON)"),
+    );
+    if (report.dialogQA) {
+      const { checked, accessibilityFailures, prominenceFailures } =
+        report.dialogQA;
+      row.append(
+        node(
+          "p",
+          `Dialogs checked · ${checked} · Accessibility concerns · ${accessibilityFailures} · Equal prominence concerns · ${prominenceFailures}`,
+        ),
+      );
+    }
     if (report.newVendors?.length)
       row.append(
         node("p", "Outside vendor baseline · " + report.newVendors.join(", ")),

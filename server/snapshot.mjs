@@ -1,4 +1,4 @@
-import { vendors } from "../public/index.js";
+import { requestVendor } from "../public/signals.js";
 // The browser is isolated from dashboard cookies and credentials. Never return HTML.
 export async function snapshot({ origin, width, path, discover }, launch) {
   if (
@@ -29,13 +29,8 @@ export async function snapshot({ origin, width, path, discover }, launch) {
     page.on("request", (req) => {
       const url = new URL(req.url());
       if (discover && url.protocol === "https:") {
-        for (const vendor of vendors)
-          if (
-            vendor.domains.some(
-              (d) => url.hostname === d || url.hostname.endsWith("." + d),
-            )
-          )
-            found.add(vendor.name);
+        const name = requestVendor(url);
+        if (name) found.add(name);
       }
       const ok =
         url.protocol === "https:" &&

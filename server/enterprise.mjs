@@ -1,6 +1,6 @@
 const uuid = /^[a-f0-9-]{36}$/;
 const keyPattern = /^[a-f0-9]{64}$/;
-const scopes = ["config:read", "draft:write", "receipts:read"];
+const scopes = ["config:read", "draft:write", "receipts:read", "proposal"];
 const randomKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
     byte.toString(16).padStart(2, "0"),
@@ -8,11 +8,12 @@ const randomKey = () =>
 
 function scopedAccess(grant, path, method) {
   const match =
-    /^\/api\/projects\/([a-f0-9-]{36})\/(history|draft|receipts|status)$/.exec(
+    /^\/api\/projects\/([a-f0-9-]{36})\/(history|draft|receipts|status|proposal)$/.exec(
       path,
     );
   if (!match || grant.project !== match[1]) return false;
   const allowed = JSON.parse(grant.scopes);
+  if (match[2] === "proposal") return method==="POST" && allowed.includes("proposal") && allowed.includes("draft:write") && allowed.includes("config:read");
   if (match[2] === "receipts")
     return method === "GET" && allowed.includes("receipts:read");
   if (method === "GET") return allowed.includes("config:read");
@@ -169,7 +170,7 @@ export async function enterprise(ctx, actor, personal) {
         Array.isArray(permissions) &&
           permissions.length > 0 &&
           permissions.length <= scopes.length &&
-          permissions.every((s) => scopes.includes(s)),
+          permissions.every((s) => scopes.includes(s)) && (!permissions.includes("proposal") || (permissions.includes("config:read") && permissions.includes("draft:write"))),
       );
       key = randomKey();
       principal = await digest(key);
@@ -326,7 +327,7 @@ export async function enterprise(ctx, actor, personal) {
     );
   if (!match) return null;
   const [, id, action] = match;
-  check(!actor.actor.startsWith("api:"), 403);
+  check(!actor.actor.startsWith("api:") || (action==="proposal" && method==="POST"), 403);
   const project = await db(
     "SELECT p.revision,p.config,c.approvals,c.parent FROM projects p LEFT JOIN project_controls c ON c.project=p.id WHERE p.id=? AND p.owner=?",
     id,

@@ -188,6 +188,8 @@ export function projectCanvas(field, extra, api) {
     $("hexValue").textContent = $("accent").value.toUpperCase();
     $("pxValue").textContent = $("radius").value + " px";
     notice.lang = lang;
+    notice.style.fontSize = $("fontSize").value ? $("fontSize").value + "px" : "";
+    notice.style.borderWidth = $("border").value ? $("border").value + "px" : "";
     const blocks = {
       heading: parts.copyTitle,
       message: parts.copyIntro.parentElement,

@@ -1,3 +1,4 @@
+import { countNotice } from "./metrics17.mjs";
 import { agency, portal } from "./agency.mjs";
 import { portfolio } from "./portfolio.mjs";
 import { snapshot } from "./snapshot.mjs";
@@ -105,6 +106,10 @@ function config(d) {
               ? { surface: d.brand.surface, ink: d.brand.ink }
               : {}),
             font: d.brand.font,
+            fontSize: d.brand.fontSize,
+            border: d.brand.border,
+            launcher: d.brand.launcher,
+            centerStyle: d.brand.centerStyle,
             layout: d.brand.layout,
             ...(d.brand.order ? { order: d.brand.order } : {}),
             spacing: d.brand.spacing,
@@ -237,11 +242,11 @@ async function handle(req, env, identify) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports','agency_links','agency_revoke','agency_remove_site','agency_remove_workspace','agency_rotate','agency_withdraw','agency_invited','agency_reviewed','agency_mail_counts','agency_mail_limit','agency_mail_count','agency_mail_cleanup','agency_end_invitation')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports','agency_links','agency_revoke','agency_remove_site','agency_remove_workspace','agency_rotate','agency_withdraw','agency_invited','agency_reviewed','agency_mail_counts','agency_mail_limit','agency_mail_count','agency_mail_cleanup','agency_end_invitation','variant_counts','clear_variant_counts','reset_variant_counts','revision_dates','date_publication','clear_revision_dates','agency_folders','agency_clients','agency_kits','agency_domains','agency_unfile','agency_feedback','agency_feedback_link','agency_feedback_project','agency_feedback_issuer','agency_signoff_history','agency_batches','agency_batches_issuer','agency_batch_items','agency_items_batch','agency_stage','agency_draft_edited','agency_draft_removed','agency_draft_submitted','agency_batch_empty','agency_delivery','agency_claim','agency_finish','agency_cancel','agency_forget_grant','agency_forget_site','agency_revision_changed','agency_forget_workspace','agency_reset_host')",
           "table",
         ).first();
-        check(ready?.n === 60, 503);
-        return reply({ status: "ready", version: "1.6.0" });
+        check(ready?.n === 94, 503);
+        return reply({ status: "ready", version: "1.7.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -332,17 +337,14 @@ async function handle(req, env, identify) {
       const d = await body(req);
       check(d.policyVersion === policyVersion, 409);
       if (d.noticeEvent) {
-        check(c.reportFunnel && ["shown", "answered"].includes(d.noticeEvent));
-        const shown = Number(d.noticeEvent === "shown");
-        await db(
-          `INSERT INTO notice_counts(project,revision,shown,answered)
-          SELECT id,revision,?,? FROM projects WHERE id=? AND revision=?
-          ON CONFLICT(project) DO UPDATE SET shown=shown+excluded.shown,answered=answered+excluded.answered`,
-          shown,
-          1 - shown,
+        await countNotice({
+          DB: env.DB,
           id,
-          row.revision,
-        ).run();
+          revision: row.revision,
+          config: c,
+          event: d,
+          check,
+        });
         return reply({ counted: true });
       }
       check(
@@ -438,8 +440,12 @@ async function handle(req, env, identify) {
         check,
         reply,
       });
-    if (path === "/api/portal" || path === "/api/portal/approve")
-      return await portal({ req, body, db, digest, check, reply, path });
+    if (
+      path === "/api/portal" ||
+      path === "/api/portal/approve" ||
+      path === "/api/portal/feedback"
+    )
+      return await portal({ env, req, body, db, digest, check, reply, path });
     const authorization = req.headers.get("authorization");
     let token = authorization?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
     if (path === "/api/agent/enroll") {

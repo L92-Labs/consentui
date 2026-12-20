@@ -3,7 +3,7 @@
 Use ConsentUI on sites you operate or have approval to test. Build the package with `npm ci`, `npm run build` and `npm pack` in this checkout. Install the resulting archive, Playwright and Chromium in the project that runs the scanner.
 
 ```sh
-npm install -D /path/to/consentui-1.6.0.tgz playwright
+npm install -D /path/to/consentui-1.7.0.tgz playwright
 npx playwright install chromium --only-shell
 npx consentui scan https://www.example.com/
 ```
@@ -84,3 +84,11 @@ Consent scenarios use synthetic choices. Accept and withdrawal tick age and tran
 The beta invokes three private Workers via service bindings. Each runs one Browser Run session against the fixed Fold Press demo and checks rejection, acceptance and withdrawal in the demo store. Only the last result, stage on failure, timestamps and observed browser country are retained. No workspace, API keys, site cookies or arbitrary target URLs are passed to these services. The complete tracker audit remains a separate GitHub Actions job.
 
 To operate this optional deployment, install the isolated package with `npm ci --prefix regional`, then deploy `regional/eu.jsonc`, `regional/asia.jsonc` and `regional/us.jsonc` with Wrangler before the main Worker. Each needs a Browser Run binding. Review your account usage budget. The beta schedule is four rounds per day. [Placement hints](https://developers.cloudflare.com/workers/configuration/placement/) guide Worker execution. Browser egress can differ from Worker placement. The status page separates requested regions from country codes observed by the demo origin. This does not relocate the workspace database or guarantee residency.
+
+## Interpreting version 1.7 signals
+
+A request match records an attempted connection, including a blocked request. A storage match is inferred from a key name. The local report separates `requestMatches`, `storageMatches`, `sdkSignals` and `proxyIndicators`. A loaded SDK or an ambiguous storage key cannot establish that a recording took place. Review unknown hostnames locally. Uploaded summaries omit raw paths, keys and URLs.
+
+For Datadog, the scanner distinguishes browser RUM intake, log intake, replay and the browser SDK. It checks session key names and reports possible same-origin forwarding as a hint. See the [proxy format](https://docs.datadoghq.com/real_user_monitoring/guide/proxy-rum-data/) and [RUM storage documentation](https://docs.datadoghq.com/real_user_monitoring/reference/troubleshooting/?platform=browser). Other signatures include Sentry, New Relic, Dynatrace, FullStory, Heap, Amplitude, Matomo Cloud, TikTok and Microsoft Ads.
+
+Coverage is limited to the configured pages, choices and observation period. Test authenticated flows, checkouts, long timers, regional variants and server-side deliveries separately. A clean scan cannot prove absence of tracking. A vendor match is a review prompt. Verify actual processing and purposes with the site operator.

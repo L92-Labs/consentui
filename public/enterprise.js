@@ -222,6 +222,7 @@ export function enterprisePanel({
       const checks = [
         ["config:read", "Read history, status and drafts"],
         ["draft:write", "Save or delete drafts"],
+        ["proposal", "Submit for review with read and draft permissions"],
         ["receipts:read", "Read consent receipts"],
       ].map(([scope, description]) => {
         const line = add("label", "", permissions);
@@ -238,6 +239,7 @@ export function enterprisePanel({
           const scopes = checks
             .filter(([, box]) => box.checked)
             .map(([scope]) => scope);
+          if(scopes.includes("proposal") && (!scopes.includes("config:read") || !scopes.includes("draft:write")))throw Error("Select config:read and draft:write to submit proposals.");
           if (!scopes.length) {
             checks[0][1].focus();
             throw Error("Select at least one permission.");

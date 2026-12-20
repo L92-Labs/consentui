@@ -1,10 +1,10 @@
-import { orselle } from "./looks.js";
+import { orselle, looks } from "./looks.js";
 import { builder } from "./builder.js";
 import { setupAgency } from "./agency.js";
 import { compareNotices } from "./compare.js";
 import { projectCanvas } from "./canvas.js";
 import { bulletins } from "./bulletins.js";
-import { inventory } from "./import.js";
+import { inventory, parseInventory } from "./import.js";
 import { studio, report } from "./studio.js";
 import { governance } from "./governance.js";
 import { editor } from "./editor.js";
@@ -481,6 +481,7 @@ const keys = managePasskeys({
     saveTab("");
     key = workspace = "";
     $("app").hidden = $("views").hidden = $("logout").hidden = true;
+    styleHistory.forget();
     location.reload();
   },
 });
@@ -543,7 +544,17 @@ for (const p of purposes) {
 }
 const extra = studio(() => setDirty(true));
 const canvas = projectCanvas(field, extra, api);
-const styleHistory = builder(design, field, () => setDirty(true));
+const styleHistory = builder(design, field, () => setDirty(true), {
+  api,
+  status,
+  read: config,
+  apply: populate,
+  project: () => current,
+  sample: () => sample,
+  dirty: () => dirty,
+  busy: () => publishing,
+  scope: () => (workspace || "personal") + "|" + (tabHandle || key),
+});
 $("template").onchange = () => {
   const templates = {
     ga: [
@@ -572,6 +583,42 @@ $("template").onchange = () => {
   for (const p of purposes) field(p).checked = entry[1].includes(p);
   setDirty(true);
 };
+for (const item of looks)
+  $("starterLook").add(new Option(item.name, item.name));
+$("prepareSite").onclick = run(() => {
+  if (current || publishing) return;
+  const raw = field("origin").value.trim();
+  const url = new URL(raw.includes("://") ? raw : "https://" + raw);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname)
+  )
+    throw Error("Enter an HTTPS domain such as example.com.");
+  if (
+    field("privacyUrl").value &&
+    !confirm("Apply this design and keep the existing policy link?")
+  )
+    return;
+  field("origin").value = url.origin;
+  if (!field("name").value)
+    field("name").value = url.hostname.replace(/^www\./, "").slice(0, 80);
+  if (!field("privacyUrl").value)
+    field("privacyUrl").value = url.origin + "/privacy";
+  const item = looks.find((item) => item.name === $("starterLook").value);
+  design.apply(item.brand);
+  field("theme").value = item.theme;
+  field("position").value = item.position;
+  $("starterCommand").textContent =
+    "node tools/cli.mjs init --site " + url.origin + "/ --output review.json";
+  $("layout").dispatchEvent(new Event("input", { bubbles: true }));
+  setDirty(true);
+  status(
+    "Design ready. Verify your privacy URL, then add services or import a scan.",
+  );
+});
 field("origin").onblur = () => {
   try {
     const url = new URL(field("origin").value);
@@ -691,6 +738,9 @@ function edit(project) {
     );
   });
   $("templates").hidden = !!project;
+  $("starterLook").selectedIndex = 0;
+  $("starterCommand").textContent =
+    "node tools/cli.mjs init --site https://your-site.example/ --output review.json";
   $("discover").hidden = !project || !key;
   $("scanner").value = "";
   $("suggestions").hidden = true;
@@ -775,6 +825,7 @@ $("logout").onclick = run(async () => {
       "Signed out locally. Server sign-out could not be confirmed. Use the recovery key to revoke all passkeys if needed.",
     );
   } finally {
+    styleHistory.forget();
     location.reload();
   }
 });
@@ -1149,6 +1200,16 @@ $("preview").onclick = run(() => {
         onDecision: (d) => {
           if (sample && current) {
             current.events = [d, ...(current.events || [])].slice(0, 20);
+            // A fixed privacy launcher would obscure the next guided action.
+            if (photo.hidden) {
+              const finished = preview;
+              queueMicrotask(() => {
+                if (preview !== finished) return;
+                finished.destroy();
+                preview = null;
+                $("next").focus();
+              });
+            }
             guide();
           }
           status(
@@ -1436,9 +1497,9 @@ $("scanner").onchange = run(async () => {
   const file = $("scanner").files[0];
   $("suggestions").hidden = true;
   if (!file || file.size > 1024 * 1024)
-    throw Error("Choose a scanner JSON file up to 1 MB.");
+    throw Error("Choose a JSON or CSV inventory up to 1 MB.");
   const { origin, suggestions } = inventory(
-    JSON.parse(await file.text()),
+    parseInventory(await file.text()),
     field("origin").value.trim(),
     vendors,
   );
@@ -1479,6 +1540,21 @@ function reviewScan(origin, suggestions) {
       .slice(0, 100)
       .map((c) => String(c?.name).slice(0, 128)),
   ].join("\n");
+  for (const [label, values] of [
+    ["Possible proxy", suggestions.proxyIndicators],
+    ["SDK present", suggestions.sdkSignals],
+  ]) {
+    if (Array.isArray(values) && values.length)
+      $("declaration").textContent +=
+        "\n" +
+        label +
+        " · " +
+        values
+          .slice(0, 12)
+          .map((value) => String(value).slice(0, 80))
+          .join(", ") +
+        " (verify manually)";
+  }
   const accent = suggestions.accent;
   const useColor =
     typeof accent === "string" &&

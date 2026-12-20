@@ -191,6 +191,10 @@ export function editor({ field, run, status, changed }) {
         ? { surface: $("surface").value, ink: $("ink").value }
         : {}),
       font: $("font").value,
+      ...($("fontSize").value && { fontSize: Number($("fontSize").value) }),
+      ...($("border").value && { border: Number($("border").value) }),
+      ...($("launcher").value && { launcher: $("launcher").value }),
+      ...($("centerStyle").value && { centerStyle: $("centerStyle").value }),
       layout: $("layout").value,
       spacing: $("spacing").value,
       shadow: $("shadow").value,
@@ -226,7 +230,14 @@ export function editor({ field, run, status, changed }) {
       $(id).dataset.custom = b[key] === undefined ? "" : "yes";
       $(id).value = b[key] ?? fallback;
     }
-    for (const k of [...Object.keys(standard), "logo"])
+    for (const k of [
+      ...Object.keys(standard),
+      "logo",
+      "fontSize",
+      "border",
+      "launcher",
+      "centerStyle",
+    ])
       $(k).value = b[k] ?? standard[k] ?? "";
     for (const id of b.order || ["heading", "message", "policy"]) {
       const row = $("blockOrder").querySelector('[data-part="' + id + '"]');

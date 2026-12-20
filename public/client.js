@@ -80,7 +80,7 @@ export async function connect(
   };
   invalidate();
   let awaiting = false;
-  function count(noticeEvent) {
+  function count(noticeEvent, choice) {
     // Count once per displayed initial prompt. Never retry unkeyed counters.
     void fetch(endpoint, {
       method: "POST",
@@ -91,6 +91,13 @@ export async function connect(
       body: JSON.stringify({
         policyVersion: config.policyVersion,
         noticeEvent,
+        variant,
+        answer:
+          variant && choice
+            ? Object.values(choice).some(Boolean)
+              ? "granted"
+              : "refused"
+            : undefined,
       }),
     }).catch(() => {});
   }
@@ -106,7 +113,7 @@ export async function connect(
       if (options.preview) return;
       if (awaiting) {
         awaiting = false;
-        count("answered");
+        count("answered", decision.choice);
       }
       const device = config.reportDevice
         ? innerWidth < 600

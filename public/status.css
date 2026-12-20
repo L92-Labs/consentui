@@ -21,11 +21,14 @@
 .service-top {
   width: min(1120px, 100% - 36px);
   margin: auto;
-  padding-block: 20px;
+  padding-block: 14px;
   gap: clamp(12px, 3vw, 28px);
   border-bottom: 1px solid var(--rule);
 }
 .service-top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink);
   text-decoration: none;
   font-weight: 550;
@@ -45,8 +48,8 @@
   height: 28px;
 }
 .service #night {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   justify-content: center;
   padding: 0;
   border-radius: 50%;
@@ -122,7 +125,7 @@
   display: none;
 }
 #retry {
-  min-height: 42px;
+  min-height: 44px;
   margin-left: auto;
 }
 .service-details h2 {

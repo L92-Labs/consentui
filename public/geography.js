@@ -24,6 +24,12 @@ export function geography(root, project, open) {
  <label><input type="checkbox"> Global Privacy Control</label>
  <div aria-live="polite"></div><button type="button">Edit notice</button></div></div>
  <details><summary></summary><div class="geo-gaps"></div></details>
+ <details class="regulatory-links"><summary>Regulatory updates and registered CMPs</summary>
+ <p>Check publication dates and scope before changing a rule. These links do not update your configuration.</p>
+ <a href="https://www.edpb.europa.eu/news_en" target="_blank" rel="noopener noreferrer">EDPB news</a> ·
+ <a href="https://oag.ca.gov/privacy/ccpa" target="_blank" rel="noopener noreferrer">California Attorney General · CCPA and GPC</a>
+ <p>Already using a registered CMP? In Install, open “Already using a registered TCF provider?” Use its read-only connector instead of installing a second banner. Keep the provider as the sole source of TCF signals.</p>
+ <a href="https://iabeurope.eu/join-the-tcf/" target="_blank" rel="noopener noreferrer">IAB Europe · Registration</a></details>
  <p>Routing preview only. A base notice may be intentional. Review local requirements before publishing.</p>`;
   const svg = root.querySelector("svg"),
     select = root.querySelector("select"),
@@ -78,6 +84,20 @@ export function geography(root, project, open) {
         : "",
       "Privacy link · " +
         (policy.privacyUrl || c.privacyUrl || "Missing — add a link"),
+      gpc.checked
+        ? policy.purposes.includes("marketing")
+          ? "Check that marketing tags stop. Verify server forwarding and other vendor flows separately."
+          : "No marketing purpose configured. GPC leaves these choices unchanged."
+        : "",
+      market && !rule?.regions.includes(code)
+        ? "Consider a " + code + " override under Regional overrides if the inherited notice needs local changes."
+        : "",
+      market && market.locale !== "auto" && market.locale !== locale
+        ? "Preview " + market.locale + " for " + market.name + " and check the vendor text and policy link."
+        : "",
+      !c.copy?.[resolveLocale(locale)]
+        ? "Default wording in use. Review the heading and introduction under Notice translations."
+        : "",
       market?.review ||
         "No template. Review disclosures and refusal controls for this market.",
     ]) {
