@@ -268,3 +268,19 @@ Only the tab handle stays the same across the reload.
 - Layout fit on desktop, tablet and mobile.
 
 Test output goes to `.wrangler/builder17/`.
+
+## Builder 4 (alpha.3)
+
+- **Templates:** `looks4` in `public/looks.js` adds 36 looks (101 total), after
+  `looks20` and before Dusk. Same bar: `validBrand`, no audit fails, accent
+  ≥4.5:1 on white, custom surface/ink ≥7:1, all 7 layouts and 3 themes.
+- **Responsive previews:** the Builder 3.0 panel shows desktop (1024), tablet
+  (768) and phone (375) tiles side by side. Each tile merges the brand with
+  that device's overrides, so device styles are checked at a glance.
+- **Agency design system:** *Export design system* writes
+  `{ kind: "consentui-design-system", version: 1, brand }`. Import rejects
+  other files and any brand that fails `validBrand`, then applies only design
+  fields (assets, composition, devices, prefs, parts, surface/ink). Purposes,
+  vendors, text and consent history never change.
+- Tests: `tests/builder4.spec.js`; `tests/design20.spec.js` now pins looks20
+  by position instead of "everything before Dusk".

@@ -24,7 +24,36 @@ const states = object(
   ),
   [],
 );
+const stores = (type) => object(Object.fromEntries(
+  ["cookie", "localStorage", "sessionStorage", "indexedDB"].map(key => [key, type]),
+));
+const event = (kind, basis, fields, required = Object.keys(fields)) => object(
+  { t: {type: "integer", minimum: 0}, kind: {const: kind}, basis: oneOf(basis), ...fields },
+  ["t","kind","basis",...required],
+);
 const schemas = {
+  ReplayEvent: { oneOf: [
+    event("request", ["observed"], {
+      vendor: str, resource: oneOf(["script","xhr","fetch","ping","image","other"]),
+      outcome: oneOf(["attempted","delivered"]),
+    }),
+    event("action", ["simulated"], {
+      action: oneOf(["load","accept","reject","partial","reopen","withdraw","reload"]),
+      applied: bool,
+    }),
+    event("signal", ["observed","simulated"], {
+      signal: oneOf(["google-default","google-update","google-gcs","gpc"]),
+      states, gcs: str,
+    }, ["signal"]),
+    event("storage", ["inferred"], {
+      checkpoint: str, stores: stores(array(str)), added: stores(array(str)),
+      removed: stores(array(str)), unrecognized: stores({type: "integer",minimum:0}),
+    }),
+  ] },
+  Replay: object({
+    version: {const:1}, mode: {const:"simulation"}, clock: {const:"relative-ms"},
+    truncated: bool, events: {...array(ref("ReplayEvent")),maxItems:200},
+  }),
   CheckerConfig: object({ siteKey: nullable, dashboard: nullable, runners: array(oneOf(["eu","asia","us"])) }, ["siteKey","dashboard"]),
   CheckInput: object(
     {
@@ -41,6 +70,7 @@ const schemas = {
   Observation: object(
     {
       scenario: str,
+      replay: ref("Replay"),
       observed: bool,
       requests: array(str),
       storage: array(str),
@@ -105,6 +135,7 @@ const contract = {
   components: { schemas },
 };
 function ts(s) {
+  if (s.oneOf) return s.oneOf.map(ts).join(" | ");
   if (s.$ref) return s.$ref.split("/").at(-1);
   if (s.enum) return s.enum.map((x) => JSON.stringify(x)).join(" | ");
   if ("const" in s) return JSON.stringify(s.const);

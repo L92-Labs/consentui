@@ -114,3 +114,16 @@ Point the MCP process at a trusted, stable checkout of the site you operate. Set
 2. Send `ownerMessage` to the owner. The owner opens Projects → Drafts and previous versions → Load draft, checks the listed changes, regional rules and translations, previews, then publishes or asks for changes.
 3. If the owner wants formal review and approvals are on, call `submit_proposal` with `approval.request` once. A changed draft changes `updated`, so run `prepare_handoff` again first. The agent cannot approve or publish.
 4. After publication, `prepare_handoff` reports `owner_approval: complete` and the installation evidence. Follow the 1.7 installation steps until `verification.state` is `verified`, and review `missing` and `findings` with the owner. A verified technical check is not a legal review.
+
+## 2.0 alpha.3 · Developer experience
+
+- **Init wizard.** `consentui init --wizard` (interactive terminal only) asks for the project ID, service origin (alpha by default), framework (detected from `package.json`) and an optional output file. Non-interactive: `consentui init --project UUID --framework next|nuxt|vue|react|sveltekit|astro|vite|shopify|html|auto`. Without `--framework` the output is the unchanged script tag. Existing files are never overwritten.
+- **Offline MCP tools.** Both need no site, credential or network and write nothing:
+
+| MCP tool | Inputs and output |
+| --- | --- |
+| `integration_snippet` | `project` (UUID), optional `framework` and HTTPS `base`. Returns the framework-aware snippet for human review. |
+| `review_integration` | `source` (up to 64 KiB of proposed code or diff text). Returns `pass`, `warn` or `review` with findings: missing or duplicate loader, insecure origin, missing project ID or teardown, ungated trackers, possible secrets. Static text only; follow with `audit_consent` on an installed site. |
+
+- **VS Code.** `extensions/vscode` adds *Insert install snippet* and *Review consent integration in this file* (diagnostics). Run with F5; bundle `lib.mjs` before packaging. It is not published automatically.
+- **CI regression.** `examples/github-actions/consent-regression.yml` scans a staging URL you operate against a committed baseline and fails when the scan needs review. It uses `contents: read` and no secrets.

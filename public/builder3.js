@@ -844,6 +844,63 @@ export function builder3({ design, changed, form }) {
     }
   };
 
+  // Builder 4: desktop/tablet/phone side by side. Schematic tiles read the
+  // merged brand + per-device overrides, so device styles are visible at once.
+  const trio = el("div", { className: "b4-trio", role: "group" });
+  trio.setAttribute("aria-label", "Responsive previews");
+  function paintTrio() {
+    const b = { ...design.brand(), ...v };
+    trio.replaceChildren(...[["desktop", "Desktop", 1024], ["tablet", "Tablet", 768], ["mobile", "Phone", 375]].map(([d, label, w]) => {
+      const o = { ...b, ...(b.devices?.[d] ?? {}) };
+      const f = el("figure", { className: "b4-device" });
+      f.dataset.device = d;
+      const screen = el("div", { className: "b4-screen" });
+      screen.style.aspectRatio = d === "desktop" ? "16/10" : d === "tablet" ? "3/4" : "9/17";
+      const n = el("div", { className: "b4-notice" });
+      n.dataset.layout = o.layout ?? "panel";
+      n.style.setProperty("--tone", o.accent ?? "#333");
+      n.style.setProperty("--corner", Math.min(o.radius ?? 8, 24) / 2 + "px");
+      if (o.surface) n.style.background = o.surface;
+      n.append(el("b"), el("i"), el("i"), el("span"));
+      screen.append(n);
+      f.append(screen, el("figcaption", { textContent: label + " · " + w + "px · " + n.dataset.layout }));
+      return f;
+    }));
+  }
+  form?.addEventListener("input", () => queueMicrotask(paintTrio));
+  // Reusable agency design system: one JSON file of tokens that
+  // can be imported into any workspace. Import validates before applying.
+  const DS = "consentui-design-system";
+  const dsExport = el("button", { type: "button", textContent: "Export design system" });
+  const dsImport = el("input", { type: "file", accept: "application/json,.json" });
+  dsImport.setAttribute("aria-label", "Import design system");
+  dsExport.onclick = () => {
+    let brand;
+    try { brand = design.read(); } catch (e) { return say(e.message); }
+    const data = { kind: DS, version: 1, brand };
+    const a = el("a", { download: "design-system.json", href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })) });
+    a.click();
+    URL.revokeObjectURL(a.href);
+    say("Design system exported");
+  };
+  dsImport.onchange = async () => {
+    try {
+      const file = dsImport.files[0];
+      if (!file || file.size > 65536) return say("Choose a design system file up to 64 KB.");
+      const data = JSON.parse(await file.text());
+      if (data?.kind !== DS || data.version !== 1 || !validBrand(data.brand))
+        return say("That design system has invalid values. Nothing changed.");
+      design.apply(data.brand);
+      v = design.v3();
+      commit("Design system imported");
+      paintAll();
+    } catch {
+      say("That file is not a design system export");
+    } finally {
+      dsImport.value = "";
+    }
+
+  };
   const section = (title, ...kids) => {
     const f = el("fieldset", { className: "b3-section" }, el("legend", { textContent: title }));
     f.append(...kids);
@@ -861,8 +918,10 @@ export function builder3({ design, changed, form }) {
       section("Device styles", deviceTabs, row("Layout", dLayout), row("Corners", dRadius), row("Text size", dSize), row("Width", dWidth), row("Margin", dMargin), row("Spacing", dSpacing), row("Alignment", dAlign), check("Hide illustration", dHide)),
       section("Preferences", row("Control", pControl), check("Card rows", pCards), row("Columns", pCols)),
       section("Element styles (safe CSS)", row("Element", part), css, cssMsg),
+      section("Responsive previews", trio),
       section("Accessibility", score, report),
       section("Design presets", el("div", { className: "b3-inline" }, presetName, save), presetList, el("div", { className: "b3-inline" }, exp, row("Import", imp))),
+      section("Agency design system", el("p", { className: "hint", textContent: "Share one validated design across client workspaces." }), el("div", { className: "b3-inline" }, dsExport, row("Import", dsImport))),
       live,
     ),
   );
@@ -881,6 +940,7 @@ export function builder3({ design, changed, form }) {
     paintDevice();
     paintCss();
     paintComp();
+    paintTrio();
     audit();
   }
   design.onV3?.((next) => {

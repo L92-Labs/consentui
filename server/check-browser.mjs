@@ -73,6 +73,39 @@ function visitorProfile(profile) {
   };
 }
 
+// Consent Replay: privacy-minimal, relative-time events. Only recognized
+// catalog vendor names, fixed labels and counts are kept; never URLs, hosts,
+// paths, values or unknown key names. See REPLAY.md.
+const STORES = ["cookie", "localStorage", "sessionStorage", "indexedDB"];
+const REPLAY_CAP = 200;
+const RESOURCES = ["script", "xhr", "fetch", "ping", "image"];
+export function storageCheckpoint(keysByStore, previous) {
+  const stores = {},
+    added = {},
+    removed = {},
+    unrecognized = {};
+  for (const store of STORES) {
+    const names = new Set();
+    let unknown = 0;
+    for (const key of keysByStore?.[store] ?? []) {
+      const vendor = typeof key === "string" ? fromKey(key) : null;
+      if (vendor) names.add(vendor.name);
+      else unknown++;
+    }
+    stores[store] = [...names].sort();
+    const before = new Set(previous?.[store] ?? []);
+    added[store] = stores[store].filter((n) => !before.has(n));
+    removed[store] = [...before].filter((n) => !names.has(n)).sort();
+    unrecognized[store] = unknown;
+  }
+  return { stores, added, removed, unrecognized };
+}
+function replayClock() {
+  const start = Date.now();
+  let last = 0;
+  return () => (last = Math.max(last, Math.round((Date.now() - start) / 100) * 100));
+}
+
 async function partial(page) {
   let timer;
   try {
@@ -93,7 +126,7 @@ async function partial(page) {
 // isolated context. Record attempted calls even when no data is forwarded.
 export async function inspectSite(
   site,
-  { launch, read, signal, journey, profile, device, revisit = false },
+  { launch, read, signal, journey, profile, device, revisit = false, scroll = false },
 ) {
   const { gpc, ...visitor } = visitorProfile(profile);
   if (
@@ -201,6 +234,20 @@ export async function inspectSite(
       ctx.on("page", (extra) => {
         if (extra !== page) void extra.close().catch(() => {});
       });
+      const clock = replayClock();
+      let events = [],
+        eventsTruncated = false,
+        lastStores = null;
+      const emit = (event) => {
+        if (events.length >= REPLAY_CAP) {
+          eventsTruncated = true;
+          return null;
+        }
+        const e = { t: clock(), ...event };
+        events.push(e);
+        return e;
+      };
+      if (gpc) emit({ kind: "signal", signal: "gpc", basis: "simulated" });
       let names = new Set(),
         hits = [],
         unknown = new Set(),
@@ -213,6 +260,15 @@ export async function inspectSite(
               u = target(req.url()),
               kind = req.resourceType();
             const vendor = requestVendor(u);
+            const attempt = vendor
+              ? emit({
+                  kind: "request",
+                  vendor,
+                  resource: RESOURCES.includes(kind) ? kind : "other",
+                  outcome: "attempted",
+                  basis: "observed",
+                })
+              : null;
             if (vendor) names.add(vendor);
             // Retain counts and fixed labels only. Hostnames, paths and query
             // parameters can contain identifiers, even on first-party URLs.
@@ -242,11 +298,14 @@ export async function inspectSite(
               hits.length < 12 &&
               vendor?.startsWith("Google") &&
               (/^G1[01-]{2}$/.test(gcs) || /^[0-9a-z]{5,32}$/i.test(gcd))
-            )
+            ) {
               hits.push({
                 gcs: /^G1[01-]{2}$/.test(gcs) ? gcs : null,
                 gcd: /^[0-9a-z]{5,32}$/i.test(gcd) ? gcd : null,
               });
+              if (/^G1[01-]{2}$/.test(gcs))
+                emit({ kind: "signal", signal: "google-gcs", gcs, basis: "observed" });
+            }
             if (first && kind === "document" && u.href === home.href) {
               first = false;
               return await route.fulfill({
@@ -279,18 +338,38 @@ export async function inspectSite(
               headers: asset.headers,
               body: asset.body,
             });
+            if (attempt) attempt.outcome = "delivered";
           } catch {
             skipped++;
             await route.abort().catch(() => {});
           }
         });
+        emit({ kind: "action", action: "load", applied: true, basis: "simulated" });
         await page.goto(home.href, {
           waitUntil: "domcontentloaded",
           timeout: 15000,
         });
         await page.waitForTimeout(1400);
+        let scrollCheck;
+        if (scroll && (!choice || choice === "reject")) {
+          const before = new Set(names);
+          const moved = await page.evaluate(() => {
+            const y = window.scrollY;
+            window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+            return window.scrollY > y;
+          });
+          await page.waitForTimeout(900);
+          scrollCheck = { scrolled: moved, vendors: moved ? [...names].filter(n => !before.has(n)) : [] };
+        }
+        // Reserve the action before it can trigger requests, then record its result.
+        const act = async (action, run) => {
+          const event = emit({ kind: "action", action, applied: false, basis: "simulated" });
+          const applied = await run();
+          if (event) event.applied = applied === true;
+          return applied;
+        };
         const record = async (scenario, observed) => {
-          const data = await page.evaluate(() => {
+          const data = await page.evaluate(async () => {
             const google = {},
               sequence = [];
             const queue = Array.isArray(window.dataLayer)
@@ -325,11 +404,22 @@ export async function inspectSite(
                 ...Object.keys(localStorage),
                 ...Object.keys(sessionStorage),
               ].slice(0, 300),
+              local: Object.keys(localStorage).slice(0, 300),
+              session: Object.keys(sessionStorage).slice(0, 300),
+              // Database names only; never opened, never read.
+              idb: await Promise.race([
+                indexedDB?.databases?.()
+                  .then((d) => d.map((x) => x?.name).filter((n) => typeof n === "string").slice(0, 100))
+                  .catch(() => []) ?? [],
+                new Promise((r) => setTimeout(r, 500, [])),
+              ]),
             };
           });
+          const jar = await ctx.cookies();
           const keys = [
             ...data.keys,
-            ...(await ctx.cookies()).map((c) => c.name),
+            ...jar.map((c) => c.name),
+            ...(Array.isArray(data.idb) ? data.idb : []),
           ];
           const stored = new Set();
           for (const key of keys) {
@@ -358,9 +448,40 @@ export async function inspectSite(
               if (["granted", "denied"].includes(value))
                 (google[phase] ??= {})[k] = value;
             }
+          for (const phase of ["default", "update"])
+            if (observed && google[phase])
+              emit({
+                kind: "signal",
+                signal: "google-" + phase,
+                states: google[phase],
+                basis: "observed",
+              });
+          const checkpoint = storageCheckpoint(
+            {
+              cookie: jar.map((c) => c.name),
+              localStorage: Array.isArray(data.local) ? data.local : [],
+              sessionStorage: Array.isArray(data.session) ? data.session : [],
+              indexedDB: Array.isArray(data.idb) ? data.idb : [],
+            },
+            lastStores,
+          );
+          lastStores = checkpoint.stores;
+          emit({ kind: "storage", checkpoint: scenario, ...checkpoint, basis: "inferred" });
+          const replay = {
+            version: 1,
+            mode: "simulation",
+            clock: "relative-ms",
+            truncated: eventsTruncated,
+            events,
+          };
+          events = [];
+          eventsTruncated = false;
           results.push({
             scenario,
             observed,
+            // Unobserved rows carry no evidence, replay included.
+            ...(observed ? { replay } : {}),
+            ...(scrollCheck && ["initial","mobile"].includes(scenario) ? { afterScroll: scrollCheck } : {}),
             requests: observed ? [...names] : [],
             storage: observed ? [...stored] : [],
             google: observed ? google : {},
@@ -411,26 +532,29 @@ export async function inspectSite(
         const recheck = async (key, observed) => {
           if (!device || !revisit || !observed) return;
           first = true;
-          await page.reload({ waitUntil: "domcontentloaded", timeout: 15000 });
+          await act("reload", async () => {
+            await page.reload({ waitUntil: "domcontentloaded", timeout: 15000 });
+            return true;
+          });
           await page.waitForTimeout(1400);
           await record(prefix + key + "-reload", true);
         };
         if (choice === "partial") {
-          const applied = await partial(page);
+          const applied = await act("partial", () => partial(page));
           await record(prefix + "partial", applied);
           await recheck(choice, applied);
           return;
         }
-        const clicked = await click(page, choice);
+        const clicked = await act(choice, () => click(page, choice));
         await record(prefix + choice, clicked);
         await recheck(choice, clicked);
         if (choice === "accept") {
-          const opened = clicked && (await click(page, "reopen"));
+          const opened = clicked && (await act("reopen", () => click(page, "reopen")));
           unknown.clear();
           proxyHints.clear();
           names.clear();
           hits = [];
-          const withdrawn = opened && (await click(page, "withdraw"));
+          const withdrawn = opened && (await act("withdraw", () => click(page, "withdraw")));
           await record(prefix + "withdraw", withdrawn);
           await recheck("withdraw", withdrawn);
         }

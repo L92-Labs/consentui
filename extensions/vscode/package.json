@@ -1,0 +1,25 @@
+{
+  "name": "consentui-vscode",
+  "displayName": "ConsentUI",
+  "description": "Insert ConsentUI install snippets and review consent gating in the open file. Offline; never publishes.",
+  "version": "2.0.0-alpha.3",
+  "publisher": "l92-labs",
+  "license": "MIT",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "consentui.insertSnippet", "title": "ConsentUI: Insert install snippet" },
+      { "command": "consentui.reviewFile", "title": "ConsentUI: Review consent integration in this file" }
+    ],
+    "configuration": {
+      "title": "ConsentUI",
+      "properties": {
+        "consentui.project": { "type": "string", "default": "", "description": "Project ID used for snippets." },
+        "consentui.base": { "type": "string", "default": "https://consentui-alpha.loiu92.workers.dev", "description": "HTTPS service origin." }
+      }
+    }
+  }
+}

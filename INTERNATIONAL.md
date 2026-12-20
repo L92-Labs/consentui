@@ -19,3 +19,15 @@ Enable **Simulate GPC** in Compare. With marketing configured, its choice should
 Check the dashboard’s regulator news and source dates. Follow [EDPB updates](https://www.edpb.europa.eu/news_en) and [California Attorney General guidance](https://oag.ca.gov/privacy/ccpa) directly when feeds are unavailable. Record scope, reviewer and decision before publication. Templates and news do not establish legal compliance or automatically change rules.
 
 Already using a registered CMP? Follow [the read-only connector instructions](TCF.md#using-a-clients-existing-cmp-in-15) in Install. Keep the provider as the sole source of TCF signals. Review [IAB Europe registration](https://iabeurope.eu/join-the-tcf/) separately.
+
+## Country evidence report · 2.0 alpha.3
+
+Under **Markets and analytics**, choose a revision and open **Country evidence report**. It uses only recorded country and language aggregates and the project configuration. Missing data is never inferred.
+
+- **Countries** lists decisions, any-grant rate and whether each country reaches 10 decisions. Rows below 10 decisions get no rate-based suggestion.
+- **Review suggestions** flags countries whose any-grant rate differs by 15 points or more from the overall rate, countries that inherit the base notice, and catalogue locales without custom wording. Catalogue review notes are quoted from the [market catalogue](MARKETS.md).
+- **Regional comparison** groups countries by catalogue market.
+- **Languages without custom wording** lists recorded non-English languages that fall back to default wording. **Draft translation** opens **Notice translations** with that target selected. Drafting, review and **Apply to editor** stay manual.
+- **GPC and retention** restates your configured purposes and choice expiry for review.
+
+Suggestions are prompts for review. They are not legal advice and change no rule, wording or publication.

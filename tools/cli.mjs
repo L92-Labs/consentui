@@ -13,7 +13,8 @@ import {
 
 const usage = `Usage:
   consentui init --site URL [--path /path] [--discover] [--max-pages N] [--output FILE]
-  consentui init --project UUID [--base HTTPS_URL] [--output FILE]
+  consentui init --project UUID [--base HTTPS_URL] [--framework NAME|auto] [--output FILE]
+  consentui init --wizard
   consentui scan URL [--path /path] [--discover] [--max-pages N] [--inventory]
                     [--compare FILE] [--output FILE] [--suggest]
   consentui mcp
@@ -226,7 +227,7 @@ async function main([command, ...args]) {
         entry +
         "."
       : "Add this snippet to the shared document or layout at " + entry + ".";
-    await init(args, framework + ". " + placement);
+    await init(args, framework + ". " + placement, framework);
     return;
   }
   if (command === "doctor" && args.length === 0) {

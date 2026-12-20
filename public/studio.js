@@ -438,3 +438,19 @@ export function report(data) {
   head.insertBefore(download, note);
   head.insertBefore(print, note);
 }
+// Alpha.3: open Notice translations with a recorded language preselected.
+// Only selects the target; drafting and applying stay manual.
+export function suggestTranslation(locale) {
+  const center = $("center"),
+    target = $("translateTo");
+  if (!center || !target) return false;
+  center.open = true;
+  const code = String(locale || "").toLowerCase();
+  const option = [...target.options].find(
+    (o) => o.value.toLowerCase() === code || o.value.toLowerCase() === code.split("-")[0],
+  );
+  if (option) target.value = option.value;
+  target.closest("details")?.setAttribute("open", "");
+  target.focus();
+  return Boolean(option);
+}

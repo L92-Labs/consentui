@@ -35,7 +35,7 @@ test("gallery keeps the 1.9 order and grows to 60+ distinct, valid, legible temp
   expect(looks.length).toBeGreaterThanOrEqual(60);
   expect(looks.slice(0, v19.length).map((l) => l.name)).toEqual(v19);
   expect(looks.at(-1).name).toBe("Dusk");
-  expect(looks.slice(v19.length, -1)).toEqual(looks20);
+  expect(looks.slice(v19.length, v19.length + looks20.length)).toEqual(looks20);
   expect(new Set(looks.map((l) => l.name)).size).toBe(looks.length);
   const sigs = looks.map((l) => JSON.stringify([l.theme, l.position, l.brand]));
   expect(new Set(sigs).size).toBe(looks.length);

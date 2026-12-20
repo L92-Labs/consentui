@@ -7,3 +7,9 @@
 
 !Dockerfile.scanner
 !docs/
+
+!operations/*.mjs
+!operations/package*.json
+!operations/schema.sql
+!tools/check-matrix.mjs
+**/node_modules

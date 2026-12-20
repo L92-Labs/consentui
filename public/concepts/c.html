@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>ConsentUI — Concept C · Taste</title>
+<link rel="stylesheet" href="c.css">
+<script src="c.js" defer></script>
+</head>
+<body>
+<div class="sample" role="note"><span class="sample-dot"></span> Design concept C · every company, site, number and person below is fictional sample data</div>
+<header class="top">
+  <a class="brand" href="#home" data-go="home"><span class="brand-mark" aria-hidden="true">◐</span> ConsentUI</a>
+  <nav class="nav" aria-label="Concept sections">
+    <a href="#home" data-go="home">Home</a>
+    <a href="#onboarding" data-go="onboarding">Onboarding</a>
+    <a href="#builder" data-go="builder">Builder</a>
+    <a href="#checker" data-go="checker">Checker</a>
+    <a href="#agency" data-go="agency">Agency</a>
+    <a href="#reporting" data-go="reporting">Reporting</a>
+  </nav>
+  <button class="theme" type="button" id="theme" aria-label="Toggle dark mode"><span class="theme-sun">Light</span><span class="theme-moon">Dark</span></button>
+  <button class="menu" type="button" id="menu" aria-expanded="false" aria-controls="drawer">Menu</button>
+</header>
+<nav class="drawer" id="drawer" aria-label="Mobile sections" hidden>
+  <a href="#home" data-go="home">Home</a><a href="#onboarding" data-go="onboarding">Onboarding</a><a href="#builder" data-go="builder">Builder</a><a href="#checker" data-go="checker">Checker</a><a href="#agency" data-go="agency">Agency</a><a href="#reporting" data-go="reporting">Reporting</a>
+</nav>
+
+<main id="main">
+<!-- HOME -->
+<section class="view" data-view="home" aria-labelledby="h-home">
+  <div class="hero">
+    <p class="eyebrow">Nº 01 — Consent, done properly</p>
+    <h1 id="h-home">Ask first.<br><em>Track</em> later.<br>Prove it always.</h1>
+    <div class="hero-side">
+      <p class="lede">A consent banner that is quiet for visitors, strict for regulators and readable for the people who have to sign off on it.</p>
+      <div class="cta-row">
+        <a class="btn btn-ink" href="#onboarding" data-go="onboarding">Start in four minutes</a>
+        <a class="btn btn-line" href="#checker" data-go="checker">Check a site</a>
+      </div>
+    </div>
+  </div>
+  <div class="ledger" aria-label="Sample figures">
+    <div class="ledger-cell"><span class="num" data-count="0">0</span><span class="cap">trackers fire before a choice</span></div>
+    <div class="ledger-cell"><span class="num" data-count="38">0</span><span class="cap">sample sites in the demo agency</span></div>
+    <div class="ledger-cell"><span class="num" data-count="14">0</span><span class="cap">sample regional rule packs</span></div>
+    <div class="ledger-cell"><span class="num"><span data-count="2">0</span> kB</span><span class="cap">illustrative banner weight</span></div>
+  </div>
+  <div class="spread">
+    <article class="spread-item"><span class="idx">A</span><h2>Builder</h2><p>Typeset the banner like a page, not a pop‑up. Equal buttons, honest copy, your type.</p><a href="#builder" data-go="builder" class="arrow">Open builder</a></article>
+    <article class="spread-item"><span class="idx">B</span><h2>Checker</h2><p>Load a page in a clean browser and list every request that leaves before consent.</p><a href="#checker" data-go="checker" class="arrow">Run a check</a></article>
+    <article class="spread-item"><span class="idx">C</span><h2>Agency</h2><p>One desk for every client, with drift alerts and a monthly evidence pack.</p><a href="#agency" data-go="agency" class="arrow">See the desk</a></article>
+  </div>
+  <figure class="quote"><blockquote>“The first consent tool our legal team read end to end.”</blockquote><figcaption>— Fictional quote, “Harbour &amp; Pine”, sample client</figcaption></figure>
+</section>
+
+<!-- ONBOARDING -->
+<section class="view" data-view="onboarding" aria-labelledby="h-onb" hidden>
+  <div class="split">
+    <aside class="steps" aria-label="Steps">
+      <p class="eyebrow">Nº 02 — Setup</p>
+      <h1 id="h-onb">Four questions.<br>No templates.</h1>
+      <ol class="step-list" id="steplist">
+        <li class="is-on">Your site</li><li>Where visitors are</li><li>What you measure</li><li>Install</li>
+      </ol>
+    </aside>
+    <div class="step-pane">
+      <div class="step" data-step="0">
+        <label class="field"><span>Site address</span><input id="onb-site" value="harbourandpine.example" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Organisation</span><input value="Harbour &amp; Pine (sample)" autocomplete="off"></label>
+      </div>
+      <div class="step" data-step="1" hidden>
+        <fieldset class="chips" aria-label="Regions"><legend>Pick every region with real traffic</legend>
+          <button type="button" class="chip is-on" aria-pressed="true">European Union</button><button type="button" class="chip is-on" aria-pressed="true">United Kingdom</button><button type="button" class="chip" aria-pressed="false">California</button><button type="button" class="chip" aria-pressed="false">Brazil</button><button type="button" class="chip" aria-pressed="false">Québec</button><button type="button" class="chip" aria-pressed="false">Switzerland</button>
+        </fieldset>
+      </div>
+      <div class="step" data-step="2" hidden>
+        <fieldset class="toggles"><legend>Categories we found on the sample site</legend>
+          <label class="tog"><input type="checkbox" checked disabled><span>Necessary</span><em>always on</em></label>
+          <label class="tog"><input type="checkbox" checked><span>Analytics</span><em>sample: 2 tools</em></label>
+          <label class="tog"><input type="checkbox"><span>Session replay</span><em>sample: 1 tool</em></label>
+          <label class="tog"><input type="checkbox"><span>Advertising</span><em>sample: 3 tools</em></label>
+        </fieldset>
+      </div>
+      <div class="step" data-step="3" hidden>
+        <p class="note">Paste once, before any other script. Sample snippet — not a real key.</p>
+        <pre class="code" id="snippet"><code>&lt;script src="/consentui.js"
+  data-site="harbourandpine.example"
+  data-key="pk_sample_000"&gt;&lt;/script&gt;</code></pre>
+        <button type="button" class="btn btn-line" id="copy">Copy snippet</button>
+      </div>
+      <div class="step-nav">
+        <button type="button" class="btn btn-line" id="prev" disabled>Back</button>
+        <span class="step-count" id="stepcount">1 / 4</span>
+        <button type="button" class="btn btn-ink" id="next">Continue</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BUILDER -->
+<section class="view" data-view="builder" aria-labelledby="h-b" hidden>
+  <div class="head-row"><p class="eyebrow">Nº 03 — Builder</p><h1 id="h-b">Set the banner in type.</h1></div>
+  <div class="builder">
+    <form class="controls" id="bform" aria-label="Banner settings">
+      <fieldset><legend>Layout</legend>
+        <div class="seg" role="radiogroup" aria-label="Layout">
+          <label><input type="radio" name="layout" value="bar" checked><span>Bar</span></label>
+          <label><input type="radio" name="layout" value="card"><span>Card</span></label>
+          <label><input type="radio" name="layout" value="sheet"><span>Sheet</span></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Accent</legend>
+        <div class="swatches" role="radiogroup" aria-label="Accent">
+          <label><input type="radio" name="accent" value="vermilion" checked><span class="sw sw-vermilion"></span><i>Vermilion</i></label>
+          <label><input type="radio" name="accent" value="moss"><span class="sw sw-moss"></span><i>Moss</i></label>
+          <label><input type="radio" name="accent" value="ink"><span class="sw sw-ink"></span><i>Ink</i></label>
+          <label><input type="radio" name="accent" value="cobalt"><span class="sw sw-cobalt"></span><i>Cobalt</i></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Headline</legend>
+        <input id="bhead" maxlength="60" value="We'd like to measure visits.">
+      </fieldset>
+      <fieldset><legend>Corner radius <output id="rout">8</output>px</legend>
+        <input type="range" id="brad" min="0" max="24" step="4" value="8">
+      </fieldset>
+      <label class="tog"><input type="checkbox" id="bequal" checked><span>Equal-weight buttons</span><em>required in EU</em></label>
+    </form>
+    <div class="stage" id="stage">
+      <div class="stage-bar"><span>harbourandpine.example</span><span class="stage-sample">sample page</span></div>
+      <div class="stage-page" aria-hidden="true"><div class="ph ph-h"></div><div class="ph"></div><div class="ph ph-s"></div><div class="ph"></div></div>
+      <div class="cb layout-bar acc-vermilion r-8" id="cb" role="dialog" aria-label="Banner preview">
+        <div class="cb-text"><strong id="cbhead">We'd like to measure visits.</strong><span>Only with your yes. Change your mind anytime.</span></div>
+        <div class="cb-btns"><button type="button" class="cb-b cb-no">Reject all</button><button type="button" class="cb-b cb-more">Choose</button><button type="button" class="cb-b cb-yes" id="cbyes">Accept all</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CHECKER -->
+<section class="view" data-view="checker" aria-labelledby="h-c" hidden>
+  <div class="head-row"><p class="eyebrow">Nº 04 — Checker</p><h1 id="h-c">What leaves before “yes”?</h1></div>
+  <form class="scan" id="scanform">
+    <label class="sr" for="scanurl">Address to check</label>
+    <input id="scanurl" value="https://northwind-bikes.example" spellcheck="false">
+    <button class="btn btn-ink" type="submit" id="scanbtn">Check</button>
+  </form>
+  <p class="note">Simulated scan with fictional results. Nothing is fetched.</p>
+  <div class="verdict" id="verdict" hidden>
+    <div class="grade"><span id="grade">C</span><em>grade</em></div>
+    <div><h2 id="vtitle">3 requests before consent</h2><p id="vsub">Two analytics calls and one replay script fired on first paint.</p></div>
+  </div>
+  <ol class="findings" id="findings" aria-live="polite"></ol>
+</section>
+
+<!-- AGENCY -->
+<section class="view" data-view="agency" aria-labelledby="h-a" hidden>
+  <div class="head-row"><p class="eyebrow">Nº 05 — Agency desk</p><h1 id="h-a">Every client, one page.</h1></div>
+  <div class="filters" role="group" aria-label="Filter clients">
+    <button type="button" class="chip is-on" data-f="all" aria-pressed="true">All <b id="n-all"></b></button>
+    <button type="button" class="chip" data-f="ok" aria-pressed="false">Clean <b id="n-ok"></b></button>
+    <button type="button" class="chip" data-f="drift" aria-pressed="false">Drift <b id="n-drift"></b></button>
+    <button type="button" class="chip" data-f="fail" aria-pressed="false">Failing <b id="n-fail"></b></button>
+  </div>
+  <div class="tbl-wrap"><table class="tbl"><caption class="sr">Sample clients</caption>
+    <thead><tr><th scope="col">Client (sample)</th><th scope="col">Sites</th><th scope="col">Consent rate</th><th scope="col">Last check</th><th scope="col">Status</th></tr></thead>
+    <tbody id="clients"></tbody></table></div>
+</section>
+
+<!-- REPORTING -->
+<section class="view" data-view="reporting" aria-labelledby="h-r" hidden>
+  <div class="head-row"><p class="eyebrow">Nº 06 — Monthly report</p><h1 id="h-r">November, in one sheet.</h1></div>
+  <div class="report">
+    <div class="kpis">
+      <div><span class="num">61.4%</span><span class="cap">accept analytics (sample)</span></div>
+      <div><span class="num">0</span><span class="cap">pre-consent leaks</span></div>
+      <div><span class="num">412k</span><span class="cap">decisions logged (sample)</span></div>
+    </div>
+    <figure class="chart">
+      <figcaption>Daily choices, sample site, last 30 days</figcaption>
+      <div class="legend"><span class="lg lg-yes">Accepted</span><span class="lg lg-mix">Partial</span><span class="lg lg-no">Rejected</span></div>
+      <svg id="chart" viewBox="0 0 600 220" role="img" aria-label="Stacked bars of fictional daily consent choices"></svg>
+      <p class="tip" id="tip" aria-live="polite">Hover or tap a day</p>
+    </figure>
+    <button type="button" class="btn btn-ink" id="export">Prepare evidence pack</button>
+    <p class="note" id="exportnote" aria-live="polite"></p>
+  </div>
+</section>
+</main>
+<footer class="foot">Concept C · “Taste” · editorial direction · fictional data</footer>
+</body>
+</html>

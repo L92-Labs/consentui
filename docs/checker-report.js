@@ -58,6 +58,79 @@
     return node;
   }
   const strings = (a) => (Array.isArray(a) ? a.filter((v) => typeof v === "string").slice(0, 100) : []);
+
+  // ---------- Consent Replay ----------
+  // Renders row.replay (schema v1, REPLAY.md). Fixed vocabulary only: any
+  // unknown kind/label is dropped, every string goes through textContent.
+  const RKINDS = { request: "Vendor request", action: "Simulated action", signal: "Consent signal", storage: "Storage checkpoint" };
+  const RSTORES = { cookie: "Cookies", localStorage: "localStorage", sessionStorage: "sessionStorage", indexedDB: "IndexedDB" };
+  const RACTIONS = { load: "Navigation started", accept: "Accept clicked", reject: "Reject clicked", partial: "Analytics-only choice", reopen: "Preferences reopened", withdraw: "Consent withdrawn", reload: "Page reloaded" };
+  const RSIGNALS = { "google-default": "Google consent default", "google-update": "Google consent update", "google-gcs": "Google gcs parameter", gpc: "Global Privacy Control" };
+  const RBASIS = { observed: "Observed", inferred: "Inferred", simulated: "Simulated" };
+  function replayEvents(r) {
+    const rp = r?.replay;
+    if (!rp || rp.version !== 1 || !Array.isArray(rp.events)) return null;
+    const events = rp.events.slice(0, 200).filter((e) => e && RKINDS[e.kind] && Number.isFinite(e.t) && e.t >= 0 && RBASIS[e.basis]);
+    return { events, truncated: rp.truncated === true, simulation: rp.mode === "simulation" };
+  }
+  function replayLine(e) {
+    if (e.kind === "request") {
+      const vendor = typeof e.vendor === "string" ? e.vendor.slice(0, 80) : "Recognized vendor";
+      const delivered = e.outcome === "delivered";
+      return [vendor, delivered ? "delivered into sandbox" : "attempted, delivery unconfirmed", delivered ? "delivered" : "attempted"];
+    }
+    if (e.kind === "action") return [RACTIONS[e.action] || "Action", e.applied ? "applied" : "control not found", e.applied ? "applied" : "missing"];
+    if (e.kind === "signal") {
+      const states = e.states && typeof e.states === "object" ? SIGNALS.filter((k) => ["granted", "denied"].includes(e.states[k])).map((k) => k + " " + e.states[k]).join(", ") : "";
+      const gcs = typeof e.gcs === "string" && /^G1[01-]{2}$/.test(e.gcs) ? e.gcs : "";
+      return [RSIGNALS[e.signal] || "Signal", states || gcs || (e.signal === "gpc" ? "sent by the simulated visitor" : ""), "signal"];
+    }
+    const parts = [];
+    for (const [k, label] of Object.entries(RSTORES)) {
+      const add = strings(e.added?.[k]), rem = strings(e.removed?.[k]);
+      const n = Number.isInteger(e.unrecognized?.[k]) ? e.unrecognized[k] : 0;
+      if (add.length) parts.push(label + " +" + add.join(", +"));
+      if (rem.length) parts.push(label + " −" + rem.join(", −"));
+      if (n) parts.push(label + ": " + n + " unrecognized");
+    }
+    return ["Storage checkpoint", parts.join("; ") || "no change", "storage"];
+  }
+  function replayTimeline(r, sample) {
+    const data = replayEvents(r);
+    if (!data) return null;
+    const hid = "cr-replay-" + ++uid;
+    const list = el("ol", { class: "cr-replay-list", "aria-labelledby": hid });
+    const items = data.events.map((e) => {
+      const [what, detail, tone] = replayLine(e);
+      const li = el("li", { class: "cr-replay-item is-" + e.kind + " tone-" + tone, "data-kind": e.kind },
+        el("span", { class: "cr-replay-t" }, "+" + (e.t / 1000).toFixed(1) + " s"),
+        el("span", { class: "cr-replay-kind" }, RKINDS[e.kind]),
+        el("span", { class: "cr-replay-what" }, what, detail ? el("span", { class: "cr-replay-detail" }, " — " + detail) : null),
+        el("span", { class: "cr-replay-basis is-" + e.basis }, RBASIS[e.basis]));
+      list.append(li);
+      return li;
+    });
+    const status = el("p", { class: "cr-sr", role: "status", "aria-live": "polite" });
+    const filters = el("div", { class: "cr-replay-filters", role: "group", "aria-label": "Show event types" });
+    for (const kind of Object.keys(RKINDS)) {
+      const count = data.events.filter((e) => e.kind === kind).length;
+      const b = el("button", { type: "button", class: "cr-replay-filter", "aria-pressed": "true", "data-kind": kind }, RKINDS[kind] + " (" + count + ")");
+      b.addEventListener("click", () => {
+        const on = b.getAttribute("aria-pressed") !== "true";
+        b.setAttribute("aria-pressed", String(on));
+        items.forEach((li) => { if (li.dataset.kind === kind) li.hidden = !on; });
+        status.textContent = items.filter((li) => !li.hidden).length + " of " + items.length + " events shown";
+      });
+      filters.append(b);
+    }
+    return el("section", { class: "cr-replay", "aria-labelledby": hid },
+      el("h4", { id: hid, class: "cr-replay-title" }, "Consent Replay"),
+      el("p", { class: "cr-replay-note" }, (sample ? "Synthetic example. All events and times are illustrative. " : data.simulation ? "Simulated visit in an isolated browser. " : "") + "Times are relative to the visit start. Consent defaults and updates show when they were sampled, which can be later than the original command. An attempt can be blocked or fail during retrieval. Delivered means the browser received a copy. The checker can fetch assets from third parties. Neither outcome proves a vendor recorded an event. Storage vendors are inferred from key prefixes; raw names and values are not kept."),
+      filters,
+      data.events.length ? list : el("p", { class: "cr-replay-empty" }, "No replay events recorded."),
+      data.truncated ? el("p", { class: "cr-replay-note" }, "Timeline truncated at 200 events.") : null,
+      status);
+  }
   const list = (a) => (a.length ? a.join(", ") : "none");
 
   function fixFor(rec, by, vendorPurpose) {
@@ -619,6 +692,8 @@
       const shotKey = r.scenario === "initial" ? "desktop" : r.scenario === "mobile" ? "mobile" : null;
       const panel = el("div", { role: "tabpanel", id: pid, class: "cr-panel", "aria-labelledby": tid, tabindex: "0", hidden: true }, card);
       if (shotKey && shotSrc(shotKey)) panel.append(shotFigure(shotKey, "cr-pshot"));
+      const replay = replayTimeline(r, sample);
+      if (replay) panel.append(replay);
       panels.append(panel);
     });
     rows.addEventListener("keydown", (e) => {

@@ -1,5 +1,6 @@
-// Scanner catalog extension (1.9). Entries are vendor-hosted request domains
-// and first-party storage keys named in each vendor's public documentation.
+import { observedRows } from "./catalog20.js";
+
+// Vendor documentation entries first, then third-party-web host observations.
 // See CATALOG19_PROVENANCE.md for how entries were chosen and what was not verified.
 // Tuple: [name, purpose, domains, cookies, url, description, retention?]
 // Cookie values are prefixes (matched by keyMatches in signals.js).
@@ -178,6 +179,7 @@ const rows = [
   ["Tapfiliate", "marketing", ["script.tapfiliate.com"], [], "https://tapfiliate.com/docs/javascript/", "Tapfiliate affiliate referral tracking."],
   ["Rewardful", "marketing", ["r.wdfl.co"], [], "https://developers.rewardful.com/javascript-api/overview", "Rewardful affiliate referral tracking."],
   ["Tally", "review", ["tally.so"], [], "https://tally.so/help/developer-resources", "Tally embedded form widget."],
+  ...observedRows,
 ];
 
 export const extraVendors = rows.map(([name, purpose, domains, cookies]) => ({

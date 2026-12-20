@@ -128,6 +128,12 @@ test("journey runs desktop and mobile choices in fresh, ordered visits", async (
     }
     const accept = row(device + "accept");
     expect(accept.observed).toBe(true);
+    for (const action of ["accept", "partial"]) {
+      const events = row(device + action).replay.events;
+      const start = events.findIndex(e => e.action === action && e.applied);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(events.findIndex(e => e.kind === "request" && e.vendor === "Google Analytics")).toBeGreaterThan(start);
+    }
     expect(accept.google.update).toEqual(granted);
     expect(accept.hits).toEqual([{ gcs: "G111", gcd: "13r3r3r3r5" }]);
     expect(accept.storage.sort()).toEqual(["Google Analytics", "Meta Pixel"]);

@@ -1,0 +1,55 @@
+# Standalone native API. Do not merge with the SQLite dashboard Compose file.
+name: consentui-primary
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: consentui
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database bootstrap password}
+      CONSENTUI_APP_PASSWORD: ${CONSENTUI_APP_PASSWORD:?Set a separate application password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/postgres/init-primary.sh:/docker-entrypoint-initdb.d/10-primary.sh:ro
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "consentui"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: server/postgres/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      CONSENTUI_PRIMARY_URL: postgresql://consentui_app@postgres/consentui?sslmode=disable
+      CONSENTUI_COMPOSE_NETWORK: "true"
+      PGPASSWORD: ${CONSENTUI_APP_PASSWORD:?Set a separate application password}
+      WORKSPACE_KEY: ${WORKSPACE_KEY:?Set a workspace key}
+      SIGNING_KEY: ${SIGNING_KEY:?Set a signing key}
+    ports:
+      - "127.0.0.1:${CONSENTUI_PRIMARY_PORT:-8788}:8787"
+    networks: [database, frontend]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+
+networks:
+  database:
+    internal: true
+  frontend: {}

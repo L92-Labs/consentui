@@ -4,10 +4,28 @@ import { extraVendors } from "./catalog19.js";
 // Base catalog first so its entries win on any overlap.
 export const scanVendors = [...vendors, ...extraVendors];
 
+// Walk DNS labels instead of scanning every rule on every request.
+// Store catalog positions to preserve first-match order across suffixes.
+const domainIndex = new Map();
+let longestDomain = 0;
+for (const [index, vendor] of scanVendors.entries())
+  for (const domain of vendor.domains) {
+    if (!domainIndex.has(domain)) domainIndex.set(domain, index);
+    longestDomain = Math.max(longestDomain, domain.length);
+  }
+const storageVendors = scanVendors.filter((vendor) => vendor.cookies.length);
+
 export function identify(host) {
-  return scanVendors.find((v) =>
-    v.domains.some((d) => host === d || host.endsWith("." + d)),
-  );
+  let first = scanVendors.length;
+  // Bound suffix lookups even when the URL parser accepts oversized hosts.
+  let dot = host.length;
+  while (dot > 0) {
+    dot = host.lastIndexOf(".", dot - 1);
+    if (host.length - dot - 1 > longestDomain) break;
+    const index = domainIndex.get(host.slice(dot + 1));
+    if (index !== undefined && index < first) first = index;
+  }
+  return scanVendors[first];
 }
 
 export function requestVendor(u) {
@@ -107,7 +125,7 @@ export function keyMatches(key, prefix) {
   }
 }
 export function fromKey(key) {
-  return scanVendors.find((vendor) =>
+  return storageVendors.find((vendor) =>
     vendor.cookies.some((prefix) => keyMatches(key, prefix)),
   );
 }

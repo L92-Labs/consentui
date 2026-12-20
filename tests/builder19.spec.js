@@ -314,3 +314,35 @@ test("device transitions restore layout, focusable action order and modality",as
  await expect(page.locator("dialog:modal")).toHaveCount(1);
  await expect(dialog.locator(".cu-actions button:nth-child(2)")).toHaveText(/Accept/);
 });
+
+test("Builder design export restores the full palette and device previews", async ({ page }) => {
+  await page.goto(base);
+  await page.click("#sample");
+  const panel = page.locator("#builder3");
+  await panel.evaluate(d => d.open = true);
+  await expect(panel.locator(".b4-device")).toHaveCount(3);
+  const download = page.waitForEvent("download");
+  await panel.getByText("Export design system", { exact: true }).click();
+  const design = JSON.parse(readFileSync(await (await download).path(), "utf8"));
+  design.brand.accent = "#193155";
+  await panel.getByLabel("Import design system").setInputFiles({
+    name: "design.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(design)),
+  });
+  await expect(page.locator("#accent")).toHaveValue("#193155");
+});
+
+test("Design gallery compares two layouts at phone and desktop widths", async ({ page }) => {
+  await page.goto(base + "/concepts/index.html");
+  await expect(page.locator("#grid article")).toHaveCount(8);
+  await page.getByLabel("Select design A", { exact: true }).click();
+  await page.getByLabel("Select design H", { exact: true }).click();
+  await page.click("#compare");
+  await page.check("#reveal");
+  for (const width of [320,820,1440]) {
+    await page.setViewportSize({width,height:850});
+    await page.click('[data-size="'+(width===320?"phone":width===820?"tablet":"wide")+'"]');
+    await expect(page.locator("article:visible")).toHaveCount(2);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect.poll(() => page.locator("article:visible img").evaluateAll(imgs=>imgs.every(i=>i.complete && i.naturalWidth>0))).toBe(true);
+  }
+});

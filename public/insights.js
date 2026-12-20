@@ -1,4 +1,7 @@
 import { window30 } from "./overview.js";
+import { markets } from "./index.js";
+import { renderEvidence } from "./evidence.js";
+import { suggestTranslation } from "./studio.js";
 
 const sum = (rows, key = "total") =>
   rows.reduce((n, r) => n + (r[key] || 0), 0);
@@ -249,7 +252,7 @@ function publication(root, history, index, counts) {
     }),
   );
 }
-function analytics(root, groups, full, revision) {
+function analytics(root, groups, full, revision, config) {
   root.replaceChildren();
   const by = (k) => groups.filter((r) => r.dimension === k);
   const days = by("day"),
@@ -362,6 +365,7 @@ function analytics(root, groups, full, revision) {
       );
     } else add(box, "p", "No recorded values. Missing data is never inferred.");
   }
+  renderEvidence(root, { groups, config: config || {}, markets }, suggestTranslation);
 }
 export async function insights(
   root,
@@ -442,6 +446,7 @@ export async function insights(
         groups.filter((g) => g.revision === Number(revision.value)),
         true,
         history[revision.selectedIndex],
+        p.config,
       );
       publication(body, history, revision.selectedIndex, counts);
     };

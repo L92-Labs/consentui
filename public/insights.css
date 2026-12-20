@@ -134,3 +134,7 @@
     grid-column: 1/-1;
   }
 }
+.ins-evidence ul { margin: 0.25rem 0 0.75rem; padding-left: 1.1rem; }
+.ins-evidence li { margin: 0.2rem 0; }
+.ins-evidence h4 { margin: 0.9rem 0 0.3rem; font-size: 0.95rem; }
+.ins-evidence p button { margin-left: 0.4rem; }

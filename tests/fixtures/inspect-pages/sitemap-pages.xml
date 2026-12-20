@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://shop.test/</loc></url>
+  <url><loc>https://shop.test/blog/alpha</loc></url>
+  <url><loc>https://shop.test/blog/beta#top</loc></url>
+  <url><loc><![CDATA[https://shop.test/blog/gamma?x=1&amp;y=2]]></loc></url>
+  <url><loc>https://other.test/blog/x</loc></url>
+  <url><loc>http://shop.test/insecure</loc></url>
+  <url><loc>https://shop.test/files/a.pdf</loc></url>
+</urlset>

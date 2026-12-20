@@ -91,3 +91,16 @@ Styles are scoped to `.pf20` in `agency-tools.css` and follow the dashboard day/
 ## Verification
 
 Run `node_modules/.bin/playwright test tests/portfolio20.spec.js tests/agency19.spec.js tests/agency17.spec.js tests/portal16.spec.js tests/agency.spec.js tests/enterprise.spec.js --output=.wrangler/ag19`. Tests use temporary SQLite databases and an in-process mail stub. `portfolio20.spec.js` uses an in-page fixture and a stubbed API: no server or network.
+
+## Agency alpha.3 command centre
+
+Client-side only, in `public/agency-alpha3.js`, wired into the command center. It reads the same `/api/agency/v19` payload and adds no routes, tables or API writes.
+
+- **Environment hierarchy.** Client › Brand › Environment › Site. A site's `environment` field wins when it is `production` or `staging`. Otherwise hosts like `staging.`, `dev.`, `qa.`, `preview.`, `*.local` and `localhost` count as staging, and everything else as production. The **Environment** filter combines with the other filters.
+- **Weighted technical score.** Per site, 100 minus penalties: not scanned at this revision 40, monitoring needs review 30, scan older than 7 days 15, no decisions in 30 days 15, proposal awaiting approval 5, unpublished draft 5, any other issue 10, floor 0. The **Technical score** KPI is a weighted average: production counts double and weight grows with log of 30-day decisions. Priorities show environment and score per site.
+- **Shared vendor library.** Up to 200 plain-text vendors (name ≤60, purpose ≤160, category analytics, marketing, replay or functional), deduplicated by name and stored only in this browser (`localStorage`). Nothing reaches the server or client pages.
+- **Bulk QA plan.** Select sites in the current view (only sites the payload already authorizes), then **Download QA plan** saves a Markdown checklist: base consent checks, open issues and one blocking check per vendor. It contains names, origins, environments and scores only: no ids, revisions, tokens, links or configuration. It never stages drafts, publishes, scans or sends anything. Publish only through the approval flow.
+- **Approvals.** Pending links first, then by expiry. Pending rows show days left and are flagged when 2 days or less remain. Empty state says so.
+- **White label preview.** A live preview shows name, accent (invalid falls back to `#225533`) and footer while editing. Saving is unchanged.
+
+Verify with `node_modules/.bin/playwright test tests/alpha3.spec.js tests/portfolio20.spec.js --output=.wrangler/a3`.

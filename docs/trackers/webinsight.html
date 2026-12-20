@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebInsight consent checks · ConsentUI</title>
+<meta name="description" content="WebInsight is listed under analytics by third-party-web. Check the request to confirm its use."><link rel="canonical" href="https://consentui-beta.loiu92.workers.dev/docs/trackers/webinsight.html">
+<link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../demo.css"><link rel="stylesheet" href="../reference.css"><script src="../theme.js"></script>
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="guidebar"><a class="brand" href="../"><span class="mark" aria-hidden="true"></span>ConsentUI</a><nav aria-label="Reference"><a href="../detectors.html">Directory</a><a href="../checker.html">Free checker</a></nav><button id="theme" aria-label="Dark mode" type="button"><span aria-hidden="true">◐</span></button></header>
+<main class="reference" id="main"><small>Detection directory · analytics</small>
+<h1>WebInsight consent checks</h1><p class="lede">WebInsight is listed under analytics by third-party-web. Check the request to confirm its use.</p>
+
+    <h2>What matches WebInsight?</h2>
+    <p>Hosts and their subdomains</p><code>static.trackedweb.net</code> <code>r1.trackedweb.net</code>
+
+    <p>No dedicated storage key in this rule. This service may still use storage.</p>
+    <p>Retention varies by installation. Inspect the actual expiration and check server retention separately.</p>
+    <h2>How to test</h2><p>Start with a page view. Reject optional measurement, then repeat with analytics only. Compare the requests and the storage names left behind.</p>
+    <p>A match identifies a candidate service. It does not establish what data was sent or which legal basis applies.</p>
+    <p><a href="https://github.com/patrickhulce/third-party-web/blob/a631d7a773c9338a20446ba0d106fabc0f87b732/data/entities.js#L10291">WebInsight vendor reference ↗</a></p>
+    <h2>Related checks</h2><p><a href="webtrekk.html">Webtrekk</a> · <a href="woopra.html">Woopra</a> · <a href="wow-analytics.html">Wow Analytics</a></p>
+    <p><a href="../detectors.html#webinsight">Back to the directory</a> · <a href="../cookies/">Cookie index</a></p>
+<aside><h2>Test your implementation</h2><p>Use a staging site and synthetic data. Review the evidence before applying suggested changes.</p>
+<a href="../checker.html">Open the free checker →</a> · <a href="../integrations/">Installation guides</a> · <a href="https://consentui-beta.loiu92.workers.dev/">Open dashboard</a></aside>
+</main></body></html>

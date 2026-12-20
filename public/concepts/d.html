@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>ConsentUI — Concept D · Emil</title>
+<link rel="stylesheet" href="d.css">
+<script src="d.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Workspace">
+    <div class="ws"><span class="ws-logo" aria-hidden="true"></span><div><strong>Lumen Agency</strong><small>Sample workspace</small></div></div>
+    <button type="button" class="search" id="openk"><span>Search or jump…</span><kbd>⌘K</kbd></button>
+    <nav class="snav" aria-label="Concept sections">
+      <span class="snav-ind" id="ind" aria-hidden="true"></span>
+      <a href="#home" data-go="home"><i class="ic ic-home"></i>Home</a>
+      <a href="#onboarding" data-go="onboarding"><i class="ic ic-flag"></i>Onboarding</a>
+      <a href="#builder" data-go="builder"><i class="ic ic-brush"></i>Builder</a>
+      <a href="#checker" data-go="checker"><i class="ic ic-scan"></i>Checker</a>
+      <a href="#agency" data-go="agency"><i class="ic ic-grid"></i>Agency</a>
+      <a href="#reporting" data-go="reporting"><i class="ic ic-chart"></i>Reporting</a>
+    </nav>
+    <div class="side-foot">
+      <p class="fict"><span class="pulse-dot"></span>Fictional data only</p>
+      <div class="themer" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" data-theme-set="light" aria-checked="true">Light</button>
+        <button type="button" role="radio" data-theme-set="dark" aria-checked="false">Dark</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="mainwrap">
+    <header class="bar">
+      <button type="button" class="iconbtn" id="sidebtn" aria-label="Open navigation" aria-controls="side" aria-expanded="false"><i class="ic ic-menu"></i></button>
+      <div class="crumbs"><span>Lumen Agency</span><span class="sep">/</span><strong id="crumb">Home</strong></div>
+      <span class="badge-sample">Concept D · sample data</span>
+      <button type="button" class="iconbtn" id="themebtn" aria-label="Toggle theme"><i class="ic ic-moon"></i></button>
+    </header>
+
+    <main id="main">
+    <section class="view" data-view="home" aria-labelledby="dh-home">
+      <div class="hero">
+        <span class="pill">New · Drift alerts in the sample desk</span>
+        <h1 id="dh-home">Consent that feels like<br>nothing happened.</h1>
+        <p class="sub">A banner your visitors barely notice and your lawyers can verify. Fast, fair and quietly correct.</p>
+        <div class="row"><a href="#onboarding" data-go="onboarding" class="b b-pri">Get started</a><a href="#checker" data-go="checker" class="b b-sec">Check a site <kbd>C</kbd></a></div>
+      </div>
+      <div class="demo" aria-label="Interactive banner demo">
+        <div class="demo-page" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="toastcb" id="homecb">
+          <p><strong>Cookies, briefly.</strong> We measure visits only if you say yes.</p>
+          <div class="row-s"><button type="button" class="b b-sec b-sm" data-choice="Rejected">Reject</button><button type="button" class="b b-pri b-sm" data-choice="Accepted">Accept</button></div>
+        </div>
+        <button type="button" class="b b-ghost b-sm replay" id="replay" hidden>Replay banner</button>
+      </div>
+      <div class="cards">
+        <a class="card" href="#builder" data-go="builder"><i class="ic ic-brush"></i><h2>Builder</h2><p>Live preview, every state, every breakpoint.</p></a>
+        <a class="card" href="#checker" data-go="checker"><i class="ic ic-scan"></i><h2>Checker</h2><p>See what fires before a choice.</p></a>
+        <a class="card" href="#agency" data-go="agency"><i class="ic ic-grid"></i><h2>Agency</h2><p>Many clients, one calm inbox.</p></a>
+        <a class="card" href="#reporting" data-go="reporting"><i class="ic ic-chart"></i><h2>Reporting</h2><p>Signed monthly evidence.</p></a>
+      </div>
+    </section>
+
+    <section class="view" data-view="onboarding" aria-labelledby="dh-onb" hidden>
+      <div class="narrow">
+        <div class="progress" aria-hidden="true"><span id="prog"></span></div>
+        <p class="kicker" id="okick">Step 1 of 3</p>
+        <h1 id="dh-onb">Let’s set up your first site</h1>
+        <div class="ostage" id="ostage">
+          <div class="opane" data-o="0">
+            <label class="fld"><span>Website</span><input id="osite" value="cedar-and-sage.example" spellcheck="false" autocomplete="off"></label>
+            <p class="hint">Sample domain. Nothing is contacted.</p>
+          </div>
+          <div class="opane" data-o="1" hidden>
+            <p class="lbl">What do you use?</p>
+            <div class="opts">
+              <button type="button" class="opt" aria-pressed="true"><b>Analytics</b><small>Visits and funnels</small></button>
+              <button type="button" class="opt" aria-pressed="false"><b>Session replay</b><small>Recordings</small></button>
+              <button type="button" class="opt" aria-pressed="false"><b>Advertising</b><small>Pixels and audiences</small></button>
+              <button type="button" class="opt" aria-pressed="false"><b>Chat widget</b><small>Support tools</small></button>
+            </div>
+          </div>
+          <div class="opane" data-o="2" hidden>
+            <div class="done"><span class="check" aria-hidden="true"></span><h2>Ready to install</h2><p>Your banner is drafted for <strong id="odone">cedar-and-sage.example</strong>. Everything is off until a visitor says yes.</p></div>
+          </div>
+        </div>
+        <div class="row between"><button type="button" class="b b-ghost" id="oback" disabled>Back</button><button type="button" class="b b-pri" id="onext">Continue</button></div>
+      </div>
+    </section>
+
+    <section class="view" data-view="builder" aria-labelledby="dh-b" hidden>
+      <div class="vhead"><h1 id="dh-b">Builder</h1><div class="seg" id="devseg" role="radiogroup" aria-label="Preview device"><span class="seg-ind" aria-hidden="true"></span><button type="button" role="radio" aria-checked="true" data-dev="desktop">Desktop</button><button type="button" role="radio" aria-checked="false" data-dev="tablet">Tablet</button><button type="button" role="radio" aria-checked="false" data-dev="mobile">Mobile</button></div></div>
+      <div class="bgrid">
+        <div class="panel">
+          <p class="lbl">Position</p>
+          <div class="seg seg-full" id="posseg" role="radiogroup" aria-label="Position"><span class="seg-ind" aria-hidden="true"></span><button type="button" role="radio" aria-checked="true" data-pos="bottom">Bottom</button><button type="button" role="radio" aria-checked="false" data-pos="corner">Corner</button><button type="button" role="radio" aria-checked="false" data-pos="center">Center</button></div>
+          <p class="lbl">Tone</p>
+          <div class="seg seg-full" id="toneseg" role="radiogroup" aria-label="Tone"><span class="seg-ind" aria-hidden="true"></span><button type="button" role="radio" aria-checked="true" data-tone="plain">Plain</button><button type="button" role="radio" aria-checked="false" data-tone="warm">Warm</button><button type="button" role="radio" aria-checked="false" data-tone="formal">Formal</button></div>
+          <label class="sw"><input type="checkbox" id="dshadow" checked><span class="sw-t" aria-hidden="true"></span>Soft shadow</label>
+          <label class="sw"><input type="checkbox" id="dblur"><span class="sw-t" aria-hidden="true"></span>Backdrop blur</label>
+          <button type="button" class="b b-pri b-full" id="publish">Publish draft</button>
+        </div>
+        <div class="canvas">
+          <div class="device dev-desktop" id="device">
+            <div class="device-top" aria-hidden="true"><i></i><i></i><i></i><span>cedar-and-sage.example</span></div>
+            <div class="device-body">
+              <div class="skel" aria-hidden="true"><span class="s1"></span><span class="s2"></span><span class="s3"></span><span class="s4"></span></div>
+              <div class="pcb pos-bottom shadow" id="pcb" role="dialog" aria-label="Banner preview">
+                <p id="pcopy"><strong>Cookies, briefly.</strong> We measure visits only if you say yes.</p>
+                <div class="row-s"><button type="button" class="b b-sec b-sm">Reject</button><button type="button" class="b b-sec b-sm">Settings</button><button type="button" class="b b-pri b-sm">Accept</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="checker" aria-labelledby="dh-c" hidden>
+      <div class="vhead"><h1 id="dh-c">Checker</h1></div>
+      <form class="scanbox" id="dscan">
+        <label class="sr" for="durl">Address</label>
+        <span class="scheme" aria-hidden="true">https://</span><input id="durl" value="oakline-studio.example" spellcheck="false" autocomplete="off">
+        <button type="submit" class="b b-pri b-sm" id="dscanbtn">Run check</button>
+      </form>
+      <p class="hint">Simulated. Results are fictional and generated locally.</p>
+      <div class="scanout" id="scanout" hidden>
+        <div class="ring-wrap"><svg viewBox="0 0 120 120" class="ring" aria-hidden="true"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" id="ringfg"/></svg><div class="ring-n"><strong id="score">0</strong><small>score</small></div></div>
+        <ul class="checks" id="checks"></ul>
+      </div>
+    </section>
+
+    <section class="view" data-view="agency" aria-labelledby="dh-a" hidden>
+      <div class="vhead"><h1 id="dh-a">Clients</h1><label class="filter"><span class="sr">Filter clients</span><input id="dfilter" placeholder="Filter…" autocomplete="off"></label></div>
+      <ul class="clist" id="clist"></ul>
+      <p class="hint" id="cempty" hidden>No sample clients match.</p>
+    </section>
+
+    <section class="view" data-view="reporting" aria-labelledby="dh-r" hidden>
+      <div class="vhead"><h1 id="dh-r">Reporting</h1><div class="seg" id="rangeseg" role="radiogroup" aria-label="Range"><span class="seg-ind" aria-hidden="true"></span><button type="button" role="radio" aria-checked="true" data-range="7">7d</button><button type="button" role="radio" aria-checked="false" data-range="30">30d</button><button type="button" role="radio" aria-checked="false" data-range="90">90d</button></div></div>
+      <div class="stats">
+        <div class="stat"><small>Opt-in rate</small><strong id="st1">—</strong></div>
+        <div class="stat"><small>Decisions</small><strong id="st2">—</strong></div>
+        <div class="stat"><small>Leaks blocked</small><strong id="st3">—</strong></div>
+      </div>
+      <div class="chartcard">
+        <div class="ch-head"><strong>Opt-in rate</strong><span class="hint" id="chv">Hover the line</span></div>
+        <svg id="dchart" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-label="Line chart of fictional opt-in rate"><path id="darea" class="area"/><path id="dline" class="line"/><line id="dcur" class="cur" x1="0" x2="0" y1="0" y2="200"/><circle id="ddot" class="dot" r="4" cx="-10" cy="-10"/></svg>
+      </div>
+      <button type="button" class="b b-sec" id="dexport">Export evidence (sample)</button>
+    </section>
+    </main>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Command menu" hidden>
+  <input id="kq" placeholder="Jump to…" autocomplete="off" aria-controls="klist" aria-label="Search commands">
+  <ul id="klist" role="listbox" aria-label="Commands"></ul>
+  <p class="kfoot"><kbd>↑</kbd><kbd>↓</kbd> move <kbd>↵</kbd> open <kbd>esc</kbd> close</p>
+</div>
+<ol class="toasts" id="toasts" aria-live="polite"></ol>
+</body>
+</html>

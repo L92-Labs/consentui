@@ -196,3 +196,20 @@ body.night .pf20{--pf-ok:#7fd3a8;--pf-rv:#f0c36a;--pf-at:#ff9a8f}
 .pf20-empty{margin:0;color:var(--pf-ink2)}
 @media (max-width:760px){.pf20-filters{grid-template-columns:1fr 1fr}.pf20-filters input{grid-column:1/-1}.pf20 :is(th,td){padding:6px 8px}}
 @media print{.pf20{display:none!important}}
+
+/* alpha.3: bulk QA, vendor library, approvals, brand preview */
+.pf20 .a3-meta { opacity: .75; }
+.pf20 .a3-bulk { margin-top: 1rem; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 18%, transparent); border-radius: 8px; padding: .5rem .75rem; }
+.pf20 .a3-bulk summary { cursor: pointer; font-weight: 600; }
+.pf20 .a3-note, .pf20 .a3-count { font-size: .85rem; opacity: .8; }
+.pf20 .a3-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .25rem .75rem; border: 0; padding: 0; margin: .5rem 0; max-height: 14rem; overflow: auto; }
+.pf20 .a3-vendors ul { list-style: none; padding: 0; margin: .25rem 0; }
+.pf20 .a3-vendors li { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem 0; }
+.pf20 .a3-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.pf20 .a3-field { display: grid; gap: .15rem; font-size: .85rem; }
+.pf20 .a3-primary { margin-top: .75rem; font-weight: 600; }
+.agency19-approval.a3-soon { border-left: 3px solid #b3261e; padding-left: .5rem; }
+.a3-brand-preview { --a3-accent: #225533; margin: .5rem 0; padding: .6rem .8rem; border-radius: 8px; border-top: 4px solid var(--a3-accent); display: grid; gap: .2rem; max-width: 24rem; background: color-mix(in srgb, var(--a3-accent) 8%, transparent); }
+.a3-brand-preview strong { color: var(--a3-accent); }
+@media (max-width: 760px) { .pf20 .a3-row { flex-direction: column; align-items: stretch; } }
+@media print { .a3-bulk, .a3-brand-preview { display: none; } }

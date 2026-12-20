@@ -363,3 +363,46 @@ export function regression(report, audit, previous) {
     manualReview: true,
   };
 }
+
+// Static, read-only review of a proposed integration change. No network, no file access.
+const trackerCalls = [
+  ["gtag", /\bgtag\s*\(\s*['"]config['"]/],
+  ["Google Tag Manager", /googletagmanager\.com\/(gtm|gtag)/],
+  ["Meta Pixel", /\bfbq\s*\(\s*['"]init['"]|connect\.facebook\.net/],
+  ["Hotjar", /static\.hotjar\.com|\bhj\s*\(/],
+  ["PostHog", /posthog\.init\s*\(/],
+  ["Segment", /analytics\.load\s*\(|cdn\.segment\.com/],
+  ["Sentry Replay", /replayIntegration\s*\(|new\s+Replay\s*\(/],
+];
+export function reviewIntegration(text) {
+  if (typeof text !== "string" || !text.trim() || text.length > 65536)
+    throw Error("Supply up to 64 KiB of source text");
+  const findings = [];
+  const loader = text.match(/<script[^>]*src=["']([^"']+)\/consent\.js["'][^>]*>/i);
+  const client = text.match(/import\s*\([^)]*["']([^"']+)\/client\.js["']/);
+  const origin = (loader || client)?.[1];
+  if (!origin) findings.push({ code: "missing_loader", severity: "review" });
+  else if (!/^https:\/\/[^/@?#]+$/.test(origin) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
+    findings.push({ code: "insecure_origin", severity: "review" });
+  if (loader && !/data-project=["'][a-f0-9-]{36}["']/.test(loader[0]))
+    findings.push({ code: "missing_project", severity: "review" });
+  if (client && !/connect\s*\(\s*["'][a-f0-9-]{36}["']/.test(text))
+    findings.push({ code: "missing_project", severity: "review" });
+  if ((text.match(/\/consent\.js["']/g) || []).length > 1 || (loader && client))
+    findings.push({ code: "duplicate_loader", severity: "review" });
+  if (client && !/\.destroy\s*\(/.test(text))
+    findings.push({ code: "missing_teardown", severity: "warn" });
+  const gated = /data-consent=|type=["']text\/plain["']|\bchoice\b|onConsent|hasConsent/.test(text);
+  for (const [vendor, pattern] of trackerCalls)
+    if (pattern.test(text) && !gated)
+      findings.push({ code: "ungated_tracker", vendor, severity: "review" });
+  if (/\b(sk|pk|api)[-_]?(live|key)?[-_][A-Za-z0-9]{16,}/i.test(text))
+    findings.push({ code: "possible_secret", severity: "review" });
+  return {
+    result: findings.some((f) => f.severity === "review") ? "review" : findings.length ? "warn" : "pass",
+    origin: origin ?? null,
+    findings,
+    manualReview: true,
+    note: "Static text review only. It cannot prove runtime behaviour or legal compliance.",
+  };
+}

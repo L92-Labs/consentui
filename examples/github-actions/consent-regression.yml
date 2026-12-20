@@ -1,0 +1,40 @@
+# ConsentUI consent regression check. Copy to .github/workflows/ in your site repository.
+# Scans a preview or staging URL you operate, compares it with a committed baseline and
+# fails when the scan needs review. Read-only: no tokens, no publishing, no deploy.
+name: Consent regression
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_URL: https://staging.example.org   # replace with a site you operate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install ConsentUI CLI and Chromium
+        run: |
+          npm install --no-save consentui@alpha playwright
+          npx playwright install --with-deps chromium
+      - name: Detect framework and existing integration
+        run: npx consentui doctor
+      - name: Scan and compare with baseline
+        run: |
+          if [ -f consent-baseline.json ]; then
+            npx consentui scan "$SITE_URL" --discover --max-pages 10 --compare consent-baseline.json --output consent-report.json
+          else
+            npx consentui scan "$SITE_URL" --discover --max-pages 10 --output consent-report.json
+          fi
+      - name: Keep report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consent-report
+          path: consent-report.json
+          retention-days: 14

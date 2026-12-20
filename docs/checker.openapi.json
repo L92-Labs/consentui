@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.2"
+    "version": "2.0.0-alpha.3"
   },
   "paths": {
     "/api/check": {
@@ -71,6 +71,362 @@
   },
   "components": {
     "schemas": {
+      "ReplayEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "request"
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "observed"
+                ]
+              },
+              "vendor": {
+                "type": "string"
+              },
+              "resource": {
+                "type": "string",
+                "enum": [
+                  "script",
+                  "xhr",
+                  "fetch",
+                  "ping",
+                  "image",
+                  "other"
+                ]
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "attempted",
+                  "delivered"
+                ]
+              }
+            },
+            "required": [
+              "t",
+              "kind",
+              "basis",
+              "vendor",
+              "resource",
+              "outcome"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "action"
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "simulated"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "load",
+                  "accept",
+                  "reject",
+                  "partial",
+                  "reopen",
+                  "withdraw",
+                  "reload"
+                ]
+              },
+              "applied": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "t",
+              "kind",
+              "basis",
+              "action",
+              "applied"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "signal"
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "observed",
+                  "simulated"
+                ]
+              },
+              "signal": {
+                "type": "string",
+                "enum": [
+                  "google-default",
+                  "google-update",
+                  "google-gcs",
+                  "gpc"
+                ]
+              },
+              "states": {
+                "type": "object",
+                "properties": {
+                  "ad_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "analytics_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_user_data": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_personalization": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  }
+                },
+                "required": []
+              },
+              "gcs": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "t",
+              "kind",
+              "basis",
+              "signal"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "storage"
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "inferred"
+                ]
+              },
+              "checkpoint": {
+                "type": "string"
+              },
+              "stores": {
+                "type": "object",
+                "properties": {
+                  "cookie": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "localStorage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "sessionStorage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "indexedDB": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "cookie",
+                  "localStorage",
+                  "sessionStorage",
+                  "indexedDB"
+                ]
+              },
+              "added": {
+                "type": "object",
+                "properties": {
+                  "cookie": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "localStorage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "sessionStorage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "indexedDB": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "cookie",
+                  "localStorage",
+                  "sessionStorage",
+                  "indexedDB"
+                ]
+              },
+              "removed": {
+                "type": "object",
+                "properties": {
+                  "cookie": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "localStorage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "sessionStorage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "indexedDB": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "cookie",
+                  "localStorage",
+                  "sessionStorage",
+                  "indexedDB"
+                ]
+              },
+              "unrecognized": {
+                "type": "object",
+                "properties": {
+                  "cookie": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "localStorage": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "sessionStorage": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "indexedDB": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "cookie",
+                  "localStorage",
+                  "sessionStorage",
+                  "indexedDB"
+                ]
+              }
+            },
+            "required": [
+              "t",
+              "kind",
+              "basis",
+              "checkpoint",
+              "stores",
+              "added",
+              "removed",
+              "unrecognized"
+            ]
+          }
+        ]
+      },
+      "Replay": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "mode": {
+            "const": "simulation"
+          },
+          "clock": {
+            "const": "relative-ms"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayEvent"
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "version",
+          "mode",
+          "clock",
+          "truncated",
+          "events"
+        ]
+      },
       "CheckerConfig": {
         "type": "object",
         "properties": {
@@ -180,6 +536,9 @@
         "properties": {
           "scenario": {
             "type": "string"
+          },
+          "replay": {
+            "$ref": "#/components/schemas/Replay"
           },
           "observed": {
             "type": "boolean"

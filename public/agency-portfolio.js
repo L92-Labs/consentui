@@ -1,5 +1,6 @@
 // Agency dashboard section: 2.0 command center, plus 1.9 hierarchy, portfolio
 // health, policy inheritance, approvals, white-label branding and client access.
+import { environmentOf, technicalScore, portfolioTechnicalScore, bulkPanel } from "./agency-alpha3.js";
 const date = (t) => new Date(t).toISOString().slice(0, 10);
 function el(parent, tag, text, cls) {
   const node = parent.ownerDocument.createElement(tag);
@@ -186,12 +187,13 @@ export function compareClients(sites) {
     .sort((a, b) => a.score - b.score || b.attention - a.attention || a.name.localeCompare(b.name));
 }
 
-export function filterSites(sites, { q = "", client = "", status = "", issue = "" } = {}) {
+export function filterSites(sites, { q = "", client = "", status = "", issue = "", env = "" } = {}) {
   const needle = fold(q).trim();
   return sites.filter(
     (s) =>
       (!client || String(s.client_id) === String(client)) &&
       (!status || s.status === status) &&
+      (!env || environmentOf(s) === env) &&
       (!issue || (s.issues || []).includes(issue)) &&
       (!needle ||
         [s.name, s.origin, s.brand, s.client, ...(s.issues || [])].some((v) =>
@@ -338,8 +340,14 @@ function commandCenter(body, state, filters, rerender) {
     [["", "Any issue"], ...Object.keys(severity).map((k) => [k, k])],
     filters.issue,
   );
+  const env = select(
+    bar,
+    "Environment filter",
+    [["", "All environments"], ["production", "Production"], ["staging", "Staging"]],
+    filters.env,
+  );
   const clear = button(bar, "Clear", () => {
-    Object.assign(filters, { q: "", client: "", status: "", issue: "" });
+    Object.assign(filters, { q: "", client: "", status: "", issue: "", env: "" });
     rerender();
   });
   clear.className = "pf20-ghost";
@@ -350,11 +358,12 @@ function commandCenter(body, state, filters, rerender) {
       client: client.value,
       status: status.value,
       issue: issue.value,
+      env: env.value,
     });
     paint();
   };
   q.oninput = apply;
-  for (const s of [client, status, issue]) s.onchange = apply;
+  for (const s of [client, status, issue, env]) s.onchange = apply;
 
   function paint() {
     view.replaceChildren();
@@ -375,6 +384,7 @@ function commandCenter(body, state, filters, rerender) {
       ["To review", totals.review, totals.review ? "review" : ""],
       ["Healthy", totals.healthy, "healthy"],
       ["Opt-in rate", fmtPct(pct(totals.granted, totals.total))],
+      ["Technical score", (() => { const t = portfolioTechnicalScore(shown); return t == null ? "—" : t + "/100"; })()],
     ]) {
       const k = el(kpis, "div", null, "pf20-kpi " + (cls || ""));
       el(k, "b", String(value));
@@ -443,6 +453,7 @@ function commandCenter(body, state, filters, rerender) {
       el(li, "span", statusText[p.site.status], "chip " + p.site.status);
       const txt = el(li, "div");
       el(txt, "strong", p.issue);
+      el(txt, "span", ` · ${environmentOf(p.site)} · tech ${technicalScore(p.site)}/100`, "a3-meta");
       el(txt, "span", ` · ${p.site.name} · ${p.site.client} › ${p.site.brand}`);
       el(txt, "small", "Next: " + p.action);
     }
@@ -451,6 +462,9 @@ function commandCenter(body, state, filters, rerender) {
         filters.all = !filters.all;
         paint();
       }).className = "pf20-ghost";
+
+    // Bulk QA plan (download only)
+    bulkPanel(view, shown, state.now, download);
 
     // Export
     const ex = el(view, "div", null, "pf20-export");
@@ -471,7 +485,7 @@ function commandCenter(body, state, filters, rerender) {
 
 export function setupAgency19(root, api) {
   let state, folders;
-  const filters = { q: "", client: "", status: "", issue: "", all: false };
+  const filters = { q: "", client: "", status: "", issue: "", env: "", all: false };
   const say = el(root, "p", null, "agency19-status");
   say.setAttribute("role", "status");
   const body = el(root, "div", null, "agency19");
@@ -630,9 +644,18 @@ export function setupAgency19(root, api) {
     // Approvals
     const approvals = el(body, "details", null, "agency19-approvals");
     el(approvals, "summary", `Approvals (${state.approvals.filter((a) => a.status === "pending").length} pending)`);
-    for (const a of state.approvals) {
-      const row = el(approvals, "div", null, "agency19-approval");
+    const order = { pending: 0 };
+    const queue = [...state.approvals].sort(
+      (a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || a.expires - b.expires,
+    );
+    if (!queue.length) el(approvals, "p", "No review links yet.", "pf20-empty");
+    for (const a of queue) {
+      const left = Math.ceil((a.expires - state.now) / 86400000);
+      const soon = a.status === "pending" && left <= 2;
+      const row = el(approvals, "div", null, "agency19-approval" + (soon ? " a3-soon" : ""));
       el(row, "strong", `${a.site} · ${a.client} · ${a.status}`);
+      if (a.status === "pending")
+        el(row, "span", left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · expires today", soon ? "chip attention" : "chip review");
       el(
         row,
         "small",
@@ -674,11 +697,23 @@ export function setupAgency19(root, api) {
     wcolor.value = wl.color || "#225533";
     const wfoot = input(form, "Footer line");
     wfoot.value = wl.footer || "";
+    const preview = el(white, "div", null, "a3-brand-preview");
+    preview.setAttribute("aria-label", "White label preview");
+    const ptitle = el(preview, "strong");
+    const pfoot = el(preview, "small");
+    const paintPreview = () => {
+      preview.style.setProperty("--a3-accent", safeColor(wcolor.value));
+      ptitle.textContent = wname.value.trim() || "Portfolio";
+      pfoot.textContent = wfoot.value.trim() || (hideBox?.checked ? "" : "Prepared with ConsentUI");
+    };
+    let hideBox;
     const hide = el(form, "label", " Hide ConsentUI credit");
-    const hideBox = el(hide, "input");
+    hideBox = el(hide, "input");
     hideBox.type = "checkbox";
     hideBox.checked = !!wl.hide_vendor;
     hide.prepend(hideBox);
+    for (const n of [wname, wcolor, wfoot, hideBox]) n.oninput = n.onchange = paintPreview;
+    paintPreview();
     button(form, "Save white label", () =>
       run(() =>
         api("agency/v19/whitelabel", "POST", {

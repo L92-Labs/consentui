@@ -350,6 +350,13 @@ test("Example is local, responsive, and replaced entirely by a live report", asy
   await expect(report).toContainText("foldpress.example");
   await expect(report.locator("#scan-handoff")).toHaveCount(0);
   await expect(report.locator(".scenario")).toHaveCount(10);
+  const replay = report.locator(".cr-replay:visible");
+  await expect(replay).toContainText("Synthetic example");
+  const toggle = replay.locator('button[data-kind="action"]');
+  await toggle.click();
+  await expect(replay.locator(".is-action").first()).toBeHidden();
+  await toggle.click();
+  await expect(replay.locator(".is-action").first()).toBeVisible();
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

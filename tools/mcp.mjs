@@ -13,6 +13,8 @@ import {
   marketFor,
 } from "../dist/index.js";
 import { audit, scanOptions } from "./audit.mjs";
+import { reviewIntegration } from "./repository.mjs";
+import { frameworks, snippetFor, defaultBase } from "./init.mjs";
 import {
   clientReport,
   suggestConfiguration,
@@ -82,6 +84,30 @@ const tools = [
     },
   ],
   [
+    "integration_snippet",
+    "Return a framework-aware install snippet for a project ID. Offline; writes nothing.",
+    {
+      type: "object",
+      properties: {
+        project: { type: "string", pattern: "^[a-f0-9-]{36}$" },
+        framework: { enum: frameworks },
+        base: { type: "string", maxLength: 200 },
+      },
+      required: ["project"],
+      additionalProperties: false,
+    },
+  ],
+  [
+    "review_integration",
+    "Statically review proposed install code or a diff for loader, project, teardown and ungated trackers. Offline, read-only.",
+    {
+      type: "object",
+      properties: { source: { type: "string", maxLength: 65536 } },
+      required: ["source"],
+      additionalProperties: false,
+    },
+  ],
+  [
     "setup_guide",
     "Choose an onboarding path and identify which actions need a human owner.",
   ],
@@ -145,6 +171,13 @@ async function call(name, args) {
       installation,
     );
   }
+  if (name === "integration_snippet")
+    return {
+      framework: args.framework || "html",
+      snippet: snippetFor(args.framework || "html", args.project, args.base || (await defaultBase())),
+      manualReview: true,
+    };
+  if (name === "review_integration") return reviewIntegration(args.source);
   if (name === "setup_guide")
     return {
       enrollment: agentTools.some(([t]) => t === "create_account")
@@ -300,7 +333,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "2.0.0-alpha.2" },
+      serverInfo: { name: "consentui", version: "2.0.0-alpha.3" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-device="desktop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConsentUI concept B · Ledger</title>
+<link rel="stylesheet" href="b.css">
+<script src="b.js" defer></script>
+</head>
+<body>
+<div class="tools" role="group" aria-label="Preview controls">
+  <span class="fic" role="note"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z"/><path d="M8 6v4M8 12v.01"/></svg>Fictional sample data throughout</span>
+  <span class="sp"></span>
+  <button data-device="desktop" aria-pressed="true">Desktop</button><button data-device="tablet" aria-pressed="false">Tablet</button><button data-device="mobile" aria-pressed="false">Mobile</button>
+  <button data-theme-btn aria-label="Switch to dark theme">Dark</button>
+</div>
+<div class="frame">
+<header class="mast">
+  <div class="logo"><span class="mk" aria-hidden="true"></span>ConsentUI <em>2.0 alpha.3</em></div>
+  <nav aria-label="Product">
+    <div class="ng"><span>CMP</span><button data-v="inspector" aria-current="page">Inspector</button><button data-v="notice">Notice</button><button data-v="records">Records</button></div>
+    <div class="ng"><span>Agency</span><button data-v="clients">Clients</button><button data-v="report">Monthly report</button></div>
+  </nav>
+</header>
+<main>
+<section data-p="inspector">
+  <div class="head"><h1>One visit, read line by line</h1><p>larkfield-outdoor.example · Lyon, FR · Safari 18 on iPhone · 14:02:07</p></div>
+  <div class="split">
+    <div>
+      <div class="sum"><p><b class="n bad">1</b> call left before the visitor chose</p><p><b class="n">2.1 s</b> until choice</p><p><b class="n ok">rc-0451</b> receipt signed</p></div>
+      <ol class="ledger" id="ledger"></ol>
+    </div>
+    <aside class="note" id="note" aria-live="polite"></aside>
+  </div>
+</section>
+<section data-p="notice" hidden>
+  <div class="head"><h1>Notice preview</h1><p>What visitors in France see first</p></div>
+  <div class="mock"><div class="site"><i></i><i></i><i></i></div>
+   <div class="ban"><h2>Larkfield uses cookies with your say</h2><p>We use analytics to improve the shop. Marketing only runs if you allow it.</p>
+   <div class="btns"><button class="b2">Refuse all</button><button class="b2">Choose</button><button class="b1">Accept all</button></div></div></div>
+</section>
+<section data-p="records" hidden>
+  <div class="head"><h1>Consent records</h1><p>Signed receipts, kept 13 months</p></div>
+  <table class="tb"><thead><tr><th>Receipt</th><th>Site</th><th>Choice</th><th>When</th></tr></thead><tbody id="rec"></tbody></table>
+</section>
+<section data-p="clients" hidden>
+  <div class="head"><h1>Northlane Studio clients</h1><p>Sample agency · 5 sites under care</p></div>
+  <ul class="cards" id="cards"></ul>
+</section>
+<section data-p="report" hidden>
+  <div class="head"><h1>November in brief</h1><p>Prepared for Larkfield Outdoor · draft</p></div>
+  <article class="rep"><p class="lede">One tracking pixel loaded before consent on 3 of 30 checks. We moved it behind the Marketing switch on 18 November. Every check since then has been clean.</p>
+   <div class="bars" id="bars" role="img" aria-label="Daily checks with issues, November, sample data"></div><p class="cap">Daily checks, 1 to 30 November. Red marks a check with a call before choice.</p></article>
+</section>
+</main>
+</div>
+</body>
+</html>

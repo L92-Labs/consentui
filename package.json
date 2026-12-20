@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "2.0.0-alpha.2",
+  "version": "2.0.0-alpha.3",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -15,6 +15,7 @@
     "tools/repository.mjs",
     "tools/intelligence.mjs",
     "public/catalog19.js",
+    "public/catalog20.js",
     "tools/verification.mjs",
     "tools/evidence17.mjs",
     "tools/scan-evidence.mjs",
@@ -54,6 +55,7 @@
     "mcp": "node tools/mcp.mjs",
     "start": "node server/local.mjs",
     "platform": "npm run demo && cp dist/index.js dist/style.css public/ && cp dist/tags.js dist/visitor.js public/",
+    "inspect:pages": "node tools/inspect-pages.mjs",
     "check:matrix": "node tools/check-matrix.mjs",
     "api:generate": "node tools/check-contract.mjs",
     "monitor": "node tools/monitor.mjs",

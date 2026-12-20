@@ -5,7 +5,7 @@ COPY package*.json ./
 RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund && \
     ./node_modules/.bin/playwright install --with-deps chromium --only-shell && \
     rm -rf /var/lib/apt/lists/* /root/.npm
-COPY public/index.js public/signals.js public/catalog19.js ./public/
+COPY public/index.js public/signals.js public/catalog19.js public/catalog20.js ./public/
 COPY docs ./docs/
 COPY server/check-partial.mjs server/check-api.mjs server/check-browser.mjs server/check-node.mjs ./server/
 USER node

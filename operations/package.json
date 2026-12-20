@@ -1,0 +1,13 @@
+{
+  "name": "consentui-operations",
+  "private": true,
+  "type": "module",
+  "description": "Operator-run distributed QA job queue for approved consent checks",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "migrate": "node cli.mjs migrate",
+    "worker": "node cli.mjs worker",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": { "pg": "8.23.1" }
+}

@@ -5,6 +5,8 @@ import * as catalog from "../public/catalog19.js";
 import { fromKey, requestVendor, detectorGroups as groups } from "../public/signals.js";
 const read = (file) => readFileSync(file, "utf8");
 const { version } = JSON.parse(read("package.json"));
+const attribution = read("public/catalog20.js").split("*/")[0].slice(3).trim();
+if (!attribution.includes("Patrick Hulce")) throw Error("Missing catalog attribution");
 const paths = {
   "Datadog Browser SDK":
     "Browser library or session key. Check intake separately.",
@@ -144,8 +146,8 @@ ${entries
 </html>
 `;
 for (const [file, value] of [
-  ["docs/detectors.html", markup.replace(/^ +$\n/gm, "")],
-  ["docs/detectors.json", JSON.stringify({ version, entries }, null, 2) + "\n"],
+  ["docs/detectors.html", markup.replace("</html>", "<!-- " + attribution + " -->\n</html>").replace(/^ +$\n/gm, "")],
+  ["docs/detectors.json", JSON.stringify({ version, attribution, entries }, null, 2) + "\n"],
 ]) {
   if (process.argv.includes("--check")) {
     if (read(file) !== value)

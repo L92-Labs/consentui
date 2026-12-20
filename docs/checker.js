@@ -926,6 +926,18 @@ import { profiles } from "./check-profiles.js";
         const request = accepted || scenario === "initial";
         return {
           scenario, observed: true,
+          replay: {
+            version: 1, mode: "simulation", clock: "relative-ms", truncated: false,
+            events: [
+              { t: 0, kind: "action", action: "load", applied: true, basis: "simulated" },
+              { t: 200, kind: "signal", signal: "google-default", states: denied, basis: "observed" },
+              ...(choice ? [
+                { t: 1200, kind: "action", action: scenario.replace("mobile-",""), applied: true, basis: "simulated" },
+                { t: 1300, kind: "signal", signal: "google-update", states: update, basis: "observed" },
+              ] : []),
+              ...(request ? [{ t: choice ? 1500 : 800, kind: "request", vendor: analytics, outcome: "attempted", resource: "fetch", basis: "observed" }] : []),
+            ]
+          },
           requests: request ? [analytics] : [],
           storage: request || scenario === "withdraw" ? [analytics] : [],
           google: { default: denied, ...(choice ? { update } : {}) },
