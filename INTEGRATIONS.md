@@ -172,7 +172,7 @@ Each recipe returns an `Integration`. They accept `id`, `vendor`, `purposes`, `m
 | `gtm({ gtag, dataLayer?, load?, event? })` | analytics, marketing or preferences (`any`) | `gtag("consent","update", googleConsentState(choice))` and a `consentui_change` data-layer event with four booleans | All six signals denied, plus a final event |
 | `posthog({ load })` | analytics | `opt_in_capturing()`. Recording runs only while replay is also granted | `stopSessionRecording()`, `opt_out_capturing()` |
 | `datadog({ load })` (RUM) | analytics | `setTrackingConsent("granted")`. Replay recording follows the replay purpose | Replay stops, then `setTrackingConsent("not-granted")` |
-| `sentry({ load })` | analytics (override as needed) | Optional `replay.start()` / `replay.stop()` follow replay | Replay stops, then `close()` |
+| `sentry({ load })` | analytics (override as needed) | Optional `replay.start()` / `replay.stop({ flush: false })` follow replay | Replay stops, then `close()` |
 | `meta({ fbq, load? })` | marketing | `load`, then `fbq("consent","grant")` | `fbq("consent","revoke")` |
 | `clarity({ clarity, load? })` | analytics | `clarity("consentv2",{analytics_Storage, ad_Storage})`, where the ads signal follows marketing | Both denied, then `clarity("consent", false)` |
 | `segment({ load(ctx, categories), onCategories? })` | analytics or marketing (`any`) | The host loads with the purpose categories, for example to filter destinations. Later changes go to `onCategories` | `reset()` |
@@ -181,3 +181,10 @@ Each recipe returns an `Integration`. They accept `id`, `vendor`, `purposes`, `m
 Helpers: `googleConsentDefaults()` returns all six Google signals denied; push them with `gtag("consent","default", …)` before any Google tag. `matomoDefaults(mode)` returns the `requireConsent` or `requireCookieConsent` command to push before the tracker. `allows(integration, choice, grants)` exposes the eligibility rule.
 
 Use a fresh recipe for each registry. Await `unregister()` before replacing it. A recipe cannot undo requests or stop a script loaded separately. For Segment, configure destination filtering in `load` and `onCategories`, and use `clear` to disable destinations on withdrawal. Keep vendor scripts out of the page until `load` runs, and check each vendor's consent API against its current documentation before production. Tests: `npx playwright test tests/integrations20.spec.js` runs the whole lifecycle against mock callbacks and asserts that the browser makes zero requests.
+
+### Check the vendor configuration before enabling a recipe
+
+- [Sentry Replay session controls](https://docs.sentry.io/platforms/javascript/session-replay/understanding-sessions/) document how to stop without sending buffered events. Use a version supporting `flush: false` and keep automatic replay off. The host wrapper must forward the options to the SDK.
+- [Datadog RUM tracking consent](https://docs.datadoghq.com/real_user_monitoring/application_monitoring/browser/advanced_configuration/?tab=npm) covers the initial tracking state. Keep automatic replay off when analytics and replay have separate grants.
+- [Clarity Consent V2](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-consent-api-v2) describes the analytics and advertising signals. Test both when marketing permission changes independently.
+- [Matomo consent controls](https://developer.matomo.org/guides/tracking-consent) distinguish tracking and cookie consent. Choose the appropriate mode before loading the tracker.

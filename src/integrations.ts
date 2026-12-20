@@ -541,7 +541,7 @@ export function datadog(options: Base & { load: Load<DatadogRumLike> }) {
 
 export type SentryLike = {
   close?(timeout?: number): unknown;
-  replay?: { start(): void; stop(): unknown };
+  replay?: { start(): void; stop(options: { flush: false }): unknown };
 };
 /** Sentry: host decides the purpose (default analytics); replay needs replay too. */
 export function sentry(options: Base & { load: Load<SentryLike> }) {
@@ -552,7 +552,7 @@ export function sentry(options: Base & { load: Load<SentryLike> }) {
     if (!client?.replay || want === recording) return;
     recording = want;
     if (want) await client.replay.start();
-    else await client.replay.stop();
+    else await client.replay.stop({ flush: false });
   };
   return recipe(
     { id: "sentry", purposes: ["analytics"] },

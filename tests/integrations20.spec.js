@@ -374,7 +374,7 @@ test("vendor recipes call only host callbacks and tear down on revocation", asyn
   await sdk.apply(choose({ analytics: true, marketing: true }));
   expect(calls).toContainEqual(["ph.stopSessionRecording"]);
   expect(calls).toContainEqual(["dd.stopSessionReplayRecording"]);
-  expect(calls).toContainEqual(["sentry.replay.stop"]);
+  expect(calls).toContainEqual(["sentry.replay.stop", { flush: false }]);
   expect(calls).not.toContainEqual(["ph.opt_out_capturing"]);
 
   calls.length = 0;
