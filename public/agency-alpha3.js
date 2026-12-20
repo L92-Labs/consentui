@@ -92,6 +92,18 @@ export function authorizedSites(sites, ids) {
   return sites.filter((s) => want.has(String(s.id)));
 }
 
+// Export origins only. Approval is a separate operator action.
+export function queuePlan(sites) {
+  const origins = [...new Set(sites.map(s => s.origin))];
+  if (!origins.length || origins.length > 100) throw Error("Select 1–100 distinct sites.");
+  return origins.map(origin => {
+    const u = new URL(origin);
+    if (u.origin !== origin || u.protocol !== "https:" || u.port)
+      throw Error("Select only HTTPS sites on the default port.");
+    return {origin, approved:false, runner:"agency", paths:["/"], profiles:["default"], devices:["desktop","mobile"]};
+  });
+}
+
 // Markdown QA plan. Names, origins, checks and vendor list only: no ids,
 // revisions, tokens, links or configuration.
 export function qaPlan(sites, vendors, now) {
@@ -198,6 +210,15 @@ export function bulkPanel(parent, shown, now, download) {
     const chosen = authorizedSites(shown, picked);
     if (!chosen.length) return (count.textContent = "Select at least one site.");
     download(`qa-plan-${new Date(now).toISOString().slice(0, 10)}.md`, "text/markdown;charset=utf-8", qaPlan(chosen, vendors, now));
+  };
+  const batch = el(box, "button", "Export scan queue");
+  batch.type = "button";
+  batch.onclick = () => {
+    try {
+      const plans = queuePlan(authorizedSites(shown, picked));
+      download("consentui-queue.json", "application/json", JSON.stringify(plans, null, 2));
+      count.textContent = "Review each origin and approve it before running the operator queue.";
+    } catch (error) { count.textContent = error.message; }
   };
   return box;
 }

@@ -352,6 +352,8 @@ test("Example is local, responsive, and replaced entirely by a live report", asy
   await expect(report.locator(".scenario")).toHaveCount(10);
   const replay = report.locator(".cr-replay:visible");
   await expect(replay).toContainText("Synthetic example");
+  await replay.locator(".cr-event-row").first().click();
+  await expect(replay.locator(".cr-event-context")).toContainText("Google Analytics");
   const toggle = replay.locator('button[data-kind="action"]');
   await toggle.click();
   await expect(replay.locator(".is-action").first()).toBeHidden();

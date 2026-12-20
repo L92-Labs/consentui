@@ -924,6 +924,8 @@ import { profiles } from "./check-profiles.js";
         const update = accepted ? { ...denied, analytics_storage: "granted" } : denied;
         const choice = !["initial", "mobile"].includes(scenario);
         const request = accepted || scenario === "initial";
+        const stored = request || scenario === "withdraw" ? [analytics] : [];
+        const stores = (cookie = []) => ({ cookie, localStorage: [], sessionStorage: [], indexedDB: [] });
         return {
           scenario, observed: true,
           replay: {
@@ -936,10 +938,14 @@ import { profiles } from "./check-profiles.js";
                 { t: 1300, kind: "signal", signal: "google-update", states: update, basis: "observed" },
               ] : []),
               ...(request ? [{ t: choice ? 1500 : 800, kind: "request", vendor: analytics, outcome: "attempted", resource: "fetch", basis: "observed" }] : []),
+              { t: choice ? 1800 : 1000, kind: "storage", basis: "inferred", checkpoint: scenario,
+                stores: stores(stored), added: stores(scenario.endsWith("withdraw") ? [] : stored),
+                removed: stores(scenario === "mobile-withdraw" ? [analytics] : []),
+                unrecognized: { cookie: 0, localStorage: 0, sessionStorage: 0, indexedDB: 0 } },
             ]
           },
           requests: request ? [analytics] : [],
-          storage: request || scenario === "withdraw" ? [analytics] : [],
+          storage: stored,
           google: { default: denied, ...(choice ? { update } : {}) },
           hits: request ? [{ gcs: accepted ? "G101" : "G100" }] : [],
         };

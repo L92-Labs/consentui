@@ -2,7 +2,7 @@
 // Operator CLI. No HTTP listener: workers only make outbound connections.
 import { readFile } from "node:fs/promises";
 import pg from "pg";
-import { migrate, enqueue, stats, reap } from "./queue.mjs";
+import { migrate, enqueueBatch, stats, reap } from "./queue.mjs";
 import { workLoop } from "./worker.mjs";
 import { createLogger } from "./log.mjs";
 
@@ -22,12 +22,12 @@ try {
     if (!file) throw Error("Usage: cli.mjs enqueue plan.json (QA_APPROVED_BY=<operator>)");
     const spec = JSON.parse(await readFile(file, "utf8"));
     const { plan } = await import("../tools/check-matrix.mjs");
-    const id = await enqueue(pool, spec, {
+    const ids = await enqueueBatch(pool, Array.isArray(spec) ? spec : [spec], {
       approvedBy, validatePlan: plan,
       dailyBudget: num(process.env.QA_DAILY_BUDGET, 20),
       maxAttempts: num(process.env.QA_MAX_ATTEMPTS, 3),
     });
-    log.info("enqueued", { job_id: id });
+    log.info("enqueued", { job_ids: ids });
   } else if (cmd === "worker") {
     const ac = new AbortController();
     for (const s of ["SIGTERM", "SIGINT"]) process.once(s, () => ac.abort());

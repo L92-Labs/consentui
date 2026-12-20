@@ -100,13 +100,35 @@
     if (!data) return null;
     const hid = "cr-replay-" + ++uid;
     const list = el("ol", { class: "cr-replay-list", "aria-labelledby": hid });
-    const items = data.events.map((e) => {
+    const items = data.events.map((e, index) => {
       const [what, detail, tone] = replayLine(e);
       const li = el("li", { class: "cr-replay-item is-" + e.kind + " tone-" + tone, "data-kind": e.kind },
         el("span", { class: "cr-replay-t" }, "+" + (e.t / 1000).toFixed(1) + " s"),
         el("span", { class: "cr-replay-kind" }, RKINDS[e.kind]),
         el("span", { class: "cr-replay-what" }, what, detail ? el("span", { class: "cr-replay-detail" }, " — " + detail) : null),
         el("span", { class: "cr-replay-basis is-" + e.basis }, RBASIS[e.basis]));
+      const row = el("summary", { class: "cr-event-row" }, ...li.childNodes);
+      const details = el("details", {}, row);
+      details.addEventListener("toggle", () => {
+        if (!details.open || details.children.length > 1) return;
+        // Use adjacent action boundaries, never infer causation from timing.
+        let start = index, end = index + 1;
+        while (start && data.events[start].kind !== "action") start--;
+        while (end < data.events.length && data.events[end].kind !== "action") end++;
+        const phase = data.events.slice(start, end);
+        const context = el("div", { class: "cr-event-context" },
+          el("strong", {}, "Same step · " + (RACTIONS[phase[0].action] || "Visit start")),
+          el("p", {}, "Events grouped by time. The action may not have caused them."));
+        for (const kind of ["request", "signal", "storage"]) {
+          const values = new Set(phase.filter(x => x.kind === kind).map(x => {
+            const [name, info] = replayLine(x);
+            return info ? name + " — " + info : name;
+          }));
+          context.append(el("strong", {}, RKINDS[kind]), el("p", {}, [...values].join(" · ") || "None recorded"));
+        }
+        details.append(context);
+      });
+      li.append(details);
       list.append(li);
       return li;
     });

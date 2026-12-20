@@ -48,3 +48,7 @@ Tests use `test/fake-matrix.mjs` (same argv contract, no network). DB tests
 skip without `QA_TEST_DATABASE_URL`.
 
 See [CLOUD_RUN.md](CLOUD_RUN.md) for deployment.
+
+### Agency batches
+
+The enqueue command also accepts a JSON array from the agency dashboard. Verify permission for each origin and path before changing each plan's `approved` field to true. With the database and operator identity configured, run `node cli.mjs enqueue consentui-queue.json` from this directory. Up to 100 jobs are inserted in one transaction. Invalid plans or a single exceeded budget cancel the whole batch. Workers pick up committed jobs separately.

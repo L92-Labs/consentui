@@ -41,7 +41,7 @@ or a call slower than 500 ms gives an empty list.
 
 ## Report
 
-`docs/checker-report.js` renders the timeline in each scenario panel. Filter
+`docs/checker-report.js` renders the timeline in each scenario panel. Expand any event to inspect the requests, signals and storage changes grouped between simulated actions. Timing alone cannot prove causation. Filter
 buttons (`aria-pressed`) toggle each kind, and a polite live region reports
 how many events are shown. Basis badges use text as well as style: dashed for
 inferred, italic for simulated. Unknown kinds or labels are dropped.

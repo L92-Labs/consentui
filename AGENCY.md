@@ -104,3 +104,7 @@ Client-side only, in `public/agency-alpha3.js`, wired into the command center. I
 - **White label preview.** A live preview shows name, accent (invalid falls back to `#225533`) and footer while editing. Saving is unchanged.
 
 Verify with `node_modules/.bin/playwright test tests/alpha3.spec.js tests/portfolio20.spec.js --output=.wrangler/a3`.
+
+### Export selected sites for operator QA
+
+In Bulk QA, **Export scan queue** creates a local JSON file for up to 100 distinct HTTPS origins. The default plan checks desktop and mobile at the root path. It contains no workspace keys and every plan starts with `approved: false`. Review each site, remove any outside your authorization and set approval individually. Use the [operator queue](operations/README.md) to run approved jobs.

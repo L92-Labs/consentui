@@ -3,7 +3,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate, enqueue, lease, heartbeat, complete, fail, stats } from "../queue.mjs";
+import { migrate, enqueueBatch, enqueue, lease, heartbeat, complete, fail, stats } from "../queue.mjs";
 import { workOnce, runMatrix } from "../worker.mjs";
 import { createLogger, redact } from "../log.mjs";
 import { plan } from "../../tools/check-matrix.mjs";
@@ -127,4 +127,19 @@ test("OTLP HTTP export posts redacted OTLP/JSON logs", async () => {
   const fails = createLogger({ write: (x) => calls.push(x), endpoint: "http://x/v1/logs", fetchImpl: async () => { throw Error("down"); } });
   fails.info("m"); await fails.flush();
   assert.match(calls.at(-1), /otlp export failed/);
+});
+
+test("agency batch requires approval for every site and rolls back on budget limits", db, async () => {
+  await reset();
+  const { queuePlan } = await import("../../public/agency-alpha3.js");
+  const batch = queuePlan([{origin:"https://alpha.example.com"}, {origin:"https://shop.example.com"}]);
+  const options = {approvedBy:"operator", validatePlan:plan, dailyBudget:1};
+  batch[0].approved = true;
+  await assert.rejects(enqueueBatch(pool, batch, options), /approved/);
+  batch[1].approved = true;
+  await enqueue(pool, batch[1], options);
+  await assert.rejects(enqueueBatch(pool, batch, options), /budget/);
+  assert.equal((await pool.query("SELECT * FROM consent_qa.jobs")).rowCount, 1);
+  await reset();
+  assert.equal((await enqueueBatch(pool, batch, options)).length, 2);
 });

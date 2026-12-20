@@ -17,29 +17,39 @@ export function validateSpec(spec, approvedBy, validatePlan) {
   return origin.origin;
 }
 
-export async function enqueue(pool, spec, { approvedBy, dailyBudget = 20, maxAttempts = 3, validatePlan } = {}) {
-  const origin = validateSpec(spec, approvedBy, validatePlan);
+export async function enqueue(pool, spec, options) {
+  return (await enqueueBatch(pool, [spec], options))[0];
+}
+
+export async function enqueueBatch(pool, specs, { approvedBy, dailyBudget = 20, maxAttempts = 3, validatePlan } = {}) {
+  if (!Array.isArray(specs) || !specs.length || specs.length > 100) throw Error("Expected 1–100 plans");
+  if (!Number.isInteger(dailyBudget) || dailyBudget < 1) throw Error("Invalid daily budget");
+  const plans = specs.map(spec => ({spec, origin: validateSpec(spec, approvedBy, validatePlan)}));
+  plans.sort((a,b) => a.origin.localeCompare(b.origin));
+  const ids = [];
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const b = await client.query(
-      `INSERT INTO consent_qa.budgets (origin, day, used) VALUES ($1, (now() AT TIME ZONE 'utc')::date, 1)
-       ON CONFLICT (origin, day) DO UPDATE SET used = budgets.used + 1 WHERE budgets.used < $2
-       RETURNING used`,
-      [origin, dailyBudget],
-    );
-    if (!b.rowCount) {
-      await client.query("ROLLBACK");
-      const e = Error(`Daily budget of ${dailyBudget} jobs reached for origin`);
-      e.code = "BUDGET_EXCEEDED";
-      throw e;
+    for (const {origin, spec} of plans) {
+      const b = await client.query(
+        `INSERT INTO consent_qa.budgets (origin, day, used) VALUES ($1, (now() AT TIME ZONE 'utc')::date, 1)
+         ON CONFLICT (origin, day) DO UPDATE SET used = budgets.used + 1 WHERE budgets.used < $2
+         RETURNING used`,
+        [origin, dailyBudget],
+      );
+      if (!b.rowCount) {
+        const e = Error(`Daily budget of ${dailyBudget} jobs reached for origin`);
+        e.code = "BUDGET_EXCEEDED";
+        throw e;
+      }
+      const r = await client.query(
+        `INSERT INTO consent_qa.jobs (origin, spec, approved_by, max_attempts) VALUES ($1, $2, $3, $4) RETURNING id`,
+        [origin, spec, approvedBy, maxAttempts],
+      );
+      ids.push(Number(r.rows[0].id));
     }
-    const r = await client.query(
-      `INSERT INTO consent_qa.jobs (origin, spec, approved_by, max_attempts) VALUES ($1, $2, $3, $4) RETURNING id`,
-      [origin, spec, approvedBy, maxAttempts],
-    );
     await client.query("COMMIT");
-    return Number(r.rows[0].id);
+    return ids;
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw e;
