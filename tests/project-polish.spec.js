@@ -147,12 +147,16 @@ test("Monitoring keeps report actions beside the heading and names languages", a
   await page.click("#tabs [data-tab=monitor]");
   const head = page.locator(".insight-head");
   await expect(head.locator("h3")).toHaveText("Signed choices · 4");
-  const box = async (s) => head.locator(s).first().boundingBox();
-  const [title, csv, hint] = await Promise.all([
-    box("h3"),
-    box("button"),
-    box(".hint"),
-  ]);
+  // The status refresh replaces the header. Measure one rendered frame.
+  await expect(head.locator("button").first()).toBeVisible();
+  const [title, csv, hint] = await page.evaluate(() =>
+    ["h3", "button", ".hint"].map((selector) => {
+      const element = document.querySelector(".insight-head " + selector);
+      const { y, height } = element.getBoundingClientRect();
+      return { y, height };
+    }),
+  );
+  expect(csv.height).toBeGreaterThan(0);
   expect(csv.y).toBeLessThan(title.y + title.height);
   expect(hint.y).toBeGreaterThanOrEqual(csv.y + csv.height);
   await expect(

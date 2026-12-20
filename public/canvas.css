@@ -5,6 +5,10 @@
   padding: 0;
   --rail-width: clamp(390px, 34vw, 540px);
 }
+/* Translating the viewport-height view adds page scroll during entry. */
+#projectsView.view:not([hidden]) {
+  animation: none;
+}
 #app:has(#projectsView:not([hidden])) {
   position: relative;
 }
@@ -1096,9 +1100,6 @@ body:has(#app:not([hidden]) #projectsView:not([hidden])) #main {
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
     background: var(--paper);
-  }
-  #projectsView:has(.expanded) {
-    animation: none;
   }
   #canvasPane.expanded #canvasStage {
     padding: 8px 6px 0;
