@@ -5,9 +5,14 @@ import { parseArgs } from "node:util";
 import { isAbsolute } from "node:path";
 import { audit, scanOptions } from "./audit.mjs";
 import { init } from "./init.mjs";
-import { diffScans } from "./scan-evidence.mjs";
+import {
+  clientReport,
+  suggestConfiguration,
+  diffScans,
+} from "./scan-evidence.mjs";
 
 const usage = `Usage:
+  consentui init --site URL [--path /path] [--discover] [--max-pages N] [--output FILE]
   consentui init --project UUID [--base HTTPS_URL] [--output FILE]
   consentui scan URL [--path /path] [--discover] [--max-pages N] [--inventory]
                     [--compare FILE] [--output FILE] [--suggest]
@@ -96,7 +101,7 @@ async function containsIntegration(entry) {
   }
 }
 
-async function scan(url, args) {
+async function scan(url, args, onboarding = false) {
   const { values } = parseArgs({
     args,
     options: {
@@ -111,6 +116,8 @@ async function scan(url, args) {
   });
   if (!url || url.startsWith("--"))
     throw Error("Supply the URL of a site you operate");
+  if (onboarding && (values.suggest || values.compare))
+    throw Error("Use consentui scan for comparisons and model suggestions");
   const previous = values.compare
     ? JSON.parse(await readFile(values.compare, "utf8"))
     : undefined;
@@ -125,8 +132,13 @@ async function scan(url, args) {
         ? settings.maxPages
         : Number(values["max-pages"]),
     discover: values.discover ?? settings.discover,
-    inventory: values.inventory ?? settings.inventory,
+    inventory: onboarding || (values.inventory ?? settings.inventory),
   });
+  if (onboarding) {
+    const { framework, entry } = await projectContext();
+    report.onboarding = { framework, entry, ...suggestConfiguration(report) };
+    report.clientReport = clientReport(report);
+  }
   if (previous) report.diff = diffScans(previous, report);
   if (values.suggest) report.modelSuggestion = await modelSuggestion(report);
   const output = JSON.stringify(report, null, 2) + "\n";
@@ -202,6 +214,12 @@ async function main([command, ...args]) {
     return;
   }
   if (command === "init") {
+    const site = args.indexOf("--site");
+    if (site !== -1) {
+      const [, url] = args.splice(site, 2);
+      await scan(url, args, true);
+      return;
+    }
     const { framework, entry } = await projectContext();
     const placement = ["Next.js", "Nuxt"].includes(framework)
       ? "Use the generated URLs and project ID in a client-only component mounted once from " +

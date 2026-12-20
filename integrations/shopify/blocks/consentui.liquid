@@ -1,0 +1,13 @@
+{% assign project = block.settings.project | strip %}
+{% if project.size == 36 %}
+  <script defer src="https://consentui-beta.loiu92.workers.dev/consent.js" data-project="{{ project | escape }}" data-consentui-loader></script>
+{% endif %}
+{% schema %}
+{
+  "name": "ConsentUI",
+  "target": "head",
+  "settings": [
+    { "type": "text", "id": "project", "label": "Public project UUID", "info": "Use the ID from Install. Never paste a workspace key." }
+  ]
+}
+{% endschema %}

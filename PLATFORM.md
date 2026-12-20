@@ -72,7 +72,7 @@ Before exposing the Node service, add TLS, rate limits, backups and access contr
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql`, `server/upgrade-12.sql`, `server/upgrade-passkeys.sql` and `server/upgrade-13.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql`, `server/upgrade-12.sql`, `server/upgrade-passkeys.sql`, `server/upgrade-13.sql` and `server/upgrade-16.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
@@ -239,3 +239,13 @@ GET `/api/account/portfolio` uses a personal account credential without a worksp
 Self-hosted and unmetered deployments get portfolio access by default. Operators can edit the public settings in `public/identity.js` before deployment to replace the dashboard and status wordmark, set an HTTPS support link and hide product links in the dashboard footer. This is instance-wide. Client report branding is per export. Keep the software and third-party license notices when redistributing. Never put private information in public assets.
 
 For an optional paid Agency plan, configure the existing Polar integration and add a distinct recurring product ID in `POLAR_AGENCY_PRODUCT_ID`. Test in sandbox first. Setting this ID gates GET `/api/account/portfolio` on an active Agency subscription belonging to the personal account. This does not restrict existing grants, consent delivery or ordinary workspace switching. The Pro subscription remains a support option. Owners on Free can initiate Agency checkout from the portfolio panel using POST `/api/billing/agency`. Existing subscribers use the billing portal or contact the operator to change plans. Configure product switching with the provider. Never remove an active product configuration until subscriptions have been migrated or ended. This release creates no products, sets no prices and activates no payments.
+
+## Upgrading to 1.6
+
+Back up D1, then apply `server/upgrade-16.sql` before deploying the Worker. Health checks require both agency tables and their triggers. Keep the additive tables on rollback. Node runs the migration on startup. Project caps in `server/operations.sql` are optional. See [agency setup](AGENCY.md) and [operations](OPERATIONS.md).
+
+### Design and preview
+
+Try **Banner gallery** without signing in. The fictional hotel loads only local assets. Its consent settings are temporary. Download a design and import it in **Projects → Appearance & layout → Reuse a template**. For an existing brand, use **Banner templates** in the editor to preserve the current logo and block order. Undo and redo cover appearance changes within the open project. Reorder the heading, disclosure and privacy link with drag or keyboard buttons. Select **All devices** in the comparison dialog to check the draft at three widths.
+
+On a saved site, use **Scan saved site for vendors and style** only with permission. This checks the published homepage in the isolated preview browser. Requests are restricted, so detection is incomplete. It reports known vendor names, a font category and an optional color. Confirm disclosures and tags separately. Use the [local scanner](SCANNING.md) for browser storage and pre-consent evidence. Scanning does not publish changes.

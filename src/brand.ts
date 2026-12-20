@@ -3,7 +3,9 @@ export type Brand = {
   radius: number;
   font: "system" | "serif" | "mono";
   logo?: string;
-  layout: "panel" | "bar" | "modal" | "drawer";
+  layout:
+    "panel" | "bar" | "modal" | "drawer" | "concierge" | "ribbon" | "compact";
+  order?: ("heading" | "message" | "policy")[];
   spacing?: "compact" | "regular" | "airy";
   shadow?: "none" | "soft" | "deep";
 };
@@ -23,7 +25,20 @@ export function validBrand(b: Brand) {
     b.radius >= 0 &&
     b.radius <= 32 &&
     ["system", "serif", "mono"].includes(b.font) &&
-    ["panel", "bar", "modal", "drawer"].includes(b.layout) &&
+    [
+      "panel",
+      "bar",
+      "modal",
+      "drawer",
+      "concierge",
+      "ribbon",
+      "compact",
+    ].includes(b.layout) &&
+    (b.order === undefined ||
+      (Array.isArray(b.order) &&
+        b.order.length === 3 &&
+        new Set(b.order).size === 3 &&
+        b.order.every((k) => ["heading", "message", "policy"].includes(k)))) &&
     (b.spacing === undefined ||
       ["compact", "regular", "airy"].includes(b.spacing)) &&
     (b.shadow === undefined || ["none", "soft", "deep"].includes(b.shadow)) &&

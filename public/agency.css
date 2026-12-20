@@ -1,0 +1,48 @@
+#clients .agency-box {
+  border-top: 1px solid var(--rule);
+  padding-block: 14px;
+  margin: 0;
+}
+#clients .agency-box summary {
+  font-weight: 600;
+}
+#clients .agency-box .client-fields,
+#clients .agency-box .client-actions {
+  margin-top: 14px;
+}
+#clients .agency-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#clients .agency-links > div {
+  min-width: 0;
+}
+#clients .agency-box input[readonly] {
+  width: 100%;
+}
+#clients .agency-box .agency-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+#clients .agency-check input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+#clients .agency-box [role="status"] {
+  margin-block: 10px;
+}
+#clients .agency-box button {
+  white-space: normal;
+}
+#clients .agency-box [hidden] {
+  display: none;
+}

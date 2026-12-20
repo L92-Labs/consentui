@@ -1,0 +1,45 @@
+body {
+  margin: 0;
+  background: #f7ede1;
+  color: #382923;
+  font:
+    16px Georgia,
+    serif;
+}
+header {
+  height: 74px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 5%;
+  letter-spacing: 0.14em;
+}
+header small,
+section small {
+  font: 600 11px system-ui;
+  letter-spacing: 0.2em;
+}
+section {
+  height: calc(100dvh - 74px);
+  background: url(/riviera.svg) center/cover;
+  box-sizing: border-box;
+  padding: 9vh 6%;
+}
+h1 {
+  font: normal clamp(46px, 7vw, 92px)/0.99 Georgia;
+  letter-spacing: -0.045em;
+  margin: 0.25em 0;
+}
+i {
+  font-weight: 400;
+}
+@media (max-width: 600px) {
+  header {
+    height: 56px;
+    font-size: 13px;
+  }
+  section {
+    height: calc(100dvh - 56px);
+    padding-top: 6vh;
+  }
+}

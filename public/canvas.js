@@ -174,6 +174,14 @@ export function projectCanvas(field, extra, api) {
     $("hexValue").textContent = $("accent").value.toUpperCase();
     $("pxValue").textContent = $("radius").value + " px";
     notice.lang = lang;
+    const blocks = {
+      heading: parts.copyTitle,
+      message: parts.copyIntro.parentElement,
+      policy: parts.privacyUrl,
+    };
+    const actions = notice.querySelector(".canvasActions");
+    for (const row of $("blockOrder").children)
+      notice.insertBefore(blocks[row.dataset.part], actions);
     notice.dir = "auto";
     notice.style.setProperty("--action", $("accent").value);
     notice.style.borderRadius = $("radius").value + "px";

@@ -10,11 +10,15 @@
   <link rel="stylesheet" href="/passkeys.css" />
   <link rel="stylesheet" href="/workspace.css" />
   <link rel="stylesheet" href="/canvas.css" />
+  <link rel="stylesheet" href="/agency.css" />
+  <link rel="stylesheet" href="/operations.css" />
+  <link rel="stylesheet" href="/insights.css" />
+  <link rel="stylesheet" href="/builder.css" />
 <body>
   <script src="/theme.js"></script>
     <script src="/identity.js" defer></script>
   <svg width="0" height="0" class="sprite" aria-hidden="true">
-    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4L19 7" /></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M17 5a8 8 0 1 0 2 12M9 12l3 3 8-8" /></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" /></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L21.5 20h-19z" /><path d="M12 10v4.5M12 17.2h.01" /></symbol>
@@ -79,6 +83,7 @@
           across your sites.
         </p>
         <div class="intro-cta">
+          <a href="/banners.html">Try 12 banner templates ↗</a>
           <button id="sample" type="button">
             Explore a sample project<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg>
           </button>
@@ -173,6 +178,8 @@
       <section id="overviewView" class="view" aria-labelledby="viewTitle" hidden>
         <p id="overviewMeta" class="meta"></p>
         <div id="overview"></div>
+        <details class="panel" id="insightsPanel"><summary>Markets and analytics</summary><div id="insightsBody"></div></details>
+        <details class="panel" id="operationsPanel" hidden><summary>Workspace usage and handoff</summary><div id="operationsBody"></div></details>
         <details class="panel" id="agency" hidden>
           <summary>Client workspaces and branded reports</summary>
           <div id="clients"></div>
@@ -262,6 +269,11 @@
           <form id="settings" class="editor">
             <div class="editor-grid">
             <div class="editor-main">
+            <div class="builder-tools">
+              <button type="button" id="browseLooks">Banner templates</button>
+              <button type="button" id="undoStyle" disabled title="Undo design change">Undo</button>
+              <button type="button" id="redoStyle" disabled title="Redo design change">Redo</button>
+            </div>
             <details id="g-disclosure" class="fold" aria-labelledby="g-disclosure-h">
               <summary id="g-disclosure-h"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg>Disclosure</summary>
               <label class="counted"
@@ -322,7 +334,7 @@
                 <label
                   >Layout<select id="layout">
                     <option>panel</option>
-                    <option>bar</option><option>modal</option><option>drawer</option>
+                    <option>bar</option><option>modal</option><option>drawer</option><option>concierge</option><option>ribbon</option><option>compact</option>
                   </select></label>
                   <label>Spacing<select id="spacing"><option>compact</option><option selected>regular</option><option>airy</option></select></label>
                   <label>Shadow<select id="shadow"><option>none</option><option selected>soft</option><option>deep</option>
@@ -336,6 +348,8 @@
                 The logo loads only on the installed site. Add custom CSS to the
                 host stylesheet under .consentui.
               </p>
+              <p class="hint">Drag the content blocks or use the arrow buttons. The action buttons stay together.</p>
+              <div id="blockOrder"></div>
               <div id="swatch">Privacy settings</div>
               <p id="contrast" class="hint"></p>
               <div class="actions"><button type="button" id="saveStyle">Export template</button>
@@ -480,18 +494,18 @@
                 <p class="hint">
                   Run
                   <code
-                    >node tools/audit.mjs https://your-site.example/ &gt;
-                    report.json</code
+                    >npx consentui init --site https://your-site.example/ --output review.json</code
                   >
                   on a site you control. Review detected vendors before applying
                   them. Report files stay in this tab.
                 </p>
-                <div id="suggestions" hidden>
+                </div>
+              <button type="button" id="discover" hidden>Scan saved site for vendors and style</button>
+              <div id="suggestions" hidden>
                   <pre id="declaration"></pre>
                   <button type="button" id="useScan">
-                    Use suggested vendors and purposes
+                    Apply suggestions
                   </button>
-                </div>
               </div>
             </details>
             <details id="versions" class="fold" hidden>
@@ -731,7 +745,7 @@
   </main>
   <footer class="foot">
     <label class="shortcut-pref" hidden><input type="checkbox" id="shortcuts" checked />Keyboard shortcuts</label>
-    <a href="/editions.html">Editions</a><a href="/status.html">Status</a
+    <a href="/banners.html">Banner gallery</a><a href="/editions.html">Editions</a><a href="/status.html">Status</a
     ><a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a
     ><a href="https://l92-labs.github.io/consentui/">Playground ↗</a
     ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a>

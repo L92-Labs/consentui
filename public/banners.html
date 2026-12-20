@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Banner gallery · ConsentUI</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/builder.css" />
+    <link rel="stylesheet" href="/banners.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/"
+        ><img alt="" src="/mark.svg" width="26" height="26" />ConsentUI</a
+      ><span>Banner gallery</span><a href="/">Open dashboard ↗</a>
+    </header>
+    <main>
+      <aside>
+        <h1>Choose a banner</h1>
+        <p>
+          Try a choice or change your preferences. This demo runs without
+          trackers or saved decisions.
+        </p>
+        <div class="look-list"></div>
+      </aside>
+      <section>
+        <nav>
+          <strong id="name">Maison</strong
+          ><select id="size" aria-label="Device">
+            <option value="1120">Desktop</option>
+            <option value="768">Tablet</option>
+            <option value="375">Phone</option></select
+          ><select id="language" aria-label="Language">
+            <option value="fr">Français</option>
+            <option value="en">English</option></select
+          ><button id="reset">Replay</button>
+        </nav>
+        <div id="stage">
+          <iframe
+            title="Hotel website with interactive consent banner"
+          ></iframe>
+        </div>
+        <footer>
+          <span role="status" id="result"></span
+          ><button id="download">Download design ↓</button>
+        </footer>
+      </section>
+    </main>
+    <details id="privacy">
+      <summary>Demo privacy notice · Confidentialité</summary>
+      No tags run in this example. Your choices exist only in this preview.
+      Aucun traceur n’est chargé. Vos choix restent dans cet aperçu.
+    </details>
+    <script type="module" src="/banners.js"></script>
+  </body>
+</html>

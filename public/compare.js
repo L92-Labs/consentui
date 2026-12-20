@@ -27,6 +27,7 @@ export function compareNotices(current, draft, region, width, photo) {
     [1440, "Wide desktop"],
   ])
     device.add(new Option(name + " · " + w + " px", w));
+  device.add(new Option("All devices", "all"));
   device.value = String(
     width ||
       (!photo.hidden && [375, 768, 1024, 1440].includes(photo.width)
@@ -60,19 +61,29 @@ export function compareNotices(current, draft, region, width, photo) {
   }
   function draw(event) {
     clear();
-    const w = Number(device.value),
-      h = w === 375 ? 812 : w === 768 ? 1024 : 900;
-    const withPhoto = !photo.hidden && photo.width === w;
-    info.textContent = withPhoto
-      ? "Same website capture for both notices."
-      : "Neutral background · Select the captured width to compare on your website.";
+    const multi = device.value === "all";
+    grid.classList.toggle("all-devices", multi);
+    const withPhoto = !photo.hidden && photo.width === Number(device.value);
+    info.textContent = multi
+      ? "Draft at three viewport sizes. Select a single device to compare revisions."
+      : withPhoto
+        ? "Same website capture for both notices."
+        : "Neutral background · Select the captured width to compare on your website.";
     const effective = (c) => ({ ...c, ...resolvePolicy(c, market.value) });
     const after = effective(draft),
       before = current && effective(current);
-    for (const [label, c] of [
-      ["Published", before],
-      ["Draft", after],
-    ]) {
+    const width = Number(device.value);
+    for (const [label, c, w] of multi
+      ? [
+          ["Desktop", after, 1024],
+          ["Tablet", after, 768],
+          ["Mobile", after, 375],
+        ]
+      : [
+          ["Published", before, width],
+          ["Draft", after, width],
+        ]) {
+      const h = w === 375 ? 812 : w === 768 ? 1024 : 900;
       if (!c) continue;
       const col = add(grid, "section");
       add(col, "h3", label);

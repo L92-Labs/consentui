@@ -2,10 +2,17 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI project and workspace API",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "description": "Core routes. Select a membership with X-ConsentUI-Workspace. See ENTERPRISE.md for operation-specific bodies."
   },
   "paths": {
+    "/api/insights": {"get": {"summary": "Owner decision aggregates by revision", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}},
+    "/api/operations": {"get": {"summary": "Personal workspace usage and optional project cap", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}},
+    "/api/agency": {"get": {"summary": "List links, invitations and delivery status", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}, "post": {"summary": "Create an agency link, invitation or delivery schedule", "responses": {"201": {"description": "Created"}}}},
+    "/api/agency/drafts": {"post": {"summary": "Create up to 25 draft designs atomically", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}},
+    "/api/agency/invitation": {"post": {"summary": "Review or accept an agency invitation", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}},
+    "/api/portal": {"post": {"summary": "Read an unexpired private report or proposal", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}},
+    "/api/portal/approve": {"post": {"summary": "Sign a proposal without publishing", "responses": {"2XX": {"description": "Success"}, "4XX": {"description": "Invalid request or unavailable access"}}}},
     "/api/account/portfolio": {
       "get": {"summary":"Personal account and explicitly granted workspaces, current revisions and 30 UTC days of aggregates","responses":{"200":{"description":"Workspace portfolio without receipt payloads"},"403":{"description":"Personal account or agency access required"}}}
     },

@@ -1,14 +1,26 @@
 # Browser scanning
 
-Use ConsentUI on sites you operate or have approval to test. Install Playwright and its Chromium browser in the project that runs the scanner.
+Use ConsentUI on sites you operate or have approval to test. Build the package with `npm ci`, `npm run build` and `npm pack` in this checkout. Install the resulting archive, Playwright and Chromium in the project that runs the scanner.
 
 ```sh
-npm install -D https://github.com/L92-Labs/consentui/releases/download/v1.2.0/consentui-1.2.0.tgz playwright
+npm install -D /path/to/consentui-1.6.0.tgz playwright
 npx playwright install chromium --only-shell
 npx consentui scan https://www.example.com/
 ```
 
 From this source repository, run `npm ci` and `npm run build`. Run the CLI with `node tools/cli.mjs` or use the existing `npm run audit:site -- https://www.example.com/` command.
+
+## Start from a site you operate
+
+From your local project, inventory an approved URL before creating a notice.
+
+```sh
+npx consentui init --site http://127.0.0.1:3000 --output review.json
+```
+
+This mode performs the initial observation only. For an approved multipage inventory add `--path /checkout` or `--discover --max-pages 3`. The output includes the dashboard scanner import, framework and entry-file hints, an `onboarding.draft` suggestion, a manual review checklist and a separate `clientReport` summary. Review exit code 1 alongside the file. Existing files are never overwritten.
+
+Import the full JSON into the notice editor for the matching origin. Check the disclosure, privacy URL, colors and optional purposes. Tag Manager requires individual container review. Clarity requires both analytics and replay. An empty purpose list means no catalog-backed mapping was found. No changes are saved or published by this command. For sharing, use only the reviewed `clientReport` object. The full file can include sensitive paths or storage names.
 
 ## Scan coverage
 

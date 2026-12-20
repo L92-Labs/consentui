@@ -1,2 +1,5 @@
-{% comment %}Set the project UUID below, then render this snippet in theme.liquid's head.{% endcomment %}
-<script defer src="https://consentui-beta.loiu92.workers.dev/consent.js" data-project="YOUR_PROJECT_UUID"></script>
+{% comment %}Pass project: 'YOUR_PROJECT_UUID' when rendering in theme.liquid.{% endcomment %}
+{% assign consentui_project = project | default: 'YOUR_PROJECT_UUID' | strip %}
+{% if consentui_project.size == 36 %}
+  <script defer src="https://consentui-beta.loiu92.workers.dev/consent.js" data-project="{{ consentui_project | escape }}" data-consentui-loader></script>
+{% endif %}

@@ -177,6 +177,7 @@ export function editor({ field, run, status, changed }) {
   });
   function brand() {
     const logo = $("logo").value.trim();
+    const order = [...$("blockOrder").children].map((e) => e.dataset.part);
     return {
       accent: $("accent").value,
       radius: Number($("radius").value),
@@ -185,6 +186,9 @@ export function editor({ field, run, status, changed }) {
       spacing: $("spacing").value,
       shadow: $("shadow").value,
       ...(logo ? { logo } : {}),
+      ...(order.length === 3 && order.join() !== "heading,message,policy"
+        ? { order }
+        : {}),
     };
   }
   function swatch() {
@@ -206,6 +210,10 @@ export function editor({ field, run, status, changed }) {
   function apply(b) {
     for (const k of [...Object.keys(standard), "logo"])
       $(k).value = b[k] ?? standard[k] ?? "";
+    for (const id of b.order || ["heading", "message", "policy"]) {
+      const row = $("blockOrder").querySelector('[data-part="' + id + '"]');
+      if (row) $("blockOrder").append(row);
+    }
     swatch();
   }
   $("saveStyle").onclick = run(() => {
@@ -225,14 +233,26 @@ export function editor({ field, run, status, changed }) {
     $("loadStyle").value = "";
     if (file.size > 4096)
       throw Error("Choose a small ConsentUI design template.");
-    const b = JSON.parse(await file.text());
-    if (!validBrand(b))
+    const template = JSON.parse(await file.text());
+    const b = template?.brand ?? template;
+    if (
+      !validBrand(b) ||
+      (template.brand &&
+        (!["auto", "light", "dark"].includes(template.theme) ||
+          !["left", "center", "right"].includes(template.position)))
+    )
       throw Error("Invalid template or insufficient contrast.");
+    if (template.brand) {
+      field("theme").value = template.theme;
+      field("position").value = template.position;
+    }
     apply(b);
     $("layout").dispatchEvent(new Event("input", { bubbles: true }));
     changed();
   });
   return {
+    apply,
+    brand,
     read() {
       const b = brand();
       if (!validBrand(b))

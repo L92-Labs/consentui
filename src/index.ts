@@ -211,6 +211,12 @@ export function mountConsent(
     save,
     cancel,
   );
+  if (options.brand?.layout === "concierge") {
+    // Keep keyboard navigation in the same order as the segmented footer.
+    const accept = actions.children[1];
+    accept.classList.add("cu-accept");
+    actions.insertBefore(edit, accept);
+  }
   const launcher = button(copy.settings, () => open());
   dialog.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -219,7 +225,11 @@ export function mountConsent(
       dismiss();
     }
   });
-  dialog.append(heading, info, link, notice, fields, controls, actions);
+  const blocks = { heading, message: info, policy: link };
+  for (const key of options.brand?.order ??
+    (["heading", "message", "policy"] as const))
+    dialog.append(blocks[key]);
+  dialog.append(notice, fields, controls, actions);
   if (options.saleOptOut && inputs.has("marketing")) {
     const optOut = button("Do Not Sell or Share My Personal Information", () =>
       store.save(

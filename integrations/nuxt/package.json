@@ -1,10 +1,11 @@
 {
   "name": "@consentui/nuxt",
-  "version": "1.2.0",
+  "version": "1.6.0",
   "type": "module",
-  "exports": "./index.js",
+  "exports": { ".": "./index.js", "./loader": "./loader.js" },
   "files": [
     "index.js",
+    "consentui.client.js",
     "loader.js",
     "vue.js"
   ],

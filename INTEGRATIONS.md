@@ -10,14 +10,32 @@ The loader fetches `/center.js`, `/client.js`, `/style.css`, `/index.js` and `/t
 
 ## Site builders
 
-- **WordPress:** copy `integrations/wordpress` to `wp-content/plugins/consentui`, define `CONSENTUI_PROJECT` in `wp-config.php`, then activate ConsentUI in Plugins.
-- **Shopify:** copy `integrations/shopify/consentui.liquid` into a theme snippet, set the UUID, and add `{% render 'consentui' %}` inside the head of `layout/theme.liquid`. Publish the theme after testing. Coordinate with Shopify's own privacy settings and pixel sandbox.
+- **WordPress:** copy `integrations/wordpress` to `wp-content/plugins/consentui`, activate ConsentUI in Plugins and enter the UUID in **Settings → ConsentUI**. A `CONSENTUI_PROJECT` constant in `wp-config.php` overrides the setting. For self-hosting define `CONSENTUI_SRC` as an HTTPS URL ending in `/consent.js` at the origin root. Clear the page cache after changes.
+- **Shopify:** copy `integrations/shopify/consentui.liquid` into a theme snippet, and add `{% render 'consentui', project: 'YOUR_PROJECT_UUID' %}` inside the head of `layout/theme.liquid`. For an existing theme app extension, you can instead copy `integrations/shopify/blocks/consentui.liquid` into its blocks directory, deploy the extension, enable the ConsentUI app embed and enter the UUID. Publish the theme after testing. Coordinate with Shopify's own privacy settings and pixel sandbox.
 - **Webflow:** paste `integrations/webflow/snippet.html` into site-wide head custom code, replace the UUID, and publish.
 - **Framer:** paste `integrations/framer/snippet.html` into site custom code in the head, replace the UUID, and publish.
 - **Cloudflare Zaraz:** add `integrations/zaraz/snippet.html` as a custom HTML tool triggered on page load, replacing the UUID. Verify custom HTML execution and timing in your Zaraz configuration. For earliest consent defaults, place the bridge and loader directly in the head.
 - **Google Tag Manager:** put `integrations/gtm/consent-bridge.html` in the page head before the GTM container and the ConsentUI loader. It defaults Google consent to denied and updates it on choices; `consentui_change` and four boolean variables are also pushed to the data layer. Set consent requirements on your tags. Replay has its own data-layer variable and must be gated separately. Do not place the default after tags fire.
 
+### Google Tag Manager custom template
+
+Choose this route **instead of** the consent-bridge snippet if GTM manages consent defaults. Keep tags outside GTM disabled independently.
+
+1. Install `integrations/gtm/events.html` before the container and the ConsentUI loader. The event listener sends boolean choices only.
+2. In a web container, open Templates → Tag Templates → New → Import. Import `integrations/gtm/template.tpl`. Review the write permissions for the five storage and advertising signals.
+3. Create one tag with the default action on **Consent Initialization – All Pages**. This sets all five signals to denied.
+4. Create three Data Layer Variables named for the keys `consentui_analytics`, `consentui_marketing` and `consentui_preferences`. Make a second tag with **Update from data layer** and bind each input directly to its corresponding variable. Fire on the custom event `consentui_change`. Strings such as `"true"` are denied. Gate replay separately with `consentui_replay`.
+5. In Preview, check first visit, stored choice, refusal and withdrawal before publishing. Configure consent checks for every tag. If you require zero requests before consent, also gate loading of the vendor scripts.
+
 ## Frameworks
+
+These are source examples. Copy the component into your app and mount once in a persistent layout. Use a public project UUID only. Optional tags must remain off during hydration and when the loader fails.
+
+- **Next.js** — copy `integrations/next/ConsentUI.tsx`, import the default component in the root layout and render `<ConsentUI project="YOUR_PROJECT_UUID" />` in the body. It uses Next Script after hydration. Pass `nonce` and `src` as needed.
+- **Astro** — copy `integrations/astro/ConsentUI.astro`, import it in the shared layout and use `<ConsentUI project="YOUR_PROJECT_UUID" />` in the head. Pass `nonce` and `src` as needed. For client routing keep one project across transitions.
+- **SvelteKit** — install the local `integrations/svelte` package, copy `integrations/sveltekit/ConsentUI.svelte`, import and render `<ConsentUI project="YOUR_PROJECT_UUID" label="Privacy settings" />` in the root `+layout.svelte`. The button reopens the notice after initialization.
+- **Nuxt** — install the local `integrations/nuxt` package and copy `integrations/nuxt/consentui.client.js` into the app's plugins directory. Add `runtimeConfig: { public: { consentuiProject: "YOUR_PROJECT_UUID", consentuiSrc: "" } }` in Nuxt config. In a client component capture `const { $consentui } = useNuxtApp()` during setup. In the settings button handler call `(await $consentui).open()` and handle errors. The composable below also works without this plugin.
+
 
 Install the desired local package from this repository (or publish it to your registry), for example `npm install ./integrations/vue`. Each package has its own peer dependencies. Set a UUID and optionally a loader URL as the second argument. Do not install another snippet on the same page with a different project or URL. The composables remove their listeners on unmount but leave the shared page-level consent instance alive.
 
@@ -48,3 +66,23 @@ import { provideConsentUI, ConsentUIService } from '@consentui/angular';
 ## First-party proxy
 
 Deploy `integrations/proxy/worker.js` on a dedicated first-party hostname such as `consent.example.com` and point the snippet or framework loader URL at `https://consent.example.com/consent.js`. The proxy forwards the public API and asset paths at the hostname root, preserving request method, body, and Origin. Configure the actual website origin in ConsentUI; the proxy hostname is not the website origin. Allow the hostname in your CSP, including script, style, and connect directives. Test CORS, receipt submission, caching, and upstream availability in your deployment. The upstream remains responsible for policy and receipts.
+
+## Server-side event forwarding
+
+Copy `integrations/server/forward.mjs` into a server with web-standard fetch and AbortSignal.timeout. For a best-effort notification, send the unmodified `event.detail` from `consentui:receipt` to a rate-limited same-origin endpoint. Limit request sizes. Keep all configuration server-side and restrict the endpoint to your own application. Use a project grant scoped to `receipts:read`.
+
+```js
+import { forwardReceipt } from "./forward.mjs";
+
+await forwardReceipt({
+  origin: process.env.CONSENTUI_ORIGIN,
+  project: process.env.CONSENTUI_PROJECT,
+  token: process.env.CONSENTUI_READ_TOKEN,
+  webhook: process.env.PRIVATE_WEBHOOK_URL,
+  receipt: await request.json(),
+});
+```
+
+The helper matches both payload and signature to a verified receipt among the latest 100 for that project, up to five minutes old. It posts project, revision, timestamp, outcome and withdrawal flag over HTTPS. The receiver must deduplicate by `Idempotency-Key`. Keep the destination private and trusted. The helper rejects redirects and throws on failure. No retries or durable queue are included. For high volume or guaranteed delivery, poll the receipts API with its `before` cursor and store a checkpoint instead.
+
+A receipt can be replayed. It does not prove visitor identity, current permissions or permission to send analytics. Use these notifications for operational reporting only. Never put a grant in client code.

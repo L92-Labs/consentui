@@ -1,3 +1,4 @@
+import { builder } from "./builder.js";
 import { setupAgency } from "./agency.js";
 import { compareNotices } from "./compare.js";
 import { projectCanvas } from "./canvas.js";
@@ -87,8 +88,29 @@ async function loadOverview() {
     canCreate: role !== "viewer",
   };
   renderOverview($("overview"), options);
+  lazyPanel("insights", async (root) => {
+    const { insights } = await import("./insights.js");
+    if (root.isConnected) await insights(root, { ...options, api, role });
+  });
   if (!sample) void bulletins($("bulletins"));
   renderDecisions($("decisions"), options);
+}
+function lazyPanel(id, render) {
+  const panel = $(id + "Panel"),
+    body = $(id + "Body");
+  panel.hidden = false;
+  body.replaceChildren();
+  const draw = () => {
+    if (!panel.open) return;
+    const slot = document.createElement("div");
+    body.replaceChildren(slot);
+    render(slot).catch(() => {
+      slot.textContent =
+        "Could not load this section. Close and reopen to retry.";
+    });
+  };
+  panel.ontoggle = draw;
+  draw();
 }
 function openProject(project, section) {
   return run(async () => {
@@ -435,7 +457,7 @@ async function api(path, method = "GET", body, credential = key) {
       ),
       { status: res.status },
     );
-  if (path.endsWith("/snapshot")) return res.blob();
+  if (path.endsWith("/snapshot") && !body?.discover) return res.blob();
   return res.json();
 }
 let role = "owner";
@@ -520,6 +542,7 @@ for (const p of purposes) {
 }
 const extra = studio(() => setDirty(true));
 const canvas = projectCanvas(field, extra, api);
+const styleHistory = builder(design, field, () => setDirty(true));
 $("template").onchange = () => {
   const templates = {
     ga: [
@@ -615,6 +638,7 @@ function populate(source) {
       field(k).value = k === "rules" ? JSON.stringify(c.rules, null, 2) : c[k];
   for (const p of purposes) field(p).checked = c.purposes.includes(p);
   design.reset(c);
+  styleHistory.reset();
   extra.reset(c);
 }
 function edit(project) {
@@ -666,6 +690,7 @@ function edit(project) {
     );
   });
   $("templates").hidden = !!project;
+  $("discover").hidden = !project || !key;
   $("scanner").value = "";
   $("suggestions").hidden = true;
   $("template").value = "";
@@ -807,6 +832,12 @@ function backup(start) {
 let workspaceGeneration = 0;
 async function enter(token, fresh = false) {
   const generation = ++workspaceGeneration;
+  for (const id of ["operations", "insights"]) {
+    $(id + "Panel").hidden = true;
+    $(id + "Panel").ontoggle = null;
+    $(id + "Panel").open = false;
+    $(id + "Body").replaceChildren();
+  }
   $("agency").hidden = true;
   $("agency").open = false;
   $("agency").ontoggle = null;
@@ -954,6 +985,11 @@ async function enter(token, fresh = false) {
   $("upgrade").hidden = !billing.configured || billing.plan !== "Free";
   if (billing.sandbox) $("upgrade").textContent = "Try Pro in sandbox ↗";
   $("portal").hidden = !billing.customer;
+  if (personal)
+    lazyPanel("operations", async (root) => {
+      const { operations } = await import("./operations.js");
+      if (root.isConnected) await operations(root, { api, billing, projects });
+    });
   if (personal)
     setupAgency({
       api,
@@ -1403,6 +1439,22 @@ $("scanner").onchange = run(async () => {
     field("origin").value.trim(),
     vendors,
   );
+  if ($("scanner").files[0] === file) reviewScan(origin, suggestions);
+});
+$("discover").onclick = run(async () => {
+  const active = current;
+  $("suggestions").hidden = true;
+  status("Checking the published homepage…");
+  const result = await api("projects/" + active.id + "/snapshot", "POST", {
+    width: 1024,
+    path: "/",
+    discover: true,
+  });
+  if (current !== active) return;
+  reviewScan(result.origin, result.suggestions);
+  status("Check the suggestions before applying them.");
+});
+function reviewScan(origin, suggestions) {
   const url = new URL(origin);
   if (
     url.origin !== origin ||
@@ -1411,7 +1463,7 @@ $("scanner").onchange = run(async () => {
     !Array.isArray(suggestions.cookies)
   )
     throw Error("Expected an HTTPS site scan.");
-  if ($("scanner").files[0] !== file) return;
+
   const seen = vendors.filter((v) =>
     suggestions.vendors.some((s) => s?.name === v.name),
   );
@@ -1431,7 +1483,15 @@ $("scanner").onchange = run(async () => {
     contrastWithWhite(accent) >= 4.5;
   if (useColor) $("declaration").textContent += "\nSuggested color · " + accent;
   $("suggestions").hidden = false;
-  $("useScan").disabled = !seen.length;
+  const font = ["system", "serif", "mono"].includes(suggestions.font)
+    ? suggestions.font
+    : null;
+  if (font)
+    $("declaration").textContent +=
+      "\nSuggested type · " +
+      font +
+      "\nInitial page requests only. Verify tags and cookies separately.";
+  $("useScan").disabled = !seen.length && !useColor && !font;
   $("useScan").onclick = run(() => {
     if (
       field("origin").value &&
@@ -1439,28 +1499,32 @@ $("scanner").onchange = run(async () => {
     )
       throw Error("This scan belongs to another site.");
     if (
+      seen.length &&
       field("vendors").value &&
       !confirm("Replace the vendor disclosure and purposes?")
     )
       return;
+    if (font) $("font").value = font;
     if (useColor) $("accent").value = accent;
     if (!field("name").value) field("name").value = url.hostname.slice(0, 80);
     if (!field("privacyUrl").value)
       field("privacyUrl").value = origin + "/privacy";
     field("origin").value = origin;
-    field("vendors").value = names.join(", ");
-    for (const purpose of purposes)
-      field(purpose).checked = seen.some(
-        (v) =>
-          v.purpose === purpose ||
-          (purpose === "analytics" && v.purpose === "replay"),
-      );
+    if (seen.length) {
+      field("vendors").value = names.join(", ");
+      for (const purpose of purposes)
+        field(purpose).checked = seen.some(
+          (v) =>
+            v.purpose === purpose ||
+            (purpose === "analytics" && v.purpose === "replay"),
+        );
+    }
     setDirty(true);
     status(
       "Review purposes and explain each vendor in your own words. Check Tag Manager contents separately.",
     );
   });
-});
+}
 
 // Restore only a validated tab handle. The matching secret stays in an
 // HttpOnly cookie. A stale workspace selection must never open another tenant.

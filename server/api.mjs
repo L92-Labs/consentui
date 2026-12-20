@@ -1,3 +1,4 @@
+import { agency, portal } from "./agency.mjs";
 import { portfolio } from "./portfolio.mjs";
 import { snapshot } from "./snapshot.mjs";
 import { reports } from "./reports.mjs";
@@ -100,6 +101,7 @@ function config(d) {
             radius: d.brand.radius,
             font: d.brand.font,
             layout: d.brand.layout,
+            ...(d.brand.order ? { order: d.brand.order } : {}),
             spacing: d.brand.spacing,
             shadow: d.brand.shadow,
             ...(d.brand.logo ? { logo: d.brand.logo } : {}),
@@ -230,11 +232,11 @@ async function handle(req, env, identify) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports','agency_links','agency_revoke','agency_remove_site','agency_remove_workspace','agency_rotate','agency_withdraw','agency_invited','agency_reviewed','agency_mail_counts','agency_mail_limit','agency_mail_count','agency_mail_cleanup','agency_end_invitation')",
           "table",
         ).first();
-        check(ready?.n === 47, 503);
-        return reply({ status: "ready", version: "1.5.0" });
+        check(ready?.n === 60, 503);
+        return reply({ status: "ready", version: "1.6.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -431,6 +433,8 @@ async function handle(req, env, identify) {
         check,
         reply,
       });
+    if (path === "/api/portal" || path === "/api/portal/approve")
+      return await portal({ req, body, db, digest, check, reply, path });
     const authorization = req.headers.get("authorization");
     let token = authorization?.match(/^Bearer ((?:cu_)?[a-f0-9]{64})$/)?.[1];
     if (path === "/api/agent/enroll") {
@@ -556,6 +560,8 @@ async function handle(req, env, identify) {
     const actor = await enterpriseAccess(context, personal);
     if (actor) workspace = actor;
     if (workspace) await identify(workspace, path);
+    if (path === "/api/agency" || path.startsWith("/api/agency/"))
+      return await agency(context, personal);
     const enterpriseReply = await enterprise(context, workspace, personal);
     if (enterpriseReply) return enterpriseReply;
     const access = await govern({
@@ -575,6 +581,20 @@ async function handle(req, env, identify) {
     if (access?.id) workspace = access;
     check(workspace, 401);
     const owner = workspace.id;
+    if (path === "/api/insights" && method === "GET") {
+      const { insightsData } = await import("./insights.mjs");
+      return reply(await insightsData(db, owner));
+    }
+    if (path === "/api/operations" && method === "GET") {
+      check(
+        personal &&
+          owner === personal.id &&
+          !req.headers.get("X-ConsentUI-Workspace"),
+        403,
+      );
+      const { operationsData } = await import("./operations.mjs");
+      return reply(await operationsData(db, owner));
+    }
     if (path === "/api/account/portfolio") {
       check(
         personal &&
@@ -678,17 +698,19 @@ async function handle(req, env, identify) {
     if (action === "snapshot") {
       check(method === "POST", 405);
       check(env.launchBrowser && env.CAPTURE_LIMIT, 503);
-      const { width, path: pagePath } = await body(req);
+      const { width, discover, path: pagePath } = await body(req);
       check((await env.CAPTURE_LIMIT.limit({ key: owner })).success, 429);
       const image = await snapshot(
         {
           origin: JSON.parse(project.config).origin,
           width,
           path: pagePath,
+          discover: discover === true,
         },
         env.launchBrowser,
       ).catch(() => null);
       check(image, 422);
+      if (discover === true) return reply(image);
       return new Response(image, {
         headers: {
           "Content-Type": "image/jpeg",
@@ -842,6 +864,14 @@ async function handle(req, env, identify) {
       ),
     );
   } catch (e) {
+    if (e?.message?.includes("Workspace project limit reached"))
+      return reply(
+        {
+          error:
+            "Workspace project limit reached. Remove a project or contact your operator.",
+        },
+        409,
+      );
     const status = e instanceof Response ? e.status : 500;
     return reply(
       {

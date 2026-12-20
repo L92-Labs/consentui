@@ -1,5 +1,7 @@
 import { scanState } from "./overview.js";
 
+let invitation = /^#invite=([a-f0-9]{64})$/.exec(location.hash)?.[1];
+if (invitation) history.replaceState(null, "", location.pathname + "#agency");
 const number = new Intl.NumberFormat("en");
 const day = (t) => new Date(t).toISOString().slice(0, 10);
 function add(parent, tag, text, cls) {
@@ -107,6 +109,10 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
   root.replaceChildren();
   panel.ontoggle = () => {
     if (!panel.open || !valid()) return;
+    if (invitation) {
+      acceptInvitation();
+      return;
+    }
     if (!allowed) {
       root.replaceChildren();
       add(
@@ -121,6 +127,70 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
     load();
   };
   let sequence = 0;
+  async function acceptInvitation() {
+    const token = invitation;
+    root.replaceChildren();
+    try {
+      const info = await api("agency/invitation", "POST", { token });
+      if (!valid() || token !== invitation) return;
+      add(root, "h3", "Workspace invitation from " + info.brand);
+      add(
+        root,
+        "p",
+        "Verify this agency account ID with your contact before granting access.",
+      );
+      add(root, "code", info.issuer);
+      add(
+        root,
+        "p",
+        info.client +
+          " · " +
+          info.role +
+          " access to your entire personal workspace, including receipts and future sites. " +
+          (info.role === "editor"
+            ? "Editors can change drafts and publish on sites without approval controls. "
+            : "") +
+          "Revoke access under Organization and publishing controls.",
+      );
+      const accept = action(
+        root,
+        "Grant " + info.role + " access",
+        async () => {
+          accept.disabled = true;
+          try {
+            await api("agency/invitation", "POST", { token, accept: true });
+            if (!valid()) return;
+            invitation = null;
+            root.replaceChildren();
+            add(
+              root,
+              "p",
+              "Agency connected. Access can be revoked under Organization and publishing controls.",
+            );
+          } catch {
+            if (valid())
+              add(
+                root,
+                "p",
+                "Could not connect. Check existing grants or request a new invitation.",
+              );
+          }
+        },
+      );
+      action(root, "Dismiss", () => {
+        invitation = null;
+        panel.open = false;
+        root.replaceChildren();
+      });
+    } catch {
+      if (valid())
+        add(
+          root,
+          "p",
+          "Invitation unavailable. Sign in as the client owner with a current link.",
+        );
+    }
+  }
   async function load() {
     const request = ++sequence;
     root.replaceChildren();
@@ -144,6 +214,8 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
         "Send your account ID to the client. Their owner can grant Viewer or Editor access under Team and account settings → Organization and publishing controls. Never request their recovery key.",
       );
       add(help, "code", me.id);
+      const tools = add(root, "div");
+      workflows(tools, result.workspaces, api, valid);
       const list = add(root, "div"),
         editor = add(root, "div");
       function render() {
@@ -321,4 +393,287 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
       }
     }
   }
+}
+
+async function workflows(root, groups, api, valid) {
+  const active = () => valid() && root.isConnected;
+  const sites = groups
+    .filter((g) => g.role !== "viewer")
+    .flatMap((g) =>
+      g.sites.map((s) => ({
+        ...s,
+        label: g.label + " · " + s.name + " · " + s.origin,
+      })),
+    );
+  function section(title) {
+    const box = add(root, "details", null, "agency-box");
+    add(box, "summary", title);
+    return box;
+  }
+  function field(parent, name, value, options) {
+    const label = add(parent, "label", name);
+    const el = add(label, options ? "select" : "input");
+    if (options) for (const [v, title] of options) el.add(new Option(title, v));
+    else el.maxLength = 80;
+    el.value = value;
+    return el;
+  }
+  const share = section("Client portal and invitations");
+  const fields = add(share, "div", null, "client-fields");
+  const kind = field(fields, "Workflow", sites.length ? "report" : "invite", [
+    ["invite", "Invite client workspace"],
+    ...(sites.length
+      ? [
+          ["report", "Private report"],
+          ["review", "Proposal approval"],
+          ["schedule", "Scheduled email report"],
+        ]
+      : []),
+  ]);
+  const site = field(
+    fields,
+    "Client site",
+    sites[0]?.id || "",
+    sites.map((s) => [s.id, s.label]),
+  );
+  const role = field(fields, "Requested access", "viewer", [
+    ["viewer", "Viewer"],
+    ["editor", "Editor"],
+  ]);
+  const brand = field(fields, "Portal brand", ""),
+    client = field(fields, "Client label", "");
+  const color = field(fields, "Brand color", "#176349");
+  color.type = "color";
+  const days = field(fields, "Link lifetime", "7", [
+    ["1", "1 day"],
+    ["7", "7 days"],
+    ["30", "30 days"],
+  ]);
+  const period = field(fields, "Send every", "7", [
+    ["7", "7 days"],
+    ["30", "30 days"],
+  ]);
+  const email = field(fields, "Recipient email", "");
+  email.type = "email";
+  email.maxLength = 254;
+  const hint = add(share, "p", "", "hint");
+  const create = action(share, "Create private link", issue);
+  const output = add(share, "div");
+  output.role = "status";
+  const manage = section("Manage links and deliveries");
+  let mail = false;
+  function update() {
+    const invite = kind.value === "invite",
+      scheduled = kind.value === "schedule";
+    site.parentElement.hidden = invite;
+    role.parentElement.hidden = !invite;
+    days.parentElement.hidden = scheduled;
+    period.parentElement.hidden = !scheduled;
+    email.parentElement.hidden = !mail;
+    create.disabled = scheduled && !mail;
+    create.textContent = scheduled
+      ? "Schedule report"
+      : email.value && mail
+        ? "Create and email link"
+        : "Create private link";
+    hint.textContent =
+      {
+        invite:
+          "The client owner signs in and explicitly grants workspace access.",
+        review:
+          "Share the current submitted proposal. Client sign-off leaves publication to a separate workspace owner.",
+        report:
+          "Anyone with this link can view the site’s current 30-day totals.",
+        schedule:
+          "Send the site’s 30-day totals by email. First delivery follows one full interval.",
+      }[kind.value] +
+      (mail
+        ? scheduled
+          ? ""
+          : " Leave email blank to share manually."
+        : " Email delivery is disabled by the operator.");
+  }
+  kind.onchange = update;
+  email.oninput = update;
+  update();
+  async function issue() {
+    const recipient = mail ? email.value.trim() : "";
+    output.replaceChildren();
+    if (
+      !brand.value.trim() ||
+      !client.value.trim() ||
+      !email.checkValidity() ||
+      (kind.value === "schedule" && !recipient)
+    ) {
+      add(
+        output,
+        "p",
+        "Enter the brand, client label and a valid email if sending.",
+      );
+      return;
+    }
+    create.disabled = true;
+    fields.inert = true;
+    try {
+      const result = await api("agency", "POST", {
+        kind: kind.value,
+        project: site.value,
+        brand: brand.value,
+        client: client.value,
+        color: color.value,
+        role: role.value,
+        days: Number(days.value),
+        intervalDays: Number(period.value),
+        recipient,
+      });
+      if (!active()) return;
+      if (result.link) {
+        add(
+          output,
+          "p",
+          (result.delivery === "accepted"
+            ? "Email accepted. "
+            : result.delivery
+              ? "Email not confirmed. "
+              : "") + "Save this private link now. It is shown only once.",
+        );
+        const link = field(
+          output,
+          "Private link",
+          new URL(result.link, location.origin).href,
+        );
+        link.readOnly = true;
+        link.select();
+      } else add(output, "p", "Report scheduled.");
+      await refresh();
+    } catch (e) {
+      if (active())
+        add(
+          output,
+          "p",
+          e.status === 409
+            ? "Check site access and submit a current proposal before sharing for approval."
+            : "Could not create. Check the fields and your access.",
+        );
+    } finally {
+      fields.inert = false;
+      update();
+    }
+  }
+  async function refresh() {
+    try {
+      const state = await api("agency");
+      if (!active()) return;
+      mail = state.mail;
+      update();
+      manage.replaceChildren(manage.firstElementChild);
+      if (!state.links.length) add(manage, "p", "No links or deliveries yet.");
+      for (const item of state.links) {
+        const line = add(manage, "div", null, "agency-links"),
+          title = add(line, "div");
+        const linked = item.kind === "invite" && item.used;
+        add(title, "b", item.client + " · " + item.kind);
+        const s = sites.find((s) => s.id === item.project);
+        add(
+          title,
+          "small",
+          [
+            s?.origin,
+            item.role,
+            item.recipient,
+            item.delivery,
+            item.used
+              ? (linked ? "Connected" : "Signed off") +
+                " " +
+                new Date(item.used).toLocaleString()
+              : item.due
+                ? "Every " +
+                  item.interval_days +
+                  " days · next " +
+                  day(item.due)
+                : "Expires " + day(item.expires),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        if (item.review_id) add(title, "small", "Proposal " + item.review_id);
+        if (!linked) {
+          const revoke = action(
+            line,
+            item.due ? "Cancel delivery" : "Revoke",
+            async () => {
+              revoke.disabled = true;
+              try {
+                await api("agency/" + item.id, "DELETE");
+                await refresh();
+              } catch {
+                revoke.disabled = false;
+                add(title, "small", "Refresh and retry.");
+              }
+            },
+          );
+        }
+      }
+    } catch {
+      if (active())
+        add(manage, "p", "Unable to load links. Refresh and retry.");
+    }
+  }
+  if (sites.length) {
+    const bulk = section("Bulk drafts");
+    add(
+      bulk,
+      "p",
+      "Select up to 25 sites. A changed revision or existing draft cancels the whole batch. Live settings stay unchanged.",
+    );
+    const options = add(bulk, "div", null, "client-fields");
+    const theme = field(
+      options,
+      "Draft theme",
+      "auto",
+      ["auto", "dark", "light"].map((v) => [v, v]),
+    );
+    const position = field(
+      options,
+      "Draft position",
+      "left",
+      ["left", "center", "right"].map((v) => [v, v]),
+    );
+    const boxes = sites.map((s) => {
+      const label = add(bulk, "label", null, "agency-check"),
+        box = add(label, "input");
+      box.type = "checkbox";
+      add(label, "span", s.label + " · r" + s.revision);
+      return box;
+    });
+    const buttons = add(bulk, "div", null, "client-actions");
+    const note = add(bulk, "p", "");
+    note.role = "status";
+    const apply = action(buttons, "Create drafts", async () => {
+      const selected = sites
+        .filter((_, i) => boxes[i].checked)
+        .map(({ id, revision }) => ({ id, revision }));
+      if (!selected.length || selected.length > 25) {
+        note.textContent = "Select 1–25 sites.";
+        return;
+      }
+      apply.disabled = true;
+      try {
+        const { created } = await api("agency/drafts", "POST", {
+          sites: selected,
+          theme: theme.value,
+          position: position.value,
+        });
+        note.textContent = created + " drafts saved. Open each site to review.";
+      } catch (e) {
+        note.textContent =
+          e.status === 409
+            ? "No drafts created. Check existing drafts and refresh."
+            : "Could not confirm draft creation. Refresh to check.";
+      } finally {
+        apply.disabled = false;
+      }
+    });
+  }
+  await refresh();
 }

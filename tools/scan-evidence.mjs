@@ -118,3 +118,84 @@ export function diffScans(previous, current) {
     proxyIndicators: changes("proxyIndicators"),
   };
 }
+
+// Return a reviewable patch, never infer a privacy URL or enable a service.
+export function suggestConfiguration(report) {
+  const { vendors, cookies, accent } = report.suggestions;
+  const purposes = unique(
+    ...vendors.map((v) =>
+      v.name === "Microsoft Clarity"
+        ? ["analytics", "replay"]
+        : v.purpose === "review"
+          ? []
+          : [v.purpose],
+    ),
+  );
+  const manual = vendors
+    .filter((v) => v.purpose === "review")
+    .map((v) => v.name);
+  const unknown = cookies.filter((c) => !c.vendor).length;
+  return {
+    origin: report.origin,
+    manualReview: true,
+    draft: {
+      purposes,
+      vendors: vendors
+        .map(
+          (v) =>
+            v.name +
+            " (" +
+            (v.name === "Microsoft Clarity"
+              ? "analytics and replay"
+              : v.purpose) +
+            ")",
+        )
+        .join(", "),
+      ...(accent ? { accent } : {}),
+    },
+    review: {
+      manualVendors: manual,
+      unknownCookieCount: unknown,
+      unavailablePages: report.coverage.pages - report.coverage.scanned,
+      possibleProxyPages: report.coverage.proxyPages,
+      verifyPrivacyUrl: true,
+      noMappedPurposes: !purposes.length,
+    },
+  };
+}
+
+// Client exports contain catalog data and counts only, never storage names,
+// paths, content, raw tracker requests or choices from individual visitors.
+export function clientReport(report) {
+  const { origin, mode, coverage, review, newVendors } = report;
+  const state =
+    coverage.scanned === 0
+      ? "unavailable"
+      : review
+        ? "review"
+        : mode === "inventory"
+          ? "inventory"
+          : "pass";
+  return {
+    origin,
+    mode,
+    state,
+    coverage,
+    newVendors,
+    observed: report.suggestions.vendors,
+    beforeChoice: unique(
+      ...report.pages.flatMap((page) =>
+        page.results
+          .filter((row) => row.scenario === "initial")
+          .map((row) => row.matches),
+      ),
+    ),
+    actions: report.remediation.map(({ code, vendor, action, pages }) => ({
+      code,
+      vendor,
+      action,
+      pageCount: pages.length,
+    })),
+    manualReview: true,
+  };
+}

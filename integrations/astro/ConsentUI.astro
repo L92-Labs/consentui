@@ -1,0 +1,6 @@
+---
+interface Props { project: string; src?: string; nonce?: string }
+const { project, src = "https://consentui-beta.loiu92.workers.dev/consent.js", nonce } = Astro.props;
+if (!project) throw new Error("ConsentUI project is required");
+---
+<script is:inline defer src={src} nonce={nonce} data-project={project} data-consentui-loader></script>

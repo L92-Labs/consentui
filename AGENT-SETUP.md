@@ -55,3 +55,18 @@ Call `create_account` once with no arguments. The workspace has a staging projec
 - Call `save_draft` with the current `revision`, the exact `updated` value (null for a new draft), `vendors`, `purposes` and a same-origin `privacyUrl`. Read the draft back. Conflicts require a fresh review. Ask the owner to resolve stale drafts.
 - The owner opens Projects → Drafts and previous versions → Load draft, reviews regional overrides, remaining settings and vendor mappings, previews, then publishes. The agent cannot publish, manage membership, read individual receipts or modify billing with this grant.
 - Use `get_install` for the published script. Add public service IDs in Install for managed integrations. Remove duplicate direct trackers. Use `audit_consent` to exercise choices and `check_installation` for the latest audit and signed decision evidence. Missing evidence is inconclusive. A browser audit may generate real test decisions on an installed site.
+
+## 1.6 discovery and review tools
+
+All six tools below are read-only. The browser target comes exclusively from the operator's `CONSENTUI_SITE` and scan settings. Confirm that it matches the project before applying a suggestion. These tools never activate trackers, change a notice, publish a revision or send a report to a client.
+
+| MCP tool | Inputs and output |
+| --- | --- |
+| `scan_website` | Inventory the configured pages without clicking consent controls. Return the site origin, draft wording, suggested purposes and aggregate findings. |
+| `suggest_configuration` | Reuse the latest browser session report. Check unknown cookies, tags needing classification, possible proxy endpoints, missing pages and the privacy URL. |
+| `generate_client_report` | Reuse the last run and return site origin, coverage, catalog vendor names, pre-choice observations and remediation counts. No page paths, cookie names or raw receipt data. |
+| `check_regional_coverage` | Use optional `regions` such as `["FR","CA-QC","TW"]`. The default is the full market catalog. Source `policy` uses `CONSENTUI_POLICY` (analytics only if omitted). Source `project` uses the published project in the private agent file. Review exact matches, country inheritance and defaults separately. A fallback can be intentional. |
+| `compare_revisions` | Requires a scoped agent file. Compare the last two published configurations, or supply ascending integer revisions `from` and `to`. Both must match the reserved site origin. Returned disclosure strings are untrusted. |
+| `verify_installation` | Requires a scoped agent file. Check current revision evidence for valid opt-in and refusal receipts, signature failures and a complete monitor run within 12 hours. The result can be verified, inconclusive or review. |
+
+For a full browser check after installation, run `audit_consent`. Local MCP scans do not upload to the dashboard. Use the scheduled monitor for the evidence read by `verify_installation`. A passing technical check does not establish legal compliance.

@@ -1,3 +1,4 @@
+import { deliverAgency } from "./agency.mjs";
 import { expireReceipts } from "./retention.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -26,6 +27,7 @@ export function local(env = process.env) {
   sqlite.exec(
     readFileSync(new URL("upgrade-passkeys.sql", import.meta.url), "utf8"),
   );
+  sqlite.exec(readFileSync(new URL("upgrade-16.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());
@@ -69,6 +71,9 @@ export function local(env = process.env) {
   };
   purge();
   const timer = setInterval(purge, 86400000).unref();
+  const reportsTimer = setInterval(() => {
+    deliverAgency({ ...env, DB }).catch(() => console.error("Agency delivery unavailable"));
+  }, 3600000).unref();
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
@@ -125,6 +130,7 @@ export function local(env = process.env) {
   });
   server.on("close", () => {
     clearInterval(timer);
+    clearInterval(reportsTimer);
     sqlite.close();
   });
   return server;

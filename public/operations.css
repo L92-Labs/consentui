@@ -1,0 +1,61 @@
+#operationsPanel {
+  padding: 0 clamp(16px, 2.4vw, 28px);
+}
+#operationsPanel summary {
+  margin: 0;
+  padding-block: 16px;
+  cursor: pointer;
+  font-size: 15px;
+}
+#operationsPanel summary:is(:hover, :focus-visible) {
+  color: var(--accept);
+}
+.ops {
+  padding-bottom: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.ops dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 16px;
+}
+.ops dt,
+.ops p {
+  color: var(--ink-2);
+}
+.ops dd {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ops details {
+  border-top: 1px solid var(--rule);
+}
+.ops :is(input, select, button) {
+  max-width: 100%;
+  min-height: 44px;
+  margin: 6px 0;
+}
+.ops label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ops :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.ops code {
+  white-space: normal;
+  user-select: all;
+}
+.ops :is(ol, ul) {
+  padding-left: 1.5em;
+}
+.ops li {
+  margin-bottom: 8px;
+}
+.ops button {
+  white-space: normal;
+}

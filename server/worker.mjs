@@ -1,3 +1,4 @@
+import { deliverAgency } from "./agency.mjs";
 import puppeteer from "@cloudflare/puppeteer";
 import { expireReceipts } from "./retention.mjs";
 import { refreshReports } from "./reports.mjs";
@@ -49,6 +50,9 @@ export default {
       );
       return;
     }
+    await deliverAgency(env, event.scheduledTime).catch(() =>
+      console.error("Agency delivery unavailable"),
+    );
     await env.DB.prepare(expireReceipts).bind(event.scheduledTime).run();
     for (const table of [
       "sessions",

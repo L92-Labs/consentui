@@ -8,7 +8,11 @@ import {
   marketFor,
 } from "../dist/index.js";
 import { audit, scanOptions } from "./audit.mjs";
-import { diffScans } from "./scan-evidence.mjs";
+import {
+  clientReport,
+  suggestConfiguration,
+  diffScans,
+} from "./scan-evidence.mjs";
 
 const policy = JSON.parse(
   process.env.CONSENTUI_POLICY || '{"purposes":["analytics"]}',
@@ -17,6 +21,36 @@ const target = process.env.CONSENTUI_SITE;
 const noArgs = { type: "object", properties: {}, additionalProperties: false };
 const tools = [
   ...agentTools,
+  [
+    "scan_website",
+    "Inventory only the operator-configured pages and suggest a draft. No banner interaction or write.",
+  ],
+  [
+    "suggest_configuration",
+    "Build a review-only disclosure and purpose patch from the most recent local scan.",
+  ],
+  [
+    "generate_client_report",
+    "Summarize the most recent scan without paths, cookies or visitor identifiers.",
+  ],
+  [
+    "check_regional_coverage",
+    "Compare requested regions against operator policy or the published project. Defaults indicate no matching override, not a legal conclusion.",
+    {
+      type: "object",
+      properties: {
+        regions: {
+          type: "array",
+          minItems: 1,
+          maxItems: 200,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[A-Z]{2}(-[A-Z0-9]{1,3})?$" },
+        },
+        source: { enum: ["policy", "project"] },
+      },
+      additionalProperties: false,
+    },
+  ],
   [
     "setup_guide",
     "Choose an onboarding path and identify which actions need a human owner.",
@@ -79,13 +113,63 @@ async function call(name, args) {
           : "Ask the owner to create a workspace with a passkey and issue a project key, or request an operator reservation. Never ask for the recovery key.",
       siteConfigured: Boolean(target),
       steps: [
-        "On a site you operate, run inventory_site and generate_policy. Review vendor matches and purposes.",
+        "Run scan_website against your configured site. Review suggested vendors, consent purposes and check_regional_coverage.",
+        "Use generate_client_report for aggregate findings only.",
         "Use get_project and save_draft with the exact revision and updated timestamp. Ask the owner to publish.",
         "Install get_install output once, replacing direct trackers. Run audit_consent, then check_installation. Missing evidence is inconclusive.",
       ],
       tools: agentTools.map(([name]) => name),
     };
   if (agentTools.some(([tool]) => tool === name)) return runAgent(name, args);
+  if (name === "check_regional_coverage") {
+    const {
+      regions = unique(...markets.map((m) => m.regions)),
+      source = "policy",
+    } = args;
+    if (
+      !["policy", "project"].includes(source) ||
+      !Array.isArray(regions) ||
+      !regions.length ||
+      regions.length > 200 ||
+      new Set(regions).size !== regions.length ||
+      regions.some(
+        (c) => typeof c !== "string" || !/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(c),
+      )
+    )
+      throw Error(
+        "Supply unique uppercase country or subdivision codes and a valid source.",
+      );
+    if (source === "project" && !agentTools.length)
+      throw Error("Set CONSENTUI_AGENT_FILE for project coverage.");
+    const project =
+      source === "project" ? await runAgent("get_project", {}) : null;
+    const selected = project?.config ?? policy;
+    const rows = regions.map((region) => {
+      const resolved = resolvePolicy(selected, region);
+      const match = selected.rules?.[resolved.ruleId - 1];
+      const market = marketFor(region);
+      return {
+        region,
+        market: market?.name ?? null,
+        review: market?.review ?? null,
+        match: match
+          ? match.regions.includes(region)
+            ? "exact"
+            : "country"
+          : "default",
+        purposes: resolved.purposes,
+        expiresInDays: resolved.expiresInDays,
+        locale: resolved.locale || selected.locale || "auto",
+      };
+    });
+    return {
+      source,
+      revision: project?.revision,
+      manualReview: true,
+      defaults: rows.filter((r) => r.match === "default").map((r) => r.region),
+      rows,
+    };
+  }
   if (name === "list_markets") return markets;
   if (name === "cookie_declaration") {
     if (
@@ -110,17 +194,27 @@ async function call(name, args) {
     return resolvePolicy(policy, args.region);
   }
   if (name === "list_trackers") return vendors;
-  if (["scan_site", "audit_consent", "inventory_site"].includes(name)) {
+  if (
+    ["scan_site", "scan_website", "audit_consent", "inventory_site"].includes(
+      name,
+    )
+  ) {
     if (!target) throw Error("Set CONSENTUI_SITE to a site you operate");
+    const prior = last;
+    last = undefined;
     const report = await audit(target, {
       ...scanOptions(process.env),
-      inventory: name === "inventory_site",
+      inventory: name === "inventory_site" || name === "scan_website",
     });
-    previous = last;
+    previous = prior;
     last = report;
+    if (name === "scan_website")
+      return { ...suggestConfiguration(last), report: clientReport(last) };
     if (name !== "audit_consent") return last;
   }
   if (!last) throw Error("Run scan_site first");
+  if (name === "suggest_configuration") return suggestConfiguration(last);
+  if (name === "generate_client_report") return clientReport(last);
   if (name === "get_remediation") return last.remediation;
   if (name === "diff_scans") {
     if (!previous) throw Error("Run two scans first");
@@ -154,7 +248,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "1.5.0" },
+      serverInfo: { name: "consentui", version: "1.6.0" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };

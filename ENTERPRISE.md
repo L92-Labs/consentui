@@ -1,6 +1,6 @@
 # Enterprise workspaces
 
-Apply `server/upgrade-12.sql`, `server/upgrade-passkeys.sql` and then `server/upgrade-13.sql` after upgrades 09–11 to each D1 database before deploying the Worker. The local server applies these scripts on startup. Open **Workspace access → Organization and publishing controls** to manage a workspace.
+Apply `server/upgrade-12.sql`, `server/upgrade-passkeys.sql`, `server/upgrade-13.sql` and then `server/upgrade-16.sql` after upgrades 09–11 to each D1 database before deploying the Worker. The local server applies these scripts on startup. Open **Workspace access → Organization and publishing controls** to manage a workspace.
 
 ## Accounts and organizations
 

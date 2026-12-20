@@ -482,3 +482,46 @@
 .cu-debug summary {
   cursor: pointer;
 }
+
+/* The hospitality layout uses a joined action strip. Both decisions have the
+   same background, border, type and target size even when labels wrap. */
+.consentui[data-layout="concierge"] dialog {
+  width:min(40rem,100vw - 2rem);
+  padding:1.1rem 1rem 0;
+}
+.consentui[data-layout="concierge"] dialog > strong {
+  font-size:1.1em;font-weight:550;letter-spacing:normal;text-align:center;
+}
+.consentui[data-layout="concierge"] .cu-actions {
+  margin:1rem -1rem 0;gap:0;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  border-top:1px solid var(--cu-line);
+}
+.consentui[data-layout="concierge"] .cu-actions button {
+  grid-column:auto;min-width:0;border:0;border-radius:0;padding:.72em .4em;
+  background:var(--cu-bg);color:var(--cu-fg);
+}
+.consentui[data-layout="concierge"] .cu-actions :is(button:first-child,button.cu-accept) {
+  background:var(--cu-action);color:var(--cu-on-action);
+}
+.consentui[data-layout="concierge"] .cu-actions button:focus-visible {outline-offset:-4px}
+.consentui[data-layout="concierge"] .cu-actions button:hover {filter:brightness(.93)}
+.consentui[data-layout="concierge"] .cu-actions .cu-cancel {grid-column:1/-1}
+.consentui[data-layout="concierge"] .cu-actions:has(button:nth-child(2)[hidden]) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.consentui[data-layout="concierge"] .cu-actions button:nth-child(4) {grid-column:1/-1}
+.consentui[data-layout="compact"] dialog {width:min(23rem,100vw - 2rem);font-size:14px}
+.consentui[data-layout="compact"] dialog > strong {font-size:1.15em}
+.consentui[data-layout="ribbon"] dialog {
+  inset:auto 0 0;width:100%;max-width:100%;border-radius:0;
+  border-width:1px 0 0;padding:max(1rem,env(safe-area-inset-bottom)) max(4vw,1rem);
+}
+@media (min-width:800px){
+ .consentui[data-layout="ribbon"] dialog:not(:has(.cu-fields:not([hidden]))) {
+   display:grid;grid-template-columns:minmax(0,1fr) minmax(20rem,32%);column-gap:3rem;align-items:center;
+ }
+ .consentui[data-layout="ribbon"] dialog>* {grid-column:1}
+ .consentui[data-layout="ribbon"] dialog .cu-actions {grid-area:1/2/5/3;margin:0}
+}
+@media(max-width:420px){
+ .consentui[data-layout="concierge"] .cu-actions {grid-template-columns:1fr;grid-auto-rows:1fr}
+}

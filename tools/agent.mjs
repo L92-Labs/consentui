@@ -29,6 +29,19 @@ export const agentTools = !file
         "get_install",
         "Generate the script for the configured project. Review before installing.",
       ],
+      [
+        "compare_revisions",
+        "Compare two published revisions for the configured origin. Defaults to the previous and current revisions.",
+        {
+          type: "object",
+          properties: { from: fields.revision, to: fields.revision },
+          additionalProperties: false,
+        },
+      ],
+      [
+        "verify_installation",
+        "Check the current publication, signed opt-in and rejection evidence, and latest full monitor run.",
+      ],
       ...(writable
         ? [
             [
@@ -130,9 +143,89 @@ export async function runAgent(name, args) {
       script: `<script defer src="${base}/consent.js" data-project="${project}"></script>`,
       reviewRequired: true,
     };
-  if (name === "check_installation") {
+  if (name === "compare_revisions") {
+    const { to = current.revision, from = to - 1 } = args;
+    if (
+      !Number.isSafeInteger(from) ||
+      !Number.isSafeInteger(to) ||
+      from < 1 ||
+      from >= to ||
+      to > current.revision
+    )
+      throw Error("Choose two published revisions in ascending order.");
+    const history = await request(root + "history");
+    function read(revision) {
+      const row = history.find((r) => r.revision === revision);
+      if (!row) throw Error("Revision unavailable.");
+      const data = JSON.parse(row.config);
+      if (data.origin !== site)
+        throw Error(
+          "Only revisions for the configured origin can be compared.",
+        );
+      return data;
+    }
+    const a = read(from),
+      b = read(to);
+    const changes = [...new Set([...Object.keys(a), ...Object.keys(b)])]
+      .sort()
+      .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+      .map((field) => ({
+        field,
+        before: a[field] ?? null,
+        after: b[field] ?? null,
+      }));
+    return { site, from, to, changes, manualReview: true };
+  }
+  if (name === "check_installation" || name === "verify_installation") {
     const { revision, latest, invalid, audits, granted, denied } =
       await request(root + "status");
+    if (name === "verify_installation") {
+      if (revision !== current.revision)
+        throw Error("Revision changed. Retry verification.");
+      const audit = audits[0],
+        missing = [],
+        findings = [];
+      if (config.awaitingReview) missing.push("owner_publication");
+      if (!latest) missing.push("verified_receipt");
+      if (!granted) missing.push("opt_in");
+      if (!denied) missing.push("rejection");
+      if (invalid) findings.push("invalid_receipt");
+      if (
+        !audit ||
+        audit.coverage?.inventory ||
+        audit.state === "unavailable" ||
+        !["initial", "accept", "reject", "withdraw"].every((s) =>
+          audit.checks?.some((c) => c.scenario === s && c.complete),
+        )
+      )
+        missing.push("complete_audit");
+      if (
+        audit &&
+        (!Number.isFinite(audit.created) ||
+          Date.now() - audit.created > 12 * 3600000)
+      )
+        missing.push("recent_audit");
+      if (
+        audit?.state === "review" ||
+        audit?.checks?.some((c) => c.violations?.length)
+      )
+        findings.push("monitor_review");
+      return {
+        site,
+        revision,
+        environment: config.environment,
+        missing,
+        findings,
+        state: findings.length
+          ? "review"
+          : missing.length || audit?.state !== "pass"
+            ? "inconclusive"
+            : "verified",
+        latestReceipt: latest,
+        latestAudit: audit?.created ?? null,
+        manualReview: true,
+      };
+    }
     return {
       revision,
       lastVerifiedReceipt: latest,

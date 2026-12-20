@@ -3781,3 +3781,19 @@ meter {
     gap: 8px;
   }
 }
+
+/* Studio palette. Keep decision-state hues independent of the site preview. */
+:root {
+ --paper:#f5f6fa;--sheet-2:#fafaff;--ink:#1a1c31;--ink-2:#494e68;--ink-3:#60657c;
+ --rule:#dcdfea;--rule-2:#e8eaf3;--accept:#4a40c9;--accept-wash:#ecebff;
+ --forest:#29246f;--custom:#968de3;--reject:#dbdaf0;--wash:#eeeefa;--field-hover:#f9f9ff;
+ --code-bg:#17192c;--code-ink:#e6e7ff;--serif:var(--sans);--radius:11px;--radius-sm:8px;
+}
+html:has(>body.night),body.night {
+ --paper:#11121c;--sheet:#1a1c2a;--sheet-2:#202233;--ink:#f4f4ff;--ink-2:#d4d6ec;--ink-3:#aeaeca;
+ --rule:#373953;--rule-2:#292c42;--accept:#b6afff;--accept-ink:#171532;--accept-wash:#312d59;
+ --forest:#d3ceff;--custom:#7975bd;--reject:#494967;--wash:#292942;--field:#141625;--field-hover:#1b1d31;
+ --code-bg:#0e101c;--code-ink:#e3e3ff;
+}
+.mark{border-radius:8px;transform:rotate(-6deg)}
+h1{font-weight:650;letter-spacing:-.045em}

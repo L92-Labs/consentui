@@ -1,0 +1,14 @@
+<!-- Install in the page head before GTM and ConsentUI. Pair with template.tpl. -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.addEventListener("consentui:change", function (event) {
+    var choice = event.detail || {};
+    window.dataLayer.push({
+      event: "consentui_change",
+      consentui_analytics: choice.analytics === true,
+      consentui_marketing: choice.marketing === true,
+      consentui_preferences: choice.preferences === true,
+      consentui_replay: choice.replay === true
+    });
+  });
+</script>

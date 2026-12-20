@@ -204,6 +204,11 @@ test("Compare renders both revisions, keeps edits and fits device controls", asy
     await expect(
       page.locator(".notice-compare iframe").first(),
     ).toHaveAttribute("width", "375");
+    await page.getByLabel("Comparison device").selectOption("all");
+    await expect(page.locator(".notice-compare iframe")).toHaveCount(3);
+    await expect(
+      page.frameLocator('[title="Mobile notice"]').locator(".consentui"),
+    ).toContainText("New disclosure");
     if (width === 1280) await page.keyboard.press("Escape");
     else await page.locator(".notice-compare header button").click();
     await expect(page.locator(".notice-compare")).toHaveCount(0);
