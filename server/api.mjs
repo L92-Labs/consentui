@@ -1,3 +1,4 @@
+import { assistant } from "./assistant.mjs";
 import { annotateRun,validVisual } from "./monitor19.mjs";
 import { countNotice } from "./metrics17.mjs";
 import { agency, portal } from "./agency.mjs";
@@ -226,7 +227,7 @@ async function handle(req, env, identify) {
           "table",
         ).first();
         check(ready?.n === 112, 503);
-        return reply({ status: "ready", version: "2.0.0-alpha.3" });
+        return reply({ status: "ready", version: "2.0.0-alpha.4" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -682,7 +683,7 @@ async function handle(req, env, identify) {
       return reply({ id, revision: 1, config: c }, 201);
     }
     const match = path.match(
-      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key|draft|snapshot))?$/,
+      /^\/api\/projects\/([a-f0-9-]{36})(?:\/(receipts|history|status|monitor-key|draft|snapshot|assistant))?$/,
     );
     check(match, 404);
     const [, id, action] = match;
@@ -692,6 +693,11 @@ async function handle(req, env, identify) {
       owner,
     ).first();
     check(project, 404);
+    if (action === "assistant") {
+      check(personal && owner === personal.id && !req.headers.get("X-ConsentUI-Workspace"), 403);
+      check(method === "GET" || method === "POST", 405);
+      return await assistant({env, db, owner, id, project, input: method === "POST" ? await body(req) : undefined, reply, check});
+    }
     if (action === "snapshot") {
       check(method === "POST", 405);
       check(env.launchBrowser && env.CAPTURE_LIMIT, 503);

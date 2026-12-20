@@ -101,6 +101,18 @@
               ><input type="checkbox" id="scan-approved" required />I operate
               this site or have written approval to scan it.</label
             >
+            <div class="cs-ai" id="scan-ai-box">
+              <label class="cs-line cs-ai-opt"
+                ><input type="checkbox" id="scan-ai" aria-describedby="scan-ai-help" />Add optional AI guidance
+                <span class="cs-ai-badge">Optional</span></label
+              >
+              <p class="cs-ai-help" id="scan-ai-help">
+                Off unless you tick it. Hosted scans use the L92 Labs AI Smart Router. Self-hosters can choose another provider. The scanner sends only
+                fixed labels describing the banner's controls (control types and position buckets) and scenario counts.
+                It never sends the address, screenshots, page text, identifiers or cookies. Guidance is advisory, shown apart from the
+                evidence, and never changes the score. If no provider is set up, the standard checks run alone.
+              </p>
+            </div>
             <details class="disclosure cs-disclosure" id="scan-disclosure">
               <summary>What the scanner sends and checks</summary>
               <p>We send the address without its query or fragment to

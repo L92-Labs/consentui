@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import { profileHeaders } from "../docs/check-profiles.js";
 import { createServer } from "node:http";
 import { get } from "node:https";
@@ -131,7 +133,16 @@ export function scanner(env = process.env) {
       busy = false;
     },
   };
-  return createServer(async (req, res) => {
+  let sqlite;
+  if (env.AI_DB_PATH && env.AI_DB_PATH!==":memory:") {
+    sqlite=new DatabaseSync(env.AI_DB_PATH);
+    sqlite.exec(readFileSync(new URL("assistant.sql",import.meta.url),"utf8"));
+    env={...env, DB:{prepare(sql){
+      const stmt=sqlite.prepare(sql);
+      return {bind:(...args)=>({first:()=>stmt.get(...args),run:()=>stmt.run(...args)})};
+    }}};
+  } else env={...env, DB:undefined};
+  const server=createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     try {
       if (req.url === "/health") return res.writeHead(200).end("ok");
@@ -211,6 +222,8 @@ export function scanner(env = process.env) {
       res.writeHead(e.code === "ENOENT" ? 404 : 400).end();
     }
   });
+  server.on("close",()=>sqlite?.close());
+  return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   scanner().listen(Number(process.env.PORT || 8080), "0.0.0.0");

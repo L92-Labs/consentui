@@ -163,3 +163,25 @@ test("Regional checks require approval, reserve centrally and forward only the s
   expect((await run({})).status).toBe(429);
   expect(calls).toHaveLength(1);
 });
+
+test("regional guidance is opt-in, central, and never mutates evidence on model failure",async()=>{
+ const original=globalThis.fetch, calls=[];
+ const env={SMART_ROUTER_API_KEY:"fixture",DB:{prepare:()=>({bind:()=>({first:()=>({calls:1}),run:()=>({})})})}};
+ const results=[{scenario:"reject",observed:false,requests:[],hits:[],storage:[]}];
+ const adapter={reserve:()=>true,runners:{eu:async payload=>{
+  expect(payload).not.toHaveProperty("ai");
+  return {origin:valid.url,results,network:{runner:"eu",colo:"DUB"}};
+ }}};
+ try {
+  globalThis.fetch=async(_,opts)=>{calls.push(opts.body);return new Response(null,{status:503})};
+  const run=ai=>checker(post({...valid,runner:"eu",ai}),env,adapter);
+  expect((await run("yes")).status).toBe(400);
+  expect(await (await run(false)).json()).not.toHaveProperty("ai");
+  expect(calls).toHaveLength(0);
+  const got=await (await run(true)).json();
+  expect(got.ai.status).toBe("unavailable");
+  expect(got.results).toEqual(results);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).not.toContain(valid.url);
+ }finally{globalThis.fetch=original}
+});

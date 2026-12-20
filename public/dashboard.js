@@ -16,6 +16,7 @@ import { versions } from "./versions.js";
 import { install } from "./install.js";
 import { passkey } from "./access.js";
 import { renderChecks } from "./monitor.js";
+import { mountAssistant } from "./assistant.js";
 import {
   mountConsent,
   contrastWithWhite,
@@ -683,6 +684,7 @@ async function refresh() {
   report(data.insights);
   guide();
   const needsReview = renderChecks(data, project);
+  assistant.audit(project.id, data.audits?.[0]);
   $("tabs").querySelector('[data-tab="monitor"]').dataset.alert =
     String(needsReview);
   $("verification").textContent = data.latest
@@ -744,7 +746,7 @@ function saveTab(handle) {
 }
 async function api(path, method = "GET", body, credential = key) {
   const res = await fetch("/api/" + path, {
-    signal: AbortSignal.timeout(path.endsWith("/snapshot") ? 25000 : 12000),
+    signal: AbortSignal.timeout(path.endsWith("/assistant") ? 30000 : path.endsWith("/snapshot") ? 25000 : 12000),
     method,
     headers: {
       ...(workspace ? { "X-ConsentUI-Workspace": workspace } : {}),
@@ -767,6 +769,12 @@ async function api(path, method = "GET", body, credential = key) {
   return res.json();
 }
 let role = "owner";
+// Optional AI guidance: saved projects, owners only, never sample or viewers.
+const assistant = mountAssistant({
+  root: $("assistant"),
+  api,
+  locale: () => uiLang,
+});
 const keys = managePasskeys({
   api: (path, method, body) =>
     api(
@@ -785,6 +793,7 @@ const keys = managePasskeys({
     workspaceGeneration++;
     saveTab("");
     key = workspace = "";
+    assistant.reset(null, false);
     $("app").hidden = $("views").hidden = $("logout").hidden = true;
     styleHistory.forget();
     location.reload();
@@ -1070,6 +1079,7 @@ function edit(project) {
   status("");
   resetVersions();
   $("versions").hidden = sample || !project;
+  assistant.reset(project, !!key && !workspace && !sample && role === "owner");
   populate(project?.config || base);
   renderRail(project);
   canvas.reset(project, sample);
@@ -1108,6 +1118,7 @@ function open() {
 $("logout").onclick = run(async () => {
   if (dirty && !confirm("Discard unsaved changes and sign out?")) return;
   setDirty(false);
+  assistant.reset(null, false);
   workspaceGeneration++;
   keys.reset();
   canvas.clear();
@@ -1138,6 +1149,7 @@ $("sample").onclick = () => {
   saveTab("");
   key = workspace = "";
   sample = true;
+  assistant.reset(null, false);
   keys.reset();
   $("passkeyNav").hidden = $("passkeysView").hidden = true;
   $("accessPanel").hidden = true;
@@ -1191,6 +1203,7 @@ function backup(start) {
 let workspaceGeneration = 0;
 async function enter(token, fresh = false) {
   const generation = ++workspaceGeneration;
+  assistant.reset(null, false);
   for (const id of ["operations", "insights"]) {
     $(id + "Panel").hidden = true;
     $(id + "Panel").ontoggle = null;
@@ -1243,6 +1256,7 @@ async function enter(token, fresh = false) {
       if (dirty && !confirm("Discard your unsaved changes?")) return;
       const old = workspace;
       workspace = id || "";
+      assistant.reset(null, false);
       keys.reset();
       canvas.clear();
       $("app").hidden = true;

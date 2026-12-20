@@ -704,6 +704,27 @@ import { profiles } from "./check-profiles.js";
     return null;
   }
 
+  // Optional AI guidance: only fixed provider names, scenario IDs and tip codes are accepted.
+  const AI_PROVIDERS = ["L92 Labs AI Smart Router","Anthropic","OpenAI","OpenRouter"];
+  const AI_TIPS = ["verify-storage", "check-google", "verify-controls", "inspect-requests", "test-withdrawal"];
+  function aiView(requested, cfg, data) {
+    if (!requested) return null;
+    const off = (provider) => ({ provider, status: "unavailable", actions: [], tips: [] });
+    if (!cfg?.ai) return off("");
+    const ai = data?.ai;
+    if (!ai || typeof ai !== "object" || ai.provider !== cfg.ai.provider || !["assisted", "unavailable", "unused"].includes(ai.status))
+      return off(cfg.ai.provider);
+    const ids = new Set((data.results || []).map((r) => r?.scenario));
+    const pick = (list, ok) => [...new Set((Array.isArray(list) ? list : []).filter((v) => typeof v === "string" && ok(v)))].slice(0, 8);
+    const assisted = ai.status === "assisted";
+    return {
+      provider: cfg.ai.provider,
+      status: ai.status,
+      actions: assisted ? pick(ai.actions, (v) => ids.has(v)) : [],
+      tips: assisted ? pick(ai.tips, (v) => AI_TIPS.includes(v)) : [],
+    };
+  }
+
   async function loadConfig(signal) {
     if (config) return config;
     const res = await fetch(api + "/api/check", { credentials: "omit", cache: "no-store", signal });
@@ -713,6 +734,9 @@ import { profiles } from "./check-profiles.js";
       runners: Array.isArray(data.runners) ? data.runners : [],
       siteKey: typeof data.siteKey === "string" && data.siteKey ? data.siteKey : null,
       dashboard: typeof data.dashboard === "string" ? trusted(data.dashboard) : null,
+      ai: data.ai && typeof data.ai === "object" && data.ai.available === true && AI_PROVIDERS.includes(data.ai.provider)
+        ? { provider: data.ai.provider }
+        : null,
     };
     return config;
   }
@@ -791,7 +815,8 @@ import { profiles } from "./check-profiles.js";
         continue;
       }
       const storage = strings(row.storage);
-      const attempted = strings(row.requests).some((name) => name.startsWith("Google"));
+      const attempted = row.hits.some(h => h?.gcs || h?.gcd) ||
+        row.requests.some(name => ["Google Analytics", "Google Ads", "Google Tag Manager"].includes(name));
       const def = google?.default || {};
       const googleSeen = attempted || SIGNALS.some(k => def[k] || google?.update?.[k]);
       const upd = SIGNALS.filter((k) => google?.update?.[k] === "granted");
@@ -800,7 +825,7 @@ import { profiles } from "./check-profiles.js";
         const outside = row.requests.filter(name => {
           const purpose = data.suggestions.vendors.find(v => v.name === name)?.purpose;
           return ["marketing", "replay", "analytics"].includes(purpose) &&
-            !(action === "partial" && purpose === "analytics") && !name.startsWith("Google");
+            !(action === "partial" && purpose === "analytics") && !["Google Analytics", "Google Ads"].includes(name);
         });
         if (outside.length) note("Check attempted requests outside the current choice · " + list(outside) + ". A library load may be cookieless. Verify what was sent.", "attempt");
       }
@@ -812,14 +837,19 @@ import { profiles } from "./check-profiles.js";
         if (storage.length) note("Storage matching " + list(storage) + " was present before any choice. Confirm whether it is necessary.", "storage");
         const granted = SIGNALS.filter((k) => def[k] === "granted");
         const missing = SIGNALS.filter((k) => !def[k]);
-        if (attempted && missing.length === SIGNALS.length)
-          note("Google requests were attempted without an observed Consent Mode default.", "default");
+        if (attempted && missing.length === SIGNALS.length) {
+          const denied = row.hits.length && row.hits.every(h => h?.gcs === "G100");
+          const message = denied
+            ? "All captured Google pings indicated denied ad and analytics storage (G100). This does not establish the default timing or the other two signals."
+            : "The scanner did not capture a Consent Mode default. Check the initial state and timing in Tag Assistant.";
+          add(denied ? "info" : "review", prefix + message, key, "verify-default");
+        }
         if (granted.length) note("The Consent Mode default grants " + list(granted) + " before the visitor chooses.", "default");
         if (missing.length && missing.length < SIGNALS.length) note("The Consent Mode default does not set " + list(missing) + ".", "default");
       }
       if (action === "partial") {
         const extra = SIGNALS.filter((k) => k !== "analytics_storage" && (google?.update?.[k] ?? def[k]) === "granted");
-        const other = storage.filter((name) => !["analytics", "necessary"].includes(data.suggestions.vendors.find((v) => v.name === name)?.purpose));
+        const other = storage.filter((name) => name !== sharedStorage && !["analytics", "necessary"].includes(data.suggestions.vendors.find((v) => v.name === name)?.purpose));
         if (extra.length) note("Analytics only · " + list(extra) + " still shows granted.", "partial");
         if (other.length) note("Analytics only · storage matching other optional purposes was present: " + list(other) + ".", "partial");
         if (row.hits.some((hit) => /^G11[01-]$/.test(hit?.gcs)))
@@ -844,12 +874,16 @@ import { profiles } from "./check-profiles.js";
       add("info", data.skipped + " request(s) were skipped: POST requests, beacons, other-origin data calls and failed assets are not replayed, so some trackers can be missed.");
     if (!strings(data.suggestions?.vendors?.map?.((v) => v?.name)).length)
       add("info", "No recognized services were seen. Server-side tagging, POST-only trackers and events after the scan are not visible.");
+    if (data.results.some(r => r.requests.includes("Google Fonts")))
+      add("info", "Google Fonts is an external font resource. Its presence alone does not show analytics or advertising activity. Self-host the fonts to avoid external font requests.");
+    if (data.results.some(r => r.storage.includes(sharedStorage)))
+      add("info", "Piwik PRO and Matomo both use _pk_id. and _pk_ses. prefixes. Check the writer before naming a provider. These prefixes are excluded from suggested vendors.");
     return out;
   }
 
   // ---------- render ----------
   function value(v) {
-    return el("span", { class: v ? "v-" + v : "v-none" }, v || "not set");
+    return el("span", { class: v ? "v-" + v : "v-none" }, v || "not observed");
   }
   function gcs(v) {
     if (!/^G1[01-]{2}$/.test(v || "")) return "—";
@@ -870,6 +904,11 @@ import { profiles } from "./check-profiles.js";
     const google = r.google || {};
     const rows = SIGNALS.map((k) => el("tr", null, el("th", { scope: "row" }, el("code", null, k)), el("td", null, value(google.default?.[k])), el("td", null, value(google.update?.[k]))));
     const hits = Array.isArray(r.hits) ? r.hits.filter((h) => h && (h.gcs || h.gcd)) : [];
+    const pings = new Map();
+    for (const h of hits) {
+      const label = [h.gcs && "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")", h.gcd && "gcd=" + h.gcd].filter(Boolean).join(", ");
+      pings.set(label, (pings.get(label) || 0) + 1);
+    }
     card.append(
       el("dl", { class: "facts" },
         el("div", null, el("dt", null, "Attempted requests"), el("dd", null, list(strings(r.requests)))),
@@ -878,7 +917,7 @@ import { profiles } from "./check-profiles.js";
         el("table", null,
           el("thead", null, el("tr", null, el("th", { scope: "col" }, "Google"), el("th", { scope: "col" }, "Default"), el("th", { scope: "col" }, "Update"))),
           el("tbody", null, rows))),
-      hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => [h.gcs && "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")", h.gcd && "gcd=" + h.gcd].filter(Boolean).join(", ")).join(" · ")) : "",
+      hits.length ? el("p", { class: "hint" }, "Google pings: " + [...pings].map(([label, n]) => n > 1 ? label + " ×" + n : label).join(" · ")) : "",
     );
     if (r.evidence) {
       const { commands, truncated, unknownHosts, firstParty } = r.evidence;
@@ -897,11 +936,31 @@ import { profiles } from "./check-profiles.js";
     }
     return card;
   }
-  function render(data, sample = false) {
+  // Older runners label shared _pk_ storage as Matomo Cloud. A matching
+  // network request can support a suggestion, a shared prefix alone cannot.
+  const sharedStorage = "Matomo or Piwik PRO";
+  function distinguishStorage(data) {
+    const matomo = "Matomo Cloud";
+    const matched = data.results.some(r => r.requests.includes(matomo));
+    const suggestions = data.suggestions;
+    return {
+      ...data,
+      results: data.results.map(r => ({
+        ...r, storage: r.storage.map(name => name === matomo ? sharedStorage : name),
+      })),
+      suggestions: {
+        ...suggestions,
+        vendors: suggestions.vendors.filter(v => v.name !== matomo || matched),
+        cookies: suggestions.cookies.filter(c => c.vendor !== matomo),
+      },
+    };
+  }
+  function render(data, sample = false, ai = null) {
+    data = distinguishStorage(data);
     const root = $("scan-results");
     root.dataset.report = sample ? "sample" : "live";
     window.renderCheckerReport({
-      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard,
+      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard, ai: sample ? null : ai,
     });
     scan = sample ? null : data;
     root.hidden = false;
@@ -989,6 +1048,7 @@ import { profiles } from "./check-profiles.js";
     $("scan-region").disabled = on;
     $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
+    $("scan-ai").disabled = on;
     $("scan-url").readOnly = on;
     $("scan-approved").disabled = on;
     $("scan-start").disabled = on;
@@ -1010,6 +1070,7 @@ import { profiles } from "./check-profiles.js";
     const region = $("scan-region").value;
     const runner = $("scan-runner").value || undefined;
     const gpc = $("scan-gpc").checked;
+    const wantAi = $("scan-ai").checked;
     controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), 180000);
@@ -1031,7 +1092,7 @@ import { profiles } from "./check-profiles.js";
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(wantAi && cfg.ai ? { ai: true } : {}) }),
         signal,
       });
       const data = await res.json().catch(() => null);
@@ -1041,9 +1102,11 @@ import { profiles } from "./check-profiles.js";
         const code = typeof data?.error === "string" ? data.error.slice(0, 200) : "";
         throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));
       }
-      render(data);
+      const ai = aiView(wantAi, cfg, data);
+      render(data, false, ai);
       const done = data.results.filter((r) => r.observed).length;
-      status("Scan finished: " + done + " of " + data.results.length + " scenarios observed.");
+      status("Scan finished: " + done + " of " + data.results.length + " scenarios observed." +
+        (ai && ai.status !== "assisted" ? " AI guidance was unavailable, so only the standard checks ran." : ""));
     } catch (err) {
       if (signal.aborted) err = signal.reason;
       status(

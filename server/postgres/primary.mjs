@@ -7,6 +7,7 @@ import { checkSchema, database, initialize, openPool, purge, transaction } from 
 
 const assets = /^\/(?:consent\.js|client\.js|visitor\.js|tags\.js|center\.js|style\.css)$/;
 const routes = [
+  [/^\/api\/projects\/[a-f0-9-]{36}\/assistant$/, ["GET","POST"]],
   [/^\/api\/health$/, ["GET"]],
   [/^\/api\/public\/[a-f0-9-]{36}$/, ["GET", "POST", "OPTIONS"]],
   [/^\/api\/monitor\/[a-f0-9-]{36}$/, ["POST"]],
@@ -65,6 +66,11 @@ async function dispatch(req, env, pool, keys) {
     body: size ? Buffer.concat(chunks) : undefined,
   });
 
+  // Never hold a project lock or roll back a billed attempt during inference.
+  if (pathname.endsWith("/assistant")) {
+    const DB=database({query:(text,args)=>transaction(pool,client=>client.query(text,args))},"");
+    return api(request,{...env,DB});
+  }
   // Keep multi-query reads (status, insights, history) on one database snapshot.
   const readOnly = method === "GET" || method === "OPTIONS";
   const lock = readOnly ? "" : visitor ? " FOR SHARE" : " FOR UPDATE";

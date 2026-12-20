@@ -1,5 +1,8 @@
 # Agency workflows · 1.9
 
+For optional [AI guidance](AI.md), apply [assistant.sql](server/assistant.sql) to D1 after agency19.sql before deploying. Without credentials, guidance stays disabled.
+
+
 ## Installation
 
 Apply [upgrade-16.sql](server/upgrade-16.sql) after the existing schema, upgrades through 13 and passkey migration. Apply [metrics17.sql](server/metrics17.sql) and [agency17.sql](server/agency17.sql) next, before enabling the 1.7 routes. Apply [agency19.sql](server/agency19.sql) last, before deploying 1.9. Node applies these additive migrations at startup. Apply them explicitly on D1. Keep the existing daily Worker cron. No external service is required for manual sharing.

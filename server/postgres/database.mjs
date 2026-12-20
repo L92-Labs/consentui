@@ -95,6 +95,8 @@ export async function initialize(pool, keys) {
       );
     }
     await checkSchema(client, keys);
+    const usage = readFileSync(new URL("../assistant.sql", import.meta.url), "utf8");
+    await client.query(usage.replace("TABLE IF NOT EXISTS assistant_usage", "TABLE IF NOT EXISTS consentui_native.assistant_usage").replace("micros INTEGER","micros BIGINT"));
   });
 }
 
@@ -177,6 +179,8 @@ function statement(sql) {
         ('Country',data->>'market'),('Design',data->>'variant')) b(dimension,label)
       WHERE label IS NOT NULL GROUP BY project,revision,dimension,label ORDER BY total DESC`;
 
+  if (sql.startsWith("INSERT INTO assistant_usage"))
+    sql=sql.replace("calls=calls+1,pending=pending+1 WHERE calls<","calls=assistant_usage.calls+1,pending=assistant_usage.pending+1 WHERE assistant_usage.calls<");
   const counter = sql.match(/^INSERT INTO (notice_counts|variant_counts)\(/)?.[1];
   if (counter) sql = sql.replace(/(shown|answered|granted|refused)=\1\+/g, `$1=${counter}.$1+`);
   let index = 0;

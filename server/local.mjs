@@ -31,6 +31,7 @@ export function local(env = process.env) {
   sqlite.exec(readFileSync(new URL("metrics17.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("agency17.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("agency19.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("assistant.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());

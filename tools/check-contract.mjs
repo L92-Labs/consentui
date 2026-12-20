@@ -54,11 +54,12 @@ const schemas = {
     version: {const:1}, mode: {const:"simulation"}, clock: {const:"relative-ms"},
     truncated: bool, events: {...array(ref("ReplayEvent")),maxItems:200},
   }),
-  CheckerConfig: object({ siteKey: nullable, dashboard: nullable, runners: array(oneOf(["eu","asia","us"])) }, ["siteKey","dashboard"]),
+  CheckerConfig: object({ ai: object({provider:str,available:bool}), siteKey: nullable, dashboard: nullable, runners: array(oneOf(["eu","asia","us"])) }, ["siteKey","dashboard"]),
   CheckInput: object(
     {
       url: { ...str, format: "uri", pattern: "^https://", maxLength: 2048 },
       approved: { const: true },
+      ai: bool,
       journey: bool,
       runner: oneOf(["eu","asia","us"]),
       region: oneOf(Object.keys(profiles)),
@@ -88,6 +89,7 @@ const schemas = {
   CheckReport: object(
     {
       origin: str,
+      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str)}),
       results: array(ref("Observation")),
       skipped: { type: "integer" },
       network: object({ runner: oneOf(["eu","asia","us"]), colo: nullable }),
@@ -174,8 +176,8 @@ export function checkSite(input: CheckInput, signal?: AbortSignal) {
   if (url.protocol !== "https:" || url.port || url.username || url.password)
     throw new Error("Expected a public HTTPS site");
   url.search = url.hash = "";
-  const { approved, region, runner, gpc, token, journey = true } = input;
-  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, journey}, signal);
+  const { approved, region, runner, gpc, token, ai, journey = true } = input;
+  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, journey}, signal);
 }
 `;
 for (const [file, source] of [

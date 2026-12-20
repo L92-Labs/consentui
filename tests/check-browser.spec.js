@@ -198,3 +198,24 @@ test("extra confirmation cannot be counted as acceptance", async ({
   expect(report.results[2].observed).toBe(false);
   expect(report.results[3].observed).toBe(false);
 });
+
+test("late banner requests stay in the pre-choice phase and font parameters are not consent signals", async ({ playwright }) => {
+  const report = await inspect(playwright.chromium, async url =>
+    url.hostname === "shop.test" ? html(`<script>
+      setTimeout(() => {
+        const image = new Image();
+        image.src = "https://fonts.gstatic.com/s/example.woff2?gcs=G111";
+      }, 1550);
+      setTimeout(() => {
+        document.body.insertAdjacentHTML("beforeend",
+          '<button class="cc-allow">Accept</button><button class="cc-deny">Reject</button>');
+      }, 1900);
+    </script>`) : new Response("fixture"));
+  const row = key => report.results.find(r => r.scenario === key);
+  expect(row("initial").requests).toContain("Google Fonts");
+  expect(row("initial").hits).toEqual([]);
+  for (const action of ["accept", "reject"]) {
+    expect(row(action).observed).toBe(true);
+    expect(row(action).requests).not.toContain("Google Fonts");
+  }
+});
