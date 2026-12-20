@@ -2,6 +2,14 @@
 
 Operator guide for the public site checker and the independent scanner image (`Dockerfile.scanner`). Results are observations of one page load, not a compliance verdict.
 
+## Reading the report
+
+The checker opens with a synthetic Fold Press report. The waveform illustrates a timing example. The scanner does not measure those timestamps. The example makes no scan request and cannot be imported into a workspace.
+
+Enter a hostname or HTTPS URL and confirm permission. The browser removes the query and fragment before submitting the page. A completed scan replaces the example with five scenarios. Select a scenario to compare attempted requests, matched storage and Google consent signals. Acceptance and rejection use the desktop first visit as a baseline. Withdrawal uses the accepted state. The acceptance flow runs in a separate browser context, so differences between visits can also reflect page variability. Mobile covers the first visit only. An incomplete action means the checker could not confirm that step. Review it manually. Screenshots show the initial desktop and mobile visits.
+
+With a dashboard configured, the handoff opens an unsaved project using the reported origin and service names. Otherwise the checker offers a suggestions file. Local evidence and the Consent Mode playground remain separate from the hosted scan.
+
 ## What it checks
 
 - Public **HTTPS** sites only, on the default port (443). No credentials in the URL, no IP literals, no single-label or local/internal hostnames (`.local`, `.internal`, `.lan`, `.onion`, …).

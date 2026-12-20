@@ -268,7 +268,7 @@ test("Hosted scan: disclosed, only on start, scenarios and dashboard handoff", a
   await expect(page.locator('[data-scenario="reject"]')).toContainText("Incomplete");
   await expect(page.locator('[data-scenario="withdraw"]')).toContainText("Incomplete");
   const recs = page.locator("#scan-recs");
-  await expect(recs).toContainText("Storage from Hotjar was set before any choice");
+  await expect(recs).toContainText("Storage matching Hotjar was present before any choice");
   await expect(recs).toContainText("default grants ad_storage");
   await expect(recs).toContainText("does not set ad_user_data, ad_personalization");
   await expect(recs).toContainText("No recognized reject button");
@@ -337,4 +337,165 @@ test("Hosted scan results fit a phone", async ({ page }) => {
   await expect(page.locator("#scan-results")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
+});
+
+test("Example is local, responsive, and replaced entirely by a live report", async ({ page }) => {
+  const calls = await mockApi(page, { config: { dashboard: null } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const outside = await open(page);
+  const report = page.locator("#scan-results");
+  await expect(report).toHaveAttribute("data-report", "sample");
+  await expect(report).toContainText(/sample|synthetic/i);
+  await expect(report).toContainText("foldpress.example");
+  await expect(report.locator("#scan-handoff")).toHaveCount(0);
+  await expect(report.locator(".scenario")).toHaveCount(5);
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  expect(calls).toEqual([]);
+  expect(outside).toEqual([]);
+  await page.fill("#scan-url", "shop.example.org/catalog?q=private#token");
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(report).toHaveAttribute("data-report", "live");
+  await expect(report).toBeVisible();
+  expect(calls[1].body.url).toBe("https://shop.example.org/catalog");
+  await expect(report).not.toContainText("foldpress.example");
+  await expect(report).not.toContainText("0.84");
+  await expect(report.locator("#scan-handoff")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Cancelling the challenge clears the example and permits a fresh scan", async ({ page }) => {
+  const calls = await mockApi(page, { config: { siteKey: "test" } });
+  await open(page);
+  await page.fill("#scan-url", "https://shop.example.org");
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-challenge iframe")).toBeVisible();
+  await page.click("#scan-cancel");
+  await expect(page.locator("#scan-status")).toContainText("cancelled");
+  await expect(page.locator("#scan-challenge iframe")).toHaveCount(0);
+  await expect(page.locator("#scan-results")).toBeHidden();
+  expect(calls.map((call) => call.method)).toEqual(["GET"]);
+  await page.click("#scan-start");
+  await page.frameLocator("#scan-challenge iframe").locator("#ok").click();
+  await expect(page.locator("#scan-origin")).toHaveText(SCAN.origin);
+  expect(calls.map((call) => call.method)).toEqual(["GET", "POST"]);
+});
+
+test("Missing scenarios never produce a reassuring report or handoff", async ({ page }) => {
+  await mockApi(page, { config: {}, result: { ...SCAN, results: [] } });
+  await open(page);
+  await page.fill("#scan-url", SCAN.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-status")).toContainText("incomplete report");
+  await expect(page.locator("#scan-results")).toBeHidden();
+  await expect(page.locator("#scan-handoff")).toHaveCount(0);
+});
+
+test("Review flags follow the evidence in each scenario", async ({ page }) => {
+  const result = structuredClone(SCAN);
+  Object.assign(result.results[1], { observed: true, hits: [{ gcs: "G101", gcd: "13q3q3q3q1" }] });
+  result.results[4].google = { update: { ad_user_data: "granted" } };
+  await mockApi(page, { config: {}, result });
+  await open(page);
+  await page.fill("#scan-url", SCAN.origin);
+  await page.check("#scan-approved");
+  await page.fill("#scan-url", "www.shop.example.org");
+  await expect(page.locator("#scan-approved")).not.toBeChecked();
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-origin")).toHaveText(SCAN.origin);
+  const tabs = page.locator("#scan-results [role=tab]");
+  await expect(tabs).toHaveCount(5);
+  for (const i of [0, 1, 4]) await expect(tabs.nth(i)).toContainText("Review");
+  await tabs.first().focus();
+  await page.keyboard.press("ArrowDown");
+  const reject = page.locator('[data-scenario="reject"]');
+  await expect(reject).toBeVisible();
+  await expect(reject).toContainText("gcd=13q3q3q3q1");
+  await expect(page.locator("#scan-recs")).not.toContainText("No recognized storage");
+  await page.keyboard.press("End");
+  await expect(page.locator('[data-scenario="mobile"]')).toBeVisible();
+  await page.locator("#scan-shots button").first().click();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#scan-shots button").first()).toBeFocused();
+});
+
+test("A report for a different host is never offered for import", async ({ page }) => {
+  await mockApi(page, { config: {}, result: { ...SCAN, origin: "https://foldpress.example" } });
+  await open(page);
+  await page.fill("#scan-url", SCAN.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-status")).toContainText("incomplete report");
+  await expect(page.locator("#scan-results")).toBeHidden();
+});
+
+test("Stopping a submitted scan prevents a late report from appearing", async ({ page }) => {
+  let finish;
+  const delayed = new Promise((resolve) => { finish = resolve; });
+  await page.route(base + "/api/check", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: {} });
+    await delayed;
+    await route.fulfill({ json: SCAN });
+  });
+  await open(page);
+  await page.fill("#scan-url", SCAN.origin);
+  await page.check("#scan-approved");
+  const submitted = page.waitForRequest((r) => r.method() === "POST");
+  await page.click("#scan-start");
+  await submitted;
+  await expect(page.locator("#scan-url")).not.toBeEditable();
+  await expect(page.locator("#scan-approved")).toBeDisabled();
+  await page.click("#scan-cancel");
+  finish();
+  await expect(page.locator("#scan-status")).toContainText("server may still finish");
+  await expect(page.locator("#scan-results")).toBeHidden();
+  await expect(page.locator("#scan-url")).toBeEditable();
+});
+
+test("Timeline is illustrative and scan details are available before submitting", async ({ page }) => {
+  const calls = await mockApi(page, { config: {} });
+  await open(page);
+  await page.getByRole("button", { name: "Banner shown" }).click();
+  await expect(page.locator("#cs-time")).toHaveText("1.41 s");
+  await page.getByRole("button", { name: "Analytics", exact: true }).click();
+  await expect(page.locator("#cs-time")).toHaveText("0.84 s");
+  await page.getByRole("link", { name: "How it works" }).click();
+  await expect(page.locator("#scan-api")).toBeVisible();
+  expect(calls).toEqual([]);
+});
+
+test("CMP comparison uses the first visit for reject and accept, then acceptance for withdrawal", async ({ page }) => {
+  const result = structuredClone(SCAN);
+  Object.assign(result.results[1], { observed: true });
+  Object.assign(result.results[3], {
+    observed: true,
+    storage: ["Google Analytics"],
+    google: { update: { analytics_storage: "denied" } },
+  });
+  await mockApi(page, { config: {}, result });
+  await open(page);
+  await page.fill("#scan-url", SCAN.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-origin")).toHaveText(SCAN.origin);
+  const report = page.locator("#scan-results");
+  const diff = report.locator(".cr-changes:visible");
+  await report.locator('[data-key="reject"]').click();
+  await expect(diff).toContainText("Storage matches only before: Hotjar");
+  await report.locator('[data-key="accept"]').click();
+  await expect(diff).toContainText("Storage matches only after: Google Analytics");
+  await expect(diff).toContainText("analytics_storage: denied → granted");
+  await report.locator('[data-key="withdraw"]').click();
+  await expect(diff).toContainText("Storage matched at both checks: Google Analytics");
+  await expect(diff).toContainText("analytics_storage: granted → denied");
+  await expect(diff).not.toContainText("Hotjar");
+  await expect(report).toContainText("cannot certify legal compliance");
 });

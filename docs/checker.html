@@ -4,20 +4,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://consentui-beta.loiu92.workers.dev; frame-src 'self' https://consentui-beta.loiu92.workers.dev; form-action 'none'; base-uri 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://consentui-beta.loiu92.workers.dev; frame-src 'self' https://consentui-beta.loiu92.workers.dev; form-action 'none'; base-uri 'none'"
   />
   <meta name="referrer" content="no-referrer" />
-  <title>Free website consent checker and Consent Mode v2 debugger · ConsentUI</title>
+  <title>Free CMP checker · Before and after consent · ConsentUI</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="icon" href="mark.svg" />
   <link rel="stylesheet" href="demo.css" />
   <link rel="stylesheet" href="detectors.css" />
   <link rel="stylesheet" href="checker.css" />
+  <link rel="stylesheet" href="checker-shell.css" />
+  <link rel="stylesheet" href="checker-report.css" />
   <script src="theme.js"></script>
+  <script src="checker-report.js" defer></script>
   <script src="checker.js" defer></script>
+  <script src="checker-shell.js" defer></script>
   <meta
     name="description"
-    content="Scan a site you operate, or check a ConsentUI scan, a HAR file or page source for trackers and debug Google Consent Mode v2 signals. No account required. File analysis stays in your browser."
+    content="Check your CMP before and after consent. Compare attempted requests, storage and Google Consent Mode v2 after acceptance, rejection and withdrawal. No account required."
   />
   <link rel="canonical" href="https://l92-labs.github.io/consentui/checker.html" />
   <script type="application/ld+json">
@@ -34,14 +38,14 @@
   </script>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="topbar">
+    <header class="topbar cs-top">
       <a class="brand" href="./"
-        ><span class="mark" aria-hidden="true"></span>ConsentUI</a
+        ><svg class="cs-mark" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M14.8 1a15 15 0 1 0 16.15 16.3h-8.6a6.55 6.55 0 1 1-7.55-7.65Z" /><path d="M17.5 1.1v13.4h13.4A15 15 0 0 0 17.5 1.1Z" /></svg>ConsentUI</a
       >
-      <nav aria-label="Documentation">
-        <a href="./">Playground</a>
-        <a href="guide.html">Guide</a>
-        <a href="developers.html">Developers</a>
+      <nav aria-label="Checker">
+        <a href="#scan-disclosure">How it works</a>
+        <a href="#sim-title">Consent Mode</a>
+        <a href="#evidence-title">Tools</a>
       </nav>
       <div class="actions">
         <button id="theme" type="button" aria-label="Dark mode">
@@ -56,104 +60,89 @@
           </svg>
         </button>
         <a class="dashboard" href="https://consentui-beta.loiu92.workers.dev/"
-          >Dashboard ↗</a
+          >Dashboard <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" /></svg></a
         >
       </div>
     </header>
     <main id="main" class="catalog checker">
-      <div class="intro">
-        <small>Free consent checker · no account</small>
-        <h1>Check a site's consent banner and Consent Mode v2</h1>
-        <p>
-          Scan a site you operate, or review a ConsentUI scan, a HAR export or
-          page source. See which
-          catalog trackers appear, what Google consent state was sent, and what
-          needs a closer look. A match tells you what to investigate. It does
-          not prove that a visitor was tracked or that consent was legally
-          required.
-        </p>
-        <p class="privacy" id="privacy">
-          <b>Evidence stays in this tab.</b> Files and pasted text in step 2 are read by your browser only. Nothing
-          is uploaded, saved or sent to anyone. Cookie values and query strings
-          are discarded as they are read. Reload the page to clear everything.
-        </p>
-      </div>
+      <section class="cs-hero" aria-labelledby="scan-title">
+        <div class="cs-copy">
+          <h1 id="scan-title">Does your CMP<br />respect <em>choices?</em></h1>
+          <p class="cs-lede">
+            Compare tracking before consent and after visitors accept, reject or withdraw. Check requests, storage and Google Consent Mode.
+          </p>
+          <form id="scan-form" class="cs-form" novalidate>
+            <div class="cs-bar">
+              <svg class="cs-globe" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>
+              <input
+                id="scan-url"
+                type="url"
+                inputmode="url"
+                aria-label="Site URL"
+                placeholder="yourwebsite.com"
+                autocomplete="url"
+                aria-describedby="scan-disclosure"
+                required
+              />
+              <button type="submit" class="primary" id="scan-start">Scan site<svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14M10 3l6 6-6 6" /></svg></button>
+              <button type="button" class="cs-cancel" id="scan-cancel" hidden>Cancel</button>
+            </div>
+            <label class="cs-line"
+              ><input type="checkbox" id="scan-approved" required />I operate
+              this site or have written approval to scan it.</label
+            >
+            <details class="disclosure cs-disclosure" id="scan-disclosure">
+              <summary>What the scanner sends and checks</summary>
+              <p>We send the address without its query or fragment to
+                <code id="scan-api">this site</code>. The page is processed on that server.
+                Results return to this tab and are not saved to your account.</p>
+              <ul>
+                <li>We load the page three times: reject, accept then withdraw, and on a phone.</li>
+                <li>Only HTTPS GET requests are replayed. Form posts, beacons and
+                  other POST requests are skipped, so redirects, assets and later
+                  events can be missed.</li>
+                <li>Only recognized consent banners are clicked (ConsentUI,
+                  OneTrust, Didomi, Cookiebot, Complianz, Cookie Consent).</li>
+                <li>A match tells you what to investigate. It does not prove that
+                  a visitor was tracked or that consent was legally required.</li>
+              </ul>
+            </details>
+          </form>
+          <div class="challenge" id="scan-challenge" hidden>
+            <p>Confirm you are a person to start the scan.</p>
+          </div>
+          <p role="status" id="scan-status" class="note" aria-live="polite"></p>
+          <a class="cs-sample" href="#scan-results">View a sample report ↓</a>
+        </div>
+        <figure class="cs-figure">
+          <svg class="cs-wave" viewBox="0 0 560 304" role="img" aria-labelledby="cs-wave-label">
+            <title id="cs-wave-label">Illustrative page load timeline: analytics starts at 0.84 seconds, before the cookie banner appears.</title>
+            <defs>
+              <linearGradient id="cs-ink"><stop class="cs-s1" offset="0" /><stop class="cs-s2" offset=".22" /><stop class="cs-s3" offset=".52" /><stop class="cs-s2" offset=".8" /><stop class="cs-s4" offset="1" /></linearGradient>
+              <filter id="cs-shade" x="-20%" y="-50%" width="140%" height="220%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#4a2010" flood-opacity=".13" /></filter>
+            </defs>
+            <g id="cs-measure"></g>
+            <g id="cs-lines" stroke="url(#cs-ink)"></g>
+            <g id="cs-cursor">
+              <path class="cs-rule" d="M0 54V267" />
+              <circle id="cs-pointer" r="6" />
+              <rect class="cs-tip" x="-106" y="10" width="212" height="44" rx="8" filter="url(#cs-shade)" />
+              <circle class="cs-dot" cx="-88" cy="32" r="4" />
+              <text id="cs-event" x="-76" y="37"></text>
+              <text id="cs-time" x="90" y="37" text-anchor="end"></text>
+            </g>
+          </svg>
+          <div class="cs-axis" role="group" aria-label="Timeline events">
+            <button type="button" data-cs-event="0" aria-pressed="false">Page load</button>
+            <button type="button" data-cs-event="1" aria-pressed="true">Analytics</button>
+            <button type="button" data-cs-event="2" aria-pressed="false">Banner shown</button>
+          </div>
+          <figcaption>Example · Analytics starts before the banner appears.</figcaption>
+        </figure>
+      </section>
 
-      <section class="step" aria-labelledby="scan-title">
-        <h2 id="scan-title"><span aria-hidden="true">1</span> Scan a site you operate</h2>
-        <p>
-          We load the page in an isolated browser three times: reject,
-          accept then withdraw, and on a phone. You get the trackers, storage
-          and Google consent signals we saw for each choice.
-        </p>
-        <form id="scan-form" novalidate>
-          <label class="wide"
-            >Site URL
-            <input
-              id="scan-url"
-              type="url"
-              inputmode="url"
-              placeholder="https://www.example.com/"
-              autocomplete="url"
-              aria-describedby="scan-disclosure"
-              required
-          /></label>
-          <div class="disclosure wide" id="scan-disclosure">
-            <p>
-              <b>What is sent:</b> the site address without its query or fragment, to the scanner at
-              <code id="scan-api">this site</code>. The page is processed on that server and the result comes back to this tab. It is not saved to an
-              account.
-            </p>
-            <ul>
-              <li>Only HTTPS GET requests are replayed. Form posts, beacons and
-                other POST requests are skipped, so redirects, assets and later
-                events can be missed.</li>
-              <li>Only recognized consent banners are clicked (ConsentUI,
-                OneTrust, Didomi, Cookiebot, Complianz, Cookie Consent).</li>
-            </ul>
-          </div>
-          <label class="check wide"
-            ><input type="checkbox" id="scan-approved" required /> I operate
-            this site or have written approval to scan it</label
-          >
-          <div class="buttons">
-            <button type="submit" class="primary" id="scan-start">Scan site</button>
-            <button type="button" id="scan-cancel" hidden>Cancel</button>
-          </div>
-        </form>
-        <div class="challenge" id="scan-challenge" hidden>
-          <p>Confirm you are a person to start the scan.</p>
-        </div>
-        <p role="status" id="scan-status" class="note" aria-live="polite"></p>
-        <div id="scan-results" class="scan-results" hidden>
-          <h3 id="scan-results-title" tabindex="-1">Scan of <span id="scan-origin"></span></h3>
-          <dl class="summary" id="scan-summary"></dl>
-          <div class="panel">
-            <h3>Recommendations</h3>
-            <ul class="findings" id="scan-recs"></ul>
-          </div>
-          <div class="panel">
-            <h3>By scenario</h3>
-            <div class="scenarios" id="scan-scenarios"></div>
-          </div>
-          <div class="panel">
-            <h3>Screenshots</h3>
-            <div class="shots" id="scan-shots"></div>
-          </div>
-          <div class="panel">
-            <h3>Suggested notice entries</h3>
-            <div class="table" tabindex="0" role="region" aria-label="Suggested services">
-              <table>
-                <thead><tr><th scope="col">Service</th><th scope="col">Purpose</th><th scope="col">Storage names</th></tr></thead>
-                <tbody id="scan-suggestions"></tbody>
-              </table>
-            </div>
-            <div class="buttons handoff">
-              <button type="button" class="primary" id="scan-handoff">Create project in dashboard</button>
-            </div>
-            <p class="hint" id="scan-handoff-note"></p>
-          </div>
-        </div>
+      <section id="scan-results" class="scan-results" hidden></section>
+
       <details class="local" id="local">
         <summary>Advanced: run the scanner on your own machine</summary>
         <p>
@@ -208,10 +197,14 @@
           <button type="button" id="copy">Copy command</button>
         </div>
       </details>
-      </section>
 
       <section class="step" aria-labelledby="evidence-title">
         <h2 id="evidence-title"><span aria-hidden="true">2</span> Check evidence you already have</h2>
+        <p class="privacy" id="privacy">
+          <b>Evidence stays in this tab.</b> Files and pasted text in step 2 are read by your browser only. Nothing
+          is uploaded, saved or sent to anyone. Cookie values and query strings
+          are discarded as they are read. Reload the page to clear everything.
+        </p>
         <form id="evidence-form" novalidate>
           <label
             >ConsentUI scan JSON

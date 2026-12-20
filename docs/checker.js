@@ -646,7 +646,6 @@
     withdraw: ["After withdrawal", "Desktop, reopened and rejected after accepting"],
     mobile: ["Phone, first load", "390 × 844, before any choice"],
   };
-  const PURPOSE = { analytics: "Analytics", marketing: "Marketing", replay: "Session replay", review: "Manual review", necessary: "Necessary" };
   const ERRORS = {
     url: "Enter a public HTTPS address without a port, user name or password.",
     redirect: "The page redirected to another site or did not say where to go.",
@@ -675,14 +674,18 @@
   function target(value) {
     let u;
     try {
-      u = new URL(value.trim());
+      const raw = value.trim();
+      if (!raw || /[\\\s]/.test(raw) || raw.startsWith("/")) return null;
+      u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : "https://" + raw);
     } catch {
       return null;
     }
-    if (u.protocol !== "https:" || u.port || u.username || u.password || !u.hostname.includes(".")) return null;
+    if (u.protocol !== "https:" || u.port || u.username || u.password ||
+        !/^(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,63}$/.test(u.hostname) ||
+        /\.(localhost|internal|local|lan|home|arpa|onion|invalid)$/.test(u.hostname)) return null;
     u.search = "";
     u.hash = "";
-    return u.href;
+    return u.href.length <= 2048 ? u.href : null;
   }
   function trusted(value) {
     try {
@@ -723,13 +726,13 @@
       const onMessage = (event) => {
         if (event.source !== frame.contentWindow || event.origin !== api) return;
         const d = event.data;
-        if (!d || d.type !== "consentui-token" || typeof d.token !== "string" || !d.token || d.token.length > 4096) return;
+        if (!d || d.type !== "consentui-token" || typeof d.token !== "string" || !d.token || d.token.length > 2048) return;
         done();
         resolve(d.token);
       };
       const onAbort = () => {
         done();
-        reject(Object.assign(Error("Scan cancelled."), { name: "AbortError" }));
+        reject(signal.reason);
       };
       addEventListener("message", onMessage);
       signal.addEventListener("abort", onAbort, { once: true });
@@ -739,58 +742,69 @@
     });
   }
 
-  function valid(data) {
-    return (
-      data &&
-      typeof data.origin === "string" &&
-      Array.isArray(data.results) &&
-      data.results.every((r) => r && typeof r.scenario === "string") &&
-      typeof data.suggestions === "object"
-    );
+  function valid(data, url) {
+    try {
+      const origin = new URL(data.origin);
+      const host = (u) => u.hostname.replace(/^www\./, "");
+      if (host(origin) !== host(new URL(url))) return false;
+      if (origin.protocol !== "https:" || origin.origin !== data.origin || origin.port) return false;
+    } catch {
+      return false;
+    }
+    const names = (arr) => Array.isArray(arr) && arr.every((item) => typeof item?.name === "string");
+    const rows = data.results;
+    return Array.isArray(rows) && rows.length === Object.keys(SCENARIOS).length &&
+      new Set(rows.map((r) => r?.scenario)).size === rows.length &&
+      rows.every((r) => r && typeof r.scenario === "string" && Object.hasOwn(SCENARIOS, r.scenario) &&
+        typeof r.observed === "boolean" && Array.isArray(r.requests) && Array.isArray(r.storage) &&
+        Array.isArray(r.hits) && r.requests.concat(r.storage).every((v) => typeof v === "string")) &&
+      names(data.suggestions?.vendors) && names(data.suggestions?.cookies);
   }
   const strings = (a) => (Array.isArray(a) ? a.filter((v) => typeof v === "string").slice(0, 100) : []);
 
   // ---------- recommendations ----------
   function recommend(data) {
     const out = [];
-    const add = (level, text) => out.push({ level, text });
-    const by = Object.fromEntries(data.results.map((r) => [r.scenario, r]));
-    const initial = by.initial;
-    const google = (r) => strings(r?.requests).some((n) => n.startsWith("Google"));
-    if (initial) {
-      const early = strings(initial.storage);
-      if (early.length) add("review", "Storage from " + list(early) + " was set before any choice. Block it until the visitor accepts, or confirm it is strictly necessary.");
-      const def = initial.google?.default || {};
-      if (google(initial) && !Object.keys(def).length)
-        add("review", "Google tags loaded without a Consent Mode default. Send gtag('consent', 'default', …) with every signal denied before any Google tag.");
-      const granted = SIGNALS.filter((k) => def[k] === "granted");
-      if (granted.length) add("review", "The Consent Mode default grants " + list(granted) + " before the visitor chooses.");
-      const missing = SIGNALS.filter((k) => !def[k]);
-      if (Object.keys(def).length && missing.length) add("review", "The Consent Mode default does not set " + list(missing) + ". Consent Mode v2 needs all four.");
+    const add = (level, text, scenario, kind) => out.push({ level, text, scenario, kind });
+    for (const row of data.results) {
+      const { scenario: key, google, observed } = row;
+      const note = (text, kind) => add("review", text, key, kind);
+      if (!observed) {
+        const message = {
+          reject: "No recognized reject button was clicked. Check the banner by hand.",
+          accept: "No recognized accept button was clicked, so the accepted state was not checked.",
+          withdraw: "The notice could not be reopened and withdrawn with a recognized button.",
+        };
+        add("incomplete", message[key] || "The initial visit was not observed.", key, "action");
+        continue;
+      }
+      const storage = strings(row.storage);
+      const attempted = strings(row.requests).some((name) => name.startsWith("Google"));
+      const def = google?.default || {};
+      const upd = SIGNALS.filter((k) => google?.update?.[k] === "granted");
+      const prefix = key === "mobile" ? "Phone · " : "";
+      const before = key === "initial" || key === "mobile";
+      if (before) {
+        if (storage.length) note(prefix + "Storage matching " + list(storage) + " was present before any choice. Confirm whether it is necessary.", "storage");
+        const granted = SIGNALS.filter((k) => def[k] === "granted");
+        const missing = SIGNALS.filter((k) => !def[k]);
+        if (attempted && missing.length === SIGNALS.length)
+          note(prefix + "Google requests were attempted without an observed Consent Mode default.", "default");
+        if (granted.length) note(prefix + "The Consent Mode default grants " + list(granted) + " before the visitor chooses.", "default");
+        if (missing.length && missing.length < SIGNALS.length) note(prefix + "The Consent Mode default does not set " + list(missing) + ".", "default");
+      }
+      if (key === "accept") {
+        if (attempted && !upd.length) note("After acceptance, Google requests were attempted but no granted Consent Mode update was seen.", "accept");
+        continue;
+      }
+      const when = before ? prefix + "Before any choice" : key === "reject" ? "After reject" : "After withdrawal";
+      if (!before && storage.length) note(when + ", storage matching " + list(storage) + " was present.", "storage");
+      if (upd.length) note(when + ", the latest observed Consent Mode update shows " + list(upd) + " as granted.", "update");
+      const grants = row.hits?.some((h) => /^G1(?:1[01-]|[01-]1)$/.test(h?.gcs));
+      if (grants) note(when + ", an attempted Google request signaled granted storage (gcs). Check the order of consent updates and requests.", "update");
+      if (key === "reject" && !storage.length && !upd.length && !grants)
+        add("info", "No recognized storage or granted update was observed after rejection.", key);
     }
-    const reject = by.reject;
-    if (reject && !reject.observed)
-      add("incomplete", "No recognized reject button was clicked. Check the banner by hand, and make Reject as easy to reach as Accept.");
-    else if (reject) {
-      const kept = strings(reject.storage);
-      if (kept.length) add("review", "After reject, storage from " + list(kept) + " was still present. Remove it or clear it when the visitor rejects.");
-      const upd = SIGNALS.filter((k) => reject.google?.update?.[k] === "granted");
-      if (upd.length) add("review", "After reject, Consent Mode updated " + list(upd) + " to granted.");
-      if (!kept.length && !upd.length) add("info", "No recognized storage or granted update was observed after rejection.");
-    }
-    const accept = by.accept;
-    if (accept && !accept.observed) add("incomplete", "No recognized accept button was clicked, so the accepted state was not checked.");
-    else if (accept && google(accept) && !Object.values(accept.google?.update || {}).includes("granted"))
-      add("review", "After accept, Google tags ran but no granted Consent Mode update was seen.");
-    const withdraw = by.withdraw;
-    if (withdraw && !withdraw.observed)
-      add("incomplete", "The notice could not be reopened and withdrawn with a recognized button. Visitors need a visible way to change their choice.");
-    else if (withdraw && strings(withdraw.storage).length)
-      add("review", "After withdrawal, storage from " + list(strings(withdraw.storage)) + " remained.");
-    if (withdraw?.observed && SIGNALS.some(k => withdraw.google?.update?.[k] === "granted"))
-      add("review", "Google consent still shows granted signals after withdrawal. Check the consent update.");
-    if (by.mobile && strings(by.mobile.storage).length)
-      add("review", "On a phone, storage from " + list(strings(by.mobile.storage)) + " was set before any choice.");
     if (Number(data.skipped) > 0)
       add("info", data.skipped + " request(s) were skipped: POST requests, beacons, other-origin data calls and failed assets are not replayed, so some trackers can be missed.");
     if (!strings(data.suggestions?.vendors?.map?.((v) => v?.name)).length)
@@ -808,11 +822,11 @@
     return "ad " + s(v[2]) + ", analytics " + s(v[3]);
   }
   function scenario(r) {
-    const [title, sub] = SCENARIOS[r.scenario] || [r.scenario, ""];
+    const [title, sub] = SCENARIOS[r.scenario];
     const card = el("article", { class: "scenario" + (r.observed ? "" : " incomplete"), "data-scenario": r.scenario });
     card.append(
       el("header", null, el("h4", null, title), el("span", { class: "pill" }, r.observed ? "Observed" : "Incomplete")),
-      el("p", { class: "hint" }, sub),
+      el("p", { class: "hint" }, r.observed ? sub : "Desktop · action unconfirmed"),
     );
     if (!r.observed) {
       card.append(el("p", null, r.scenario === "withdraw" ? "No recognized button reopened and withdrew consent." : "No recognized consent button was found or clicked, so nothing was recorded."));
@@ -829,57 +843,71 @@
         el("table", null,
           el("thead", null, el("tr", null, el("th", { scope: "col" }, "Google"), el("th", { scope: "col" }, "Default"), el("th", { scope: "col" }, "Update"))),
           el("tbody", null, rows))),
-      hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => (h.gcs ? "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")" : "gcd=" + h.gcd)).join(" · ")) : null,
+      hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => [h.gcs && "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")", h.gcd && "gcd=" + h.gcd].filter(Boolean).join(", ")).join(" · ")) : null,
     );
     return card;
   }
-  function render(data) {
-    scan = data;
-    $("scan-origin").textContent = data.origin;
-    const vendors = (Array.isArray(data.suggestions?.vendors) ? data.suggestions.vendors : []).filter((v) => v && typeof v.name === "string");
-    const cookies = (Array.isArray(data.suggestions?.cookies) ? data.suggestions.cookies : []).filter((c) => c && typeof c.name === "string");
-    const recs = recommend(data);
-    const incomplete = data.results.filter((r) => !r.observed).length;
-    const review = recs.filter((r) => r.level === "review").length;
-    $("scan-summary").replaceChildren(
-      ...[["Services", vendors.length], ["Review items", review], ["Incomplete", incomplete], ["Skipped requests", Number(data.skipped) || 0]].map(([k, v]) =>
-        el("div", null, el("dt", null, k), el("dd", null, String(v)))),
-    );
-    $("scan-recs").replaceChildren(
-      ...recs.map((r) => el("li", { class: r.level }, el("span", { class: "pill" }, r.level === "pass" ? "OK" : r.level === "incomplete" ? "Incomplete" : r.level === "review" ? "Review" : "Note"), r.text)),
-    );
-    $("scan-scenarios").replaceChildren(...data.results.map(scenario));
-    const shots = [];
-    for (const [key, label] of [["desktop", "Desktop, before any choice"], ["mobile", "Phone, before any choice"]]) {
-      const b64 = data.screenshots?.[key];
-      if (typeof b64 === "string" && b64.length < 4e6 && /^[A-Za-z0-9+/]+=*$/.test(b64))
-        shots.push(el("figure", { class: key }, el("img", { src: "data:image/jpeg;base64," + b64, alt: "Screenshot of " + data.origin + ": " + label.toLowerCase(), loading: "lazy" }), el("figcaption", null, label)));
+  function render(data, sample = false) {
+    const root = $("scan-results");
+    root.dataset.report = sample ? "sample" : "live";
+    window.renderCheckerReport({
+      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard,
+    });
+    scan = sample ? null : data;
+    root.hidden = false;
+    const link = document.querySelector(".cs-sample");
+    if (link) {
+      link.hidden = false;
+      link.textContent = sample ? "View a sample report ↓" : "View scan results ↓";
     }
-    $("scan-shots").replaceChildren(...(shots.length ? shots : [el("p", { class: "hint" }, "No screenshots were captured.")]));
-    $("scan-suggestions").replaceChildren(
-      ...(vendors.length
-        ? vendors.map((v) => el("tr", null, el("td", null, v.name), el("td", null, PURPOSE[v.purpose] || "Manual review"), el("td", null, list(cookies.filter((c) => c.vendor === v.name).map((c) => c.name)))))
-        : [el("tr", null, el("td", { colspan: "3" }, "No recognized services to suggest."))]),
-    );
-    const dash = config?.dashboard;
-    $("scan-handoff").textContent = dash ? "Create project in dashboard" : "Download suggestions (JSON)";
-    $("scan-handoff-note").textContent = dash
-      ? "Opens the dashboard with this origin and " + vendors.length + " service name(s) as an unsaved project. Nothing is saved until you choose to."
-      : "Downloads this origin and the suggested services as a file you can import in the dashboard.";
-    $("scan-results").hidden = false;
-    $("scan-results-title").focus();
+    if (!sample) $("scan-results-title")?.focus();
+  }
+
+  // Illustrative data only. Never send the example through the scanner or handoff.
+  function example() {
+    const denied = Object.fromEntries(SIGNALS.map((key) => [key, "denied"]));
+    const analytics = "Google Analytics";
+    return {
+      origin: "https://foldpress.example",
+      results: Object.keys(SCENARIOS).map((scenario) => {
+        const accepted = scenario === "accept";
+        const update = accepted ? { ...denied, analytics_storage: "granted" } : denied;
+        const choice = !["initial", "mobile"].includes(scenario);
+        const request = accepted || scenario === "initial";
+        return {
+          scenario, observed: true,
+          requests: request ? [analytics] : [],
+          storage: request || scenario === "withdraw" ? [analytics] : [],
+          google: { default: denied, ...(choice ? { update } : {}) },
+          hits: request ? [{ gcs: accepted ? "G101" : "G100" }] : [],
+        };
+      }),
+      skipped: 0, screenshots: {},
+      suggestions: {
+        vendors: [{ name: analytics, purpose: "analytics" }],
+        cookies: [{ name: "_ga", vendor: analytics, purpose: "analytics" }],
+      },
+    };
   }
 
   // ---------- handoff ----------
-  $("scan-handoff").addEventListener("click", () => {
-    if (!scan) return;
+  $("scan-results").addEventListener("click", (event) => {
+    if (!scan || !event.target.closest("#scan-handoff")) return;
     const vendors = (scan.suggestions?.vendors || []).map((v) => v?.name).filter((n) => typeof n === "string");
     if (config?.dashboard) {
       const href = config.dashboard + "/#scan=" + encodeURIComponent(JSON.stringify({ origin: scan.origin, vendors }));
       window.open(href, "_blank", "noopener");
       return;
     }
-    const body = { origin: scan.origin, suggestions: { vendors: scan.suggestions?.vendors || [], cookies: scan.suggestions?.cookies || [], proxyIndicators: [], sdkSignals: [] } };
+    const body = {
+      origin: scan.origin,
+      suggestions: {
+        vendors: scan.suggestions.vendors.map(({ name, purpose }) => ({ name, purpose })),
+        cookies: scan.suggestions.cookies.map(({ name, vendor, purpose }) => ({ name, vendor, purpose })),
+        proxyIndicators: [],
+        sdkSignals: [],
+      },
+    };
     const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: "application/json" })), download: "consentui-scan-suggestions.json" });
     document.body.append(a);
     a.click();
@@ -890,28 +918,40 @@
 
   // ---------- form ----------
   function busy(on) {
+    $("scan-url").readOnly = on;
+    $("scan-approved").disabled = on;
     $("scan-start").disabled = on;
     $("scan-cancel").hidden = !on;
     $("scan-form").setAttribute("aria-busy", String(on));
   }
+  $("scan-url").addEventListener("input", () => {
+    $("scan-approved").checked = false;
+    $("scan-url").removeAttribute("aria-invalid");
+  });
   $("scan-cancel").addEventListener("click", () => controller?.abort());
   $("scan-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (controller) return;
     const url = target($("scan-url").value);
-    $("scan-url").toggleAttribute("aria-invalid", !url);
+    $("scan-url").setAttribute("aria-invalid", String(!url));
     if (!url) return status("Enter a public HTTPS address, such as https://www.example.com/.");
     if (!$("scan-approved").checked) return status("Confirm that you operate this site or have written approval to scan it.");
     controller = new AbortController();
     const { signal } = controller;
-    const timer = setTimeout(() => controller?.abort(), 180000);
+    const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), 180000);
+    let submitted = false;
     busy(true);
+    scan = null;
     $("scan-results").hidden = true;
+    document.querySelector(".cs-sample")?.setAttribute("hidden", "");
+    $("scan-results").replaceChildren();
     try {
       status("Connecting to the scanner…");
       const cfg = await loadConfig(signal);
+      signal.throwIfAborted();
       const token = cfg.siteKey ? await challenge(signal) : "";
       status("Scanning " + new URL(url).host + " in the cloud. This usually takes under a minute…");
+      submitted = true;
       const res = await fetch(api + "/api/check", {
         method: "POST",
         credentials: "omit",
@@ -920,17 +960,20 @@
         signal,
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !valid(data)) {
+      signal.throwIfAborted();
+      if (!res.ok || !valid(data, url)) {
+        if (res.ok) throw Error("The scanner returned an incomplete report. Retry or use local evidence below.");
         const code = typeof data?.error === "string" ? data.error.slice(0, 200) : "";
         throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));
       }
       render(data);
       const done = data.results.filter((r) => r.observed).length;
-      status("Scan finished: " + done + " of " + data.results.length + " scenario(s) observed.");
+      status("Scan finished: " + done + " of " + data.results.length + " scenarios observed.");
     } catch (err) {
+      if (signal.aborted) err = signal.reason;
       status(
         err.name === "AbortError"
-          ? "Scan cancelled."
+          ? submitted ? "Stopped waiting. The server may still finish this scan." : "Scan cancelled."
           : err instanceof TypeError
             ? "The scanner could not be reached. Check your connection or use the local scanner below."
             : err.message || "The scan failed.",
@@ -941,4 +984,5 @@
       busy(false);
     }
   });
+  render(example(), true);
 })();
