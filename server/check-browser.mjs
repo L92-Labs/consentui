@@ -116,7 +116,7 @@ export async function inspectSite(
   async function resource(url) {
     if (signal.aborted || ++requests > 100 || bytes > 15e6)
       throw Error("budget");
-    const res = await read(url, signal);
+    const res = await read(url, signal, profile);
     const chunks = [];
     let length = 0;
     try {

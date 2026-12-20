@@ -88,6 +88,7 @@
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/google-tag-manager.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/gorgias-chat.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/grafana-faro.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/growthbook.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/guesty.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/hcaptcha.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/heap.html</loc></url>
@@ -141,6 +142,7 @@
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/new-relic-browser.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/olark.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/omnisend.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/onesignal.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/onetrust.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/openreplay-cloud.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/opentable.html</loc></url>
@@ -172,6 +174,7 @@
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/resy.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/reviewpro.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/revinate.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/rewardful.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/rezdy.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/rollbar.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/rudderstack.html</loc></url>
@@ -195,9 +198,12 @@
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/spotify-ad-analytics.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/sprig.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/stackadapt.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/statsig.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/stripe.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/synxis-booking-engine.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/taboola.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/tally.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/tapfiliate.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/tawk-to.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/teads.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/tealium-iq.html</loc></url>
@@ -217,6 +223,7 @@
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/typeform.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/umami.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/usercentrics.html</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/userpilot.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/userway.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/vercel-web-analytics.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/trackers/vidyard.html</loc></url>

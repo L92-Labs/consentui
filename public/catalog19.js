@@ -170,6 +170,14 @@ const rows = [
   ["Rezdy", "review", ["rezdy.com"], [], "https://support.rezdy.com/", "Rezdy tour booking."],
   ["Bokun", "review", ["bokun.io"], [], "https://www.bokun.io/", "Tripadvisor Bokun experience booking widget."],
   ["Checkfront", "review", ["checkfront.com"], [], "https://www.checkfront.com/", "Checkfront booking widget."],
+  // 1.9 expansion (alpha.2): hosts confirmed in each linked vendor doc page
+  ["Statsig", "analytics", ["api.statsig.com", "statsigapi.net", "featuregates.org", "prodregistryv2.org"], [], "https://docs.statsig.com/client/javascript-sdk", "Statsig feature flags and experimentation SDK."],
+  ["GrowthBook", "analytics", ["cdn.growthbook.io"], [], "https://docs.growthbook.io/lib/js", "GrowthBook feature flags and A/B testing SDK."],
+  ["Userpilot", "analytics", ["js.userpilot.io"], [], "https://docs.userpilot.com/developer/installation", "Userpilot in-app onboarding and product analytics."],
+  ["OneSignal", "marketing", ["cdn.onesignal.com"], [], "https://documentation.onesignal.com/docs/web-sdk-setup", "OneSignal web push notifications SDK."],
+  ["Tapfiliate", "marketing", ["script.tapfiliate.com"], [], "https://tapfiliate.com/docs/javascript/", "Tapfiliate affiliate referral tracking."],
+  ["Rewardful", "marketing", ["r.wdfl.co"], [], "https://developers.rewardful.com/javascript-api/overview", "Rewardful affiliate referral tracking."],
+  ["Tally", "review", ["tally.so"], [], "https://tally.so/help/developer-resources", "Tally embedded form widget."],
 ];
 
 export const extraVendors = rows.map(([name, purpose, domains, cookies]) => ({

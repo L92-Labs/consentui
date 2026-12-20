@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>ConsentUI device QA</title>
+<link rel="stylesheet" href="./device.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Device QA</h1>
+    <p>Runs the real ConsentUI SDK (<code>/index.js</code>) on this phone with synthetic choices. Nothing is sent anywhere; no vendor script loads.</p>
+    <p class="env" id="env">Loading SDK…</p>
+  </header>
+
+  <section aria-labelledby="h-state">
+    <h2 id="h-state">Current stored state</h2>
+    <dl id="state"></dl>
+  </section>
+
+  <section aria-labelledby="h-choice">
+    <h2 id="h-choice">Synthetic choice</h2>
+    <form id="choice">
+      <label><input type="checkbox" name="analytics"> Analytics</label>
+      <label><input type="checkbox" name="replay"> Session replay</label>
+      <label><input type="checkbox" name="preferences"> Preferences</label>
+      <label><input type="checkbox" name="marketing"> Marketing</label>
+      <div class="row">
+        <button type="submit">Save choice</button>
+        <button type="button" data-act="accept">Accept all</button>
+        <button type="button" data-act="reject">Reject all</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="h-tests">
+    <h2 id="h-tests">Checks</h2>
+    <div class="row">
+      <button type="button" data-test="persist">1 · Save + read back</button>
+      <button type="button" data-test="reload">2 · Survive reload</button>
+      <button type="button" data-test="revoke">3 · Revoke</button>
+      <button type="button" data-test="all">Run all</button>
+    </div>
+    <ol id="results" aria-live="polite"></ol>
+  </section>
+
+  <section aria-labelledby="h-evidence">
+    <h2 id="h-evidence">Evidence</h2>
+    <p>Contains device class, browser family, check results, the synthetic choice and coarse times only. No user agent string, IP, cookies, or identifiers.</p>
+    <div class="row">
+      <button type="button" id="download">Download evidence JSON</button>
+      <button type="button" id="clear">Clear QA data</button>
+    </div>
+    <pre id="preview"></pre>
+  </section>
+
+  <section aria-labelledby="h-vendors">
+    <h2 id="h-vendors">Vendor installation validation (opt-in)</h2>
+    <p>Off by default. This page never loads vendor scripts. Validate a vendor only on your own staging site with your own credentials; see <code>DEVICE.md</code>. Tick a recipe once you checked it there; ticks go in the evidence file.</p>
+    <ul id="vendors"></ul>
+  </section>
+</main>
+<script type="module" src="./device.js"></script>
+</body>
+</html>

@@ -1,9 +1,10 @@
 // Stage the dashboard and documentation as a single Workers Static Assets tree.
 // Docker reads docs/ directly, so keep its relative URLs intact in the source.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
-const site = root + ".wrangler/worker-site";
+const alpha = process.argv.includes("--alpha");
+const site = root + (alpha ? ".wrangler/alpha-site" : ".wrangler/worker-site");
 rmSync(site, { recursive: true, force: true });
 cpSync(root + "public", site, { recursive: true });
 cpSync(root + "docs", site + "/docs", { recursive: true });
@@ -26,3 +27,23 @@ writeFileSync(site + "/_redirects", [
   "/sitemap.xml /docs/sitemap.xml 302",
   "",
 ].join("\n"));
+
+// A prerelease must never send its visitors, installers or form links to stable.
+if (alpha) {
+  const { version } = JSON.parse(readFileSync(root + "package.json", "utf8"));
+  if (!/^\d+\.\d+\.\d+-alpha\.\d+$/.test(version)) throw Error("Expected an alpha package");
+  const archive = "consentui-" + version + ".tgz";
+  cpSync(root + ".wrangler/v2-package/" + archive, site + "/downloads/" + archive);
+  for (const name of readdirSync(site, { recursive: true })) {
+    if (!/\.(html|js|json|xml|txt)$/.test(name)) continue;
+    const file = site + "/" + name;
+    let text = readFileSync(file, "utf8").replaceAll("consentui-beta.loiu92.workers.dev", "consentui-alpha.loiu92.workers.dev")
+      .replaceAll("consentui-1.9.0.tgz", archive)
+      .replaceAll("Download the 1.9.0 SDK", "Download the " + version + " SDK")
+      .replace('id="network-picker" hidden', 'id="network-picker"')
+      .replace('id="network-help" hidden', 'id="network-help"');
+    writeFileSync(file, text);
+  }
+  const headers = site + "/_headers";
+  writeFileSync(headers, readFileSync(headers, "utf8").replaceAll("  ! X-Robots-Tag", ""));
+}

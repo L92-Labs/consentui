@@ -1,0 +1,6 @@
+{
+  "https://www.cnil.fr/fr/cookies-et-autres-traceurs": { "file": "v1.html" },
+  "https://cppa.ca.gov/regulations/": { "file": "challenge.html" },
+  "https://www.gov.br/anpd/pt-br": { "file": "v1.html", "finalUrl": "https://evil.example/anpd" },
+  "https://www.legislation.gov.uk/uksi/2003/2426/regulation/6": { "status": 503 }
+}

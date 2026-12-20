@@ -99,6 +99,9 @@ test("standalone dashboard serves homepage, SDK and help with a separate checker
   try {
     for (const path of [
       "/home/",
+      "/device/",
+      "/device/device.js",
+      "/device/device.css",
       "/home/home.js",
       "/home/home.css",
       "/docs/",

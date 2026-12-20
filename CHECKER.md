@@ -146,3 +146,11 @@ if (permissionCheckbox.checked) {
   displayReport(report);
 }
 ```
+
+## Regional network runners
+
+On the alpha Worker, select **Network runner** separately from **Simulate region**. Automatic uses the dashboard's normal execution location. The other options request placement near Ireland, Tokyo or Virginia. A French browser can run in any of the three. The independent Cloudflare trace reads only the three-letter location code into the report. Neither placement nor this probe guarantees the IP or country observed by a particular website. Verify country-dependent rules from the actual market.
+
+`GET /api/check` lists available `runners` when configured. Set the optional POST field `runner` to `eu`, `asia` or `us`. Unsupported choices fail before capacity is reserved. A failed regional check never silently retries on another network. The public endpoint validates approval and charges its shared budget once before dispatch. Private services receive only the cleaned page URL, journey flag and browser profile. The evidence baseline includes the runner and trace location. Compare runs from the same page, profile and route.
+
+To reproduce the deployment, use a separate account configuration and distinct names, database and quotas. Install root dependencies with `npm ci`. Deploy the three private `regional/alpha-*.jsonc` configurations before deploying the public Worker. Leave workers.dev and preview URLs disabled on the private services. Update the three RUN_ service bindings and the public URL in your copy of `wrangler.alpha.jsonc`. Configure the dashboard schema, checker budget and private signing key as in the operator guide. The alpha build packs the CLI before staging assets. The included alpha hostnames are specific to the project deployment. For portable runs, launch the matrix job on separate hosts in the desired markets.

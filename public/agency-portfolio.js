@@ -618,7 +618,7 @@ export function setupAgency19(root, api) {
       el(setup, "h4", "Unassigned sites");
       for (const s of state.unassigned) {
         const row = el(setup, "div", null, "client-tools");
-        el(row, "span", s.name);
+        el(row, "span", s.name).translate = false;
         const pick = select(row, "Brand for " + s.name, brandOptions);
         button(row, "Assign", () =>
           run(() =>

@@ -11,6 +11,7 @@ import { governance } from "./governance.js";
 import { editor } from "./editor.js";
 import { renderOverviewLoading,renderOverviewError,renderOverview, renderDecisions, sampleRows } from "./overview.js";
 import { managePasskeys } from "./passkeys.js";
+import { localizeTree, watchLocale } from "./ui-copy.js";
 import { versions } from "./versions.js";
 import { install } from "./install.js";
 import { passkey } from "./access.js";
@@ -44,7 +45,8 @@ let shown = "projects",
   overviewSeq = 0;
 // ---------- Shell copy: English/French navigation and welcome ----------
 // Only the shell (navigation, welcome, start guide, footer) is translated
-// here; editor and record copy stay English. Choice persists per browser.
+// here; ui-copy.js covers editor, overview, decisions and agency phrases.
+// English stays the source. Choice persists per browser.
 const shellCopy = {
   en: {
     skip: "Skip to content",
@@ -310,7 +312,9 @@ function applyShellCopy() {
     $("viewTitle").textContent = viewName(shown);
   renderWelcome();
   renderGuide();
+  localizeTree($("main"), uiLang);
 }
+watchLocale($("main"), () => uiLang);
 const viewName = (id) => t("view" + id[0].toUpperCase() + id.slice(1)) || titles[id];
 $("uiLang").onclick = () => {
   uiLang = uiLang === "fr" ? "en" : "fr";

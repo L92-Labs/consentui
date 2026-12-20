@@ -49,8 +49,9 @@ export async function checker(req, env, adapter) {
         "access-control-allow-headers": "Content-Type",
       },
     });
+  const runners = ["eu", "asia", "us"].filter(id => adapter.runners?.[id]);
   if (req.method === "GET")
-    return reply({ siteKey, dashboard: adapter.dashboard || null });
+    return reply({ siteKey, dashboard: adapter.dashboard || null, ...(runners.length ? { runners } : {}) });
   if (req.method !== "POST") return fail("POST required.", 405);
   if (
     !origin ||
@@ -73,6 +74,8 @@ export async function checker(req, env, adapter) {
       raw += decoder.decode(value, { stream: true });
     }
     data = JSON.parse(raw + decoder.decode());
+    if (data.runner !== undefined && !runners.includes(data.runner))
+      return fail("Choose an available network runner.", 400);
     if ((data.journey !== undefined && typeof data.journey !== "boolean") ||
         (data.gpc !== undefined && typeof data.gpc !== "boolean") ||
         (data.region !== undefined && (typeof data.region !== "string" || !Object.hasOwn(profiles, data.region))))
@@ -125,11 +128,12 @@ export async function checker(req, env, adapter) {
   let timer;
   try {
     const report = await Promise.race([
-      inspectSite(url, {
+      data.runner ? adapter.runners[data.runner]({
+        url: url.href, journey: data.journey === true, profile,
+      }, controller.signal) : inspectSite(url, {
         ...adapter,
         journey: data.journey === true,
         profile,
-        read: (u, signal) => adapter.read(u, signal, profile),
         signal: controller.signal,
       }),
       new Promise((_, reject) => {

@@ -156,10 +156,17 @@ test("profile sets locale, timezone and GPC; legacy keeps five rows", async ({
   playwright,
 }) => {
   const probes = new Set();
-  const report = await inspect(playwright.chromium, consentSite(probes), {
+  const read = consentSite(probes);
+  const sent = [];
+  const report = await inspect(playwright.chromium, (url, signal, profile) => {
+    sent.push(profile);
+    return read(url);
+  }, {
     journey: false,
     profile: { locale: "de-DE", timezoneId: "Europe/Berlin", gpc: true },
   });
+  expect(sent.length).toBeGreaterThan(1);
+  for (const profile of sent) expect(profile).toMatchObject({locale: "de-DE", gpc: true});
   expect(report.results.map((r) => r.scenario)).toEqual([
     "initial",
     "reject",

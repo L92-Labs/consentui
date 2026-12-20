@@ -1,0 +1,100 @@
+{
+  "name": "consentui-alpha",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "vars": {
+    "PUBLIC_URL": "https://consentui-alpha.loiu92.workers.dev",
+    "PUBLIC_SIGNUP": "true"
+  },
+  "browser": {
+    "binding": "BROWSER"
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "build": {
+    "command": "npm run pack:alpha && node tools/worker-assets.mjs --alpha"
+  },
+  "assets": {
+    "directory": ".wrangler/alpha-site",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "consentui-alpha",
+      "database_id": "19e5186c-5aac-4250-b054-1c09fa34d455"
+    }
+  ],
+  "services": [
+    {
+      "binding": "EU",
+      "service": "consentui-check-eu"
+    },
+    {
+      "binding": "ASIA",
+      "service": "consentui-check-asia"
+    },
+    {
+      "binding": "US",
+      "service": "consentui-check-us"
+    },
+    {
+      "binding": "RUN_EU",
+      "service": "consentui-alpha-eu"
+    },
+    {
+      "binding": "RUN_ASIA",
+      "service": "consentui-alpha-asia"
+    },
+    {
+      "binding": "RUN_US",
+      "service": "consentui-alpha-us"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "15 3 * * *",
+      "27 */6 * * *"
+    ]
+  },
+  "ratelimits": [
+    {
+      "name": "CHECK_LIMIT",
+      "namespace_id": "8196",
+      "simple": {
+        "limit": 2,
+        "period": 60
+      }
+    },
+    {
+      "name": "CAPTURE_LIMIT",
+      "namespace_id": "8195",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_LIMIT",
+      "namespace_id": "8194",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    },
+    {
+      "name": "LIMIT",
+      "namespace_id": "8193",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ],
+  "preview_urls": false
+}

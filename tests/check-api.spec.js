@@ -131,3 +131,27 @@ test("regional profiles use supported locales and explicit GPC headers", async (
     expect(profileHeaders({...profile, gpc: true})["sec-gpc"]).toBe("1");
   }
 });
+
+test("Regional checks require approval, reserve centrally and forward only the sanitized check", async () => {
+  let reservations = 0;
+  const calls = [];
+  const adapter = {
+    reserve: () => ++reservations === 1,
+    runners: { eu: async (payload) => {
+      calls.push(payload);
+      return { network: { runner: "eu", colo: "DUB" } };
+    }},
+  };
+  const run = (change) => checker(post({ ...valid, runner: "eu", ...change }), {}, adapter);
+  expect((await run({runner:"asia"})).status).toBe(400);
+  expect((await run({runner:"constructor"})).status).toBe(400);
+  expect((await run({approved:false})).ok).toBe(false);
+  expect(reservations).toBe(0);
+  const reply = await run({url: valid.url + "test?discard=1#private", token:"private", region:"fr", journey:true});
+  expect((await reply.json()).network.colo).toBe("DUB");
+  expect(calls).toEqual([{url:valid.url + "test",journey:true,profile:{
+    id:"fr",label:"France",locale:"fr-FR",timezoneId:"Europe/Paris",gpc:false,
+  }}]);
+  expect((await run({})).status).toBe(429);
+  expect(calls).toHaveLength(1);
+});

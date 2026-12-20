@@ -25,12 +25,13 @@ const states = object(
   [],
 );
 const schemas = {
-  CheckerConfig: object({ siteKey: nullable, dashboard: nullable }),
+  CheckerConfig: object({ siteKey: nullable, dashboard: nullable, runners: array(oneOf(["eu","asia","us"])) }, ["siteKey","dashboard"]),
   CheckInput: object(
     {
       url: { ...str, format: "uri", pattern: "^https://", maxLength: 2048 },
       approved: { const: true },
       journey: bool,
+      runner: oneOf(["eu","asia","us"]),
       region: oneOf(Object.keys(profiles)),
       gpc: bool,
       token: { ...str, maxLength: 2048 },
@@ -59,6 +60,7 @@ const schemas = {
       origin: str,
       results: array(ref("Observation")),
       skipped: { type: "integer" },
+      network: object({ runner: oneOf(["eu","asia","us"]), colo: nullable }),
       profile: object({
         id: str,
         label: str,
@@ -141,8 +143,8 @@ export function checkSite(input: CheckInput, signal?: AbortSignal) {
   if (url.protocol !== "https:" || url.port || url.username || url.password)
     throw new Error("Expected a public HTTPS site");
   url.search = url.hash = "";
-  const { approved, region, gpc, token, journey = true } = input;
-  return request<CheckReport>({url:url.href, approved, region, gpc, token, journey}, signal);
+  const { approved, region, runner, gpc, token, journey = true } = input;
+  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, journey}, signal);
 }
 `;
 for (const [file, source] of [

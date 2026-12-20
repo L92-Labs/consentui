@@ -63,3 +63,33 @@ Options: `--packs DIR`, `--approvals DIR`, `--markets FILE.json` (a `{ catalogVe
 `policies/packs/2026.12.1.json` is the first snapshot of catalogue 2026.12. It has no approval yet, so `check` exits 2 until a person reviews and approves it.
 
 Tests: `npx playwright test tests/policy20.spec.js`.
+
+## Watching official sources
+
+`tools/policy-watch.mjs` monitors a curated allowlist of official source pages (EUR-Lex GDPR and ePrivacy, EDPB consent guidelines, CNIL, legislation.gov.uk PECR reg. 6, California CPPA, Canada OPC, Brazil ANPD) and reports when a page's text changes. It is a separate tool from policy packs and approves nothing in them. A detected change means the normalized page text differs; it says nothing about what the law requires. Review records are not legal advice and state no legal status.
+
+```sh
+node tools/policy-watch.mjs sources              # list the allowlist
+node tools/policy-watch.mjs verify               # confirm each source is online on its official host (writes nothing)
+node tools/policy-watch.mjs check                # compare against the last human-reviewed text
+node tools/policy-watch.mjs review fr-cnil-cookies --reviewer "Your name" \
+  --confirm "review fr-cnil-cookies <first 12 hex characters of the digest>"
+```
+
+- **Allowlist only.** Ids and hosts are fixed in the tool. A redirect that leaves the allowlisted hosts, a non-200 response or a page too short to monitor (for example a bot challenge) is reported as `unreachable`, never as a change.
+- **Normalization.** Scripts, styles, comments and markup are dropped and whitespace collapsed before hashing, so build ids and inline timestamps do not trigger changes. Pages with other dynamic text can still need a human to dismiss noise.
+- **Review is explicit.** `check` records the newest observation as pending but never moves the reviewed baseline. `review` refuses to run when `CI` or `GITHUB_ACTIONS` is set, handles one source at a time, needs a reviewer name and the exact phrase `review <id> <digest12>`, and keeps a history entry per review.
+- **State.** `policies/watch/state.json` (`consentui.policy-watch/1`, override with `--state`) holds the reviewed text, digest, pending observation and history. A reviewed text that does not match its digest is rejected.
+
+| Exit | Status | Meaning |
+|---|---|---|
+| 0 | `unchanged` / `online` / `reviewed` | Every checked source matches its reviewed text, or is reachable |
+| 2 | `review-required` | At least one source changed or has never been reviewed |
+| 3 | `unreachable` | A source could not be confirmed online on its official host |
+| 1 | invalid | Unknown id, bad phrase, CI refusal or tampered state |
+
+Options: `--format text|json|github`, `--fixtures DIR` (offline fetcher for tests), `--no-write`, `--at ISO`. Tests: `npx playwright test tests/policywatch.spec.js` (fixtures in `tests/fixtures/policy-watch/`).
+
+Live `verify` on 2026-12-20: EDPB, CNIL, legislation.gov.uk, CPPA and OPC online. EUR-Lex answered HTTP 202 (a bot challenge) to Node `fetch`, and gov.br failed to connect from this box, so both report `unreachable` until a person confirms them by hand. The tool does not work around bot challenges.
+
+The weekly workflow runs on the default branch once merged. It uses `check --no-write` and emits warnings for missing approvals or unavailable pages. It cannot approve a baseline. Without a reviewed state file, every reachable source is flagged as unreviewed. Keep any full-text snapshots private when redistribution rights are uncertain.

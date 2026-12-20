@@ -710,6 +710,7 @@ import { profiles } from "./check-profiles.js";
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data !== "object") throw Error("The scanner is not available right now. Try again later or use the local scanner below.");
     config = {
+      runners: Array.isArray(data.runners) ? data.runners : [],
       siteKey: typeof data.siteKey === "string" && data.siteKey ? data.siteKey : null,
       dashboard: typeof data.dashboard === "string" ? trusted(data.dashboard) : null,
     };
@@ -968,6 +969,7 @@ import { profiles } from "./check-profiles.js";
   // ---------- form ----------
   function busy(on) {
     $("scan-region").disabled = on;
+    $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
     $("scan-url").readOnly = on;
     $("scan-approved").disabled = on;
@@ -988,6 +990,7 @@ import { profiles } from "./check-profiles.js";
     if (!url) return status("Enter a public HTTPS address, such as https://www.example.com/.");
     if (!$("scan-approved").checked) return status("Confirm that you operate this site or have written approval to scan it.");
     const region = $("scan-region").value;
+    const runner = $("scan-runner").value || undefined;
     const gpc = $("scan-gpc").checked;
     controller = new AbortController();
     const { signal } = controller;
@@ -1002,6 +1005,7 @@ import { profiles } from "./check-profiles.js";
       status("Connecting to the scanner…");
       const cfg = await loadConfig(signal);
       signal.throwIfAborted();
+      if (runner && !cfg.runners?.includes(runner)) throw Error("This network runner is unavailable.");
       const token = cfg.siteKey ? await challenge(signal) : "";
       status("Scanning " + new URL(url).host + " in the cloud. This usually takes under a minute…");
       submitted = true;
@@ -1009,12 +1013,12 @@ import { profiles } from "./check-profiles.js";
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, gpc, journey: true }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true }),
         signal,
       });
       const data = await res.json().catch(() => null);
       signal.throwIfAborted();
-      if (!res.ok || !valid(data, url, { ...profiles[region], gpc })) {
+      if (!res.ok || data?.network?.runner !== runner || !valid(data, url, { ...profiles[region], gpc })) {
         if (res.ok) throw Error("The scanner returned an incomplete report. Retry or use local evidence below.");
         const code = typeof data?.error === "string" ? data.error.slice(0, 200) : "";
         throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));

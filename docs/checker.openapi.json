@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.1"
+    "version": "2.0.0-alpha.2"
   },
   "paths": {
     "/api/check": {
@@ -85,6 +85,17 @@
               "string",
               "null"
             ]
+          },
+          "runners": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "eu",
+                "asia",
+                "us"
+              ]
+            }
           }
         },
         "required": [
@@ -106,6 +117,14 @@
           },
           "journey": {
             "type": "boolean"
+          },
+          "runner": {
+            "type": "string",
+            "enum": [
+              "eu",
+              "asia",
+              "us"
+            ]
           },
           "region": {
             "type": "string",
@@ -334,6 +353,29 @@
           },
           "skipped": {
             "type": "integer"
+          },
+          "network": {
+            "type": "object",
+            "properties": {
+              "runner": {
+                "type": "string",
+                "enum": [
+                  "eu",
+                  "asia",
+                  "us"
+                ]
+              },
+              "colo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "runner",
+              "colo"
+            ]
           },
           "profile": {
             "type": "object",

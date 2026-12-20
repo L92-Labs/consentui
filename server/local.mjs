@@ -126,7 +126,7 @@ export function local(env = process.env) {
       if (url.pathname.endsWith("/")) name += "index.html";
       const allowed = docs
         ? /^(?:(?:markets|trackers|compare|cookies|integrations)\/)?[a-z0-9][a-z0-9-]*(?:\.openapi)?\.(?:html|js|css|svg|woff2|json|xml)$/
-        : /^(?:[a-z][a-z0-9-]*\.(?:html|js|css|svg|woff2)|home\/(?:index\.html|home\.(?:css|js))|b3\/[a-z0-9-]+\.svg|downloads\/consentui-[0-9]+\.[0-9]+\.[0-9]+\.tgz)$/;
+        : /^(?:[a-z][a-z0-9-]*\.(?:html|js|css|svg|woff2)|device\/(?:index\.html|device\.(?:css|js))|home\/(?:index\.html|home\.(?:css|js))|b3\/[a-z0-9-]+\.svg|downloads\/consentui-[0-9]+\.[0-9]+\.[0-9]+\.tgz)$/;
       if (!allowed.test(name)) {
         res.writeHead(404).end();
         return;

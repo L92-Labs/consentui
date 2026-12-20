@@ -90,7 +90,9 @@
             <div class="cs-profile">
               <label>Simulate region<select id="scan-region" aria-describedby="scan-region-help"></select></label>
               <label class="cs-gpc"><input type="checkbox" id="scan-gpc" />Send GPC</label>
-              <small id="scan-region-help">Browser language and time zone only. The IP location stays unchanged. GPC sends a Global Privacy Control opt-out signal.</small>
+              <label id="network-picker" hidden>Network runner<select id="scan-runner" aria-describedby="network-help"><option value="">Automatic</option><option value="eu">Europe · Ireland</option><option value="asia">Asia · Tokyo</option><option value="us">US · Virginia</option></select></label>
+              <small id="network-help" hidden>Runner placement is a preference. A site may see a different location.</small>
+              <small id="scan-region-help">Simulating a region changes browser language and time zone only. GPC sends a Global Privacy Control opt-out signal.</small>
             </div>
             <label class="cs-line"
               ><input type="checkbox" id="scan-approved" required />I operate

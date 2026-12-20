@@ -1,8 +1,8 @@
 # Scanner catalog 1.9: provenance
 
-`public/catalog19.js` adds 155 vendors to the 62 in the base catalog
+`public/catalog19.js` adds 162 vendors to the 62 in the base catalog
 (`vendors` from `public/index.js`). `public/signals.js` exports the combined
-list as `scanVendors` (217 entries, base first). `identify` and `fromKey`
+list as `scanVendors` (224 entries, base first). `identify` and `fromKey`
 search that list.
 
 ## What each entry records
@@ -99,3 +99,23 @@ Quantcast and Stripe because a default cookie lifetime was unconfirmed.
 - negative fixtures: lookalike hosts (`<domain>.attacker.test`,
   `evil<domain>`), generic first-party keys (`session`, `cart_id`, `lang`
   and others), and base keys still resolving to their base vendors.
+
+## Alpha.2 expansion (2026-12-20)
+
+Seven vendors were added. Each linked documentation page was fetched and
+contains the listed host strings; no cookie keys or lifetimes are claimed.
+
+| Vendor | Purpose | Hosts | Source |
+|---|---|---|---|
+| Statsig | analytics | api.statsig.com, statsigapi.net, featuregates.org, prodregistryv2.org | [JavaScript SDK](https://docs.statsig.com/client/javascript-sdk) |
+| GrowthBook | analytics | cdn.growthbook.io | [JS SDK](https://docs.growthbook.io/lib/js) |
+| Userpilot | analytics | js.userpilot.io | [Installation](https://docs.userpilot.com/developer/installation) |
+| OneSignal | marketing | cdn.onesignal.com | [Web SDK setup](https://documentation.onesignal.com/docs/web-sdk-setup) |
+| Tapfiliate | marketing | script.tapfiliate.com | [JavaScript](https://tapfiliate.com/docs/javascript/) |
+| Rewardful | marketing | r.wdfl.co | [JavaScript API](https://developers.rewardful.com/javascript-api/overview) |
+| Tally | review | tally.so | [Developer resources](https://tally.so/help/developer-resources) |
+
+Not added because the fetched page did not show the script host: Cabin,
+Usermaven, FirstPromoter, Chili Piper, Cal.com, Chameleon, Okendo, Judge.me,
+Permutive, AudioEye, Mutiny. Self-hosted collectors (Snowplow, Countly) have
+no fixed vendor host.

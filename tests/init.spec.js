@@ -12,7 +12,9 @@ test("setup prints a connected snippet and refuses invalid input", () => {
     { encoding: "utf8" },
   );
   expect(result).toContain('data-project="' + project + '"');
-  expect(result).toContain("/consent.js");
+  const version = JSON.parse(readFileSync("package.json","utf8")).version;
+  const channel = version.includes("-alpha.") ? "alpha" : "beta";
+  expect(result).toContain(`https://consentui-${channel}.loiu92.workers.dev/consent.js`);
   expect(
     spawnSync("node", ["tools/init.mjs", "--project", "</script>"]).status,
   ).not.toBe(0);

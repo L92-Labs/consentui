@@ -1,5 +1,4 @@
-import { profileHeaders } from "../docs/check-profiles.js";
-import { launch } from "@cloudflare/playwright";
+import { browserAdapter } from "./check-regional.mjs";
 import { checker } from "./check-api.mjs";
 export function checkWorker(req, env) {
   if (
@@ -27,15 +26,19 @@ export function checkWorker(req, env) {
         .bind(new Date().toISOString().slice(0, 10), cap)
         .first());
     },
-    launch: () =>
-      launch(env.BROWSER, {
-        guardrails: { allowedDomains: ["unused.invalid"] },
-      }),
-    read: (url, signal, profile) =>
-      fetch(url, {
-        redirect: "manual",
-        signal,
-        headers: { ...profileHeaders(profile), accept: "*/*", "user-agent": "ConsentUI/2.0 browser check" },
-      }),
+    ...browserAdapter(env),
+    runners: Object.fromEntries(["eu", "asia", "us"].flatMap(id => {
+      const service = env["RUN_" + id.toUpperCase()];
+      if (!service) return [];
+      return [[id, async (payload, signal) => {
+        const res = await service.fetch("https://internal/run", {
+          method: "POST", body: JSON.stringify(payload), redirect: "manual", signal,
+        });
+        if (!res.ok) throw Error("runner");
+        const report = await res.json();
+        if (report.network?.runner !== id) throw Error("runner");
+        return report;
+      }]];
+    })),
   });
 }

@@ -507,16 +507,20 @@ test("phone partial consent and withdrawal use their own market and baseline", a
   result.results.push(record("partial", ["Google Analytics"], { analytics_storage: "granted" }),
     record("mobile-reject", []), record("mobile-accept", ["Hotjar"], { analytics_storage: "granted" }),
     record("mobile-withdraw", [], {analytics_storage: "denied"}), record("mobile-partial", ["Hotjar"], {ad_storage: "granted"}));
-  const calls = await mockApi(page, {config:{}, result});
+  result.network = {runner:"eu", colo:"DUB"};
+  const calls = await mockApi(page, {config:{runners:["eu"]}, result});
   await page.setViewportSize({width: 320, height: 750});
   await open(page);
   await page.fill("#scan-url", result.origin);
   await page.selectOption("#scan-region", "fr");
+  await page.locator("#network-picker").evaluate(el => el.hidden = false);
+  await page.selectOption("#scan-runner", "eu");
   await page.check("#scan-gpc");
   await page.check("#scan-approved");
   await page.click("#scan-start");
   await expect(page.locator("#scan-origin")).toHaveText(result.origin);
-  expect(calls[1].body).toMatchObject({region:"fr", journey:true, gpc:true});
+  expect(calls[1].body).toMatchObject({region:"fr", runner:"eu", journey:true, gpc:true});
+  await expect(page.locator("#scan-results")).toContainText("DUB");
   await expect(page.locator("#scan-results")).toContainText("Europe/Paris");
   await expect(page.locator("#scan-results [role=tab]")).toHaveCount(10);
   await page.locator('[data-key="mobile-withdraw"]').click();

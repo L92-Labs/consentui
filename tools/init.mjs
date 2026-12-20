@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 export async function init(args = process.argv.slice(2), context = "") {
@@ -33,9 +33,9 @@ export async function init(args = process.argv.slice(2), context = "") {
     }
     if (!/^[a-f0-9-]{36}$/.test(options.project || ""))
       throw Error("A valid project ID is required (--project)");
-    const base = new URL(
-      options.base || "https://consentui-beta.loiu92.workers.dev",
-    );
+    const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    const channel = version.includes("-alpha.") ? "alpha" : "beta";
+    const base = new URL(options.base || `https://consentui-${channel}.loiu92.workers.dev`);
     if (
       base.protocol !== "https:" ||
       base.username ||

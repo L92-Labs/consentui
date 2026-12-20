@@ -72,6 +72,13 @@ test("every extra storage key resolves to its vendor without stealing base keys"
 test("named fixtures across RUM, hospitality, consent and ads", () => {
   for (const [url, name] of [
     ["https://rum-ingest.eu0.signalfx.com/v1/rum", "Splunk RUM"],
+    ["https://events.statsigapi.net/v1/rgstr", "Statsig"],
+    ["https://cdn.growthbook.io/js/auto.js", "GrowthBook"],
+    ["https://js.userpilot.io/sdk/latest.js", "Userpilot"],
+    ["https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js", "OneSignal"],
+    ["https://script.tapfiliate.com/tapfiliate.js", "Tapfiliate"],
+    ["https://r.wdfl.co/rw.js", "Rewardful"],
+    ["https://tally.so/widgets/embed.js", "Tally"],
     ["https://js.monitor.azure.com/scripts/b/ai.3.gbl.min.js", "Microsoft Application Insights"],
     ["https://c.go-mpulse.net/boomerang/KEY", "Akamai mPulse"],
     ["https://www.secure-hotel-booking.com/Hotel/1234/", "D-EDGE Booking Engine"],

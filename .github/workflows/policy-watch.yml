@@ -1,0 +1,28 @@
+name: Policy source watch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 5 * * 2"
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Report changes for human review
+        run: |
+          status=0
+          node tools/policy-watch.mjs check --no-write --format github || status=$?
+          case "$status" in
+            0) ;;
+            2) echo "::warning::Review the changed or unreviewed policy sources" ;;
+            3) echo "::warning::Some sources are unavailable. Inspect all results manually." ;;
+            *) exit "$status" ;;
+          esac

@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0-alpha.2",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -43,6 +43,8 @@
   "scripts": {
     "build": "tsc && cp src/style.css dist/ && esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/index.js && esbuild src/visitor.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/visitor.js && node tools/build-tcf.mjs",
     "test": "npm run build && playwright test",
+    "pack:alpha": "mkdir -p .wrangler/v2-package && npm pack --silent --pack-destination .wrangler/v2-package",
+    "policy:watch": "node tools/policy-watch.mjs",
     "prepack": "npm run build",
     "demo": "npm run build && cp dist/index.js dist/style.css docs/",
     "shop": "npm run build && mkdir -p dist/shop && cp examples/shop/* dist/index.js dist/style.css dist/shop/",

@@ -259,12 +259,16 @@
   }
   // Sanitized baseline: origin, profile key, rubric results. No page content,
   // screenshots, request URLs, storage names or finding text.
+  function comparisonKey(data, profile) {
+    const route = data.network;
+    return profileKey(profile) + (route ? "|" + route.runner + "|" + (route.colo || "unknown") : "");
+  }
   function baselineOf(data, profile, score) {
     return {
       kind: "consentui-baseline",
       version: 1,
       origin: originOf(data.origin),
-      profile: profileKey(profile),
+      profile: comparisonKey(data, profile),
       savedAt: new Date().toISOString(),
       scored: score.scored,
       total: score.total,
@@ -287,7 +291,7 @@
     if (!raw || typeof raw !== "object" || raw.kind !== "consentui-baseline" || raw.version !== 1 || !Array.isArray(raw.devices))
       return { ok: false, error: "This file is not a ConsentUI baseline." };
     if (originOf(raw.origin) !== origin) return { ok: false, error: "The baseline is for a different origin. Compare scans of the same origin." };
-    if (raw.profile !== profile) return { ok: false, error: "The baseline used a different browser profile. Compare scans with the same profile." };
+    if (raw.profile !== profile) return { ok: false, error: "The baseline used a different browser profile. Compare scans with the same profile and network runner." };
     const invalid = { ok: false, error: "Inconsistent baseline. Download a new baseline from the original report." };
     if (raw.origin !== origin || raw.devices.length !== DEVICES.length || raw.scored !== true) return invalid;
     const devices = [];
@@ -421,7 +425,8 @@
             .filter(([, v]) => v)
             .map(([k, v]) => el("div", null, el("dt", null, k), el("dd", null, v))),
         ),
-        profile && el("p", { class: "cr-profilenote" }, "Simulated in the browser: language, time zone and the GPC signal. Scan traffic does not come from that region, so notices chosen by IP geolocation may differ."),
+        profile && el("p", { class: "cr-profilenote" }, "Simulated in the browser: language, time zone and the GPC signal. Notices chosen by IP geolocation may differ."),
+        data.network && el("p", {class:"cr-profilenote"}, "Network runner · " + data.network.runner.toUpperCase() + " · Cloudflare trace location " + (data.network.colo || "unknown") + ". This probe cannot confirm the location seen by the target site."),
       ),
     );
     // ---------- verdict ----------
@@ -449,7 +454,7 @@
     const score = scoreOf(by, recs, results, vendors);
     const [bandKey, bandName, bandText] = band(score);
     const origin = originOf(data.origin);
-    const pkey = profileKey(profile);
+    const pkey = comparisonKey(data, profile);
     const pts = (v) => (v == null ? "—" : String(v));
     const deviceCards = score.devices.map((d) =>
       el("article", { class: "cr-dev", "data-device": d.device, "aria-labelledby": id + "-dev-" + d.device },

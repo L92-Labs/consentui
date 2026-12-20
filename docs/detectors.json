@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0-alpha.2",
   "entries": [
     {
       "name": "6sense",
@@ -962,6 +962,19 @@
       "detail": "Includes regional faro-collector-prod hosts on grafana.net."
     },
     {
+      "name": "GrowthBook",
+      "slug": "growthbook",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cdn.growthbook.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.growthbook.io/lib/js",
+      "description": "GrowthBook feature flags and A/B testing SDK."
+    },
+    {
       "name": "Guesty",
       "slug": "guesty",
       "group": "booking",
@@ -1729,6 +1742,19 @@
       "description": "Omnisend e-commerce tracking."
     },
     {
+      "name": "OneSignal",
+      "slug": "onesignal",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "cdn.onesignal.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://documentation.onesignal.com/docs/web-sdk-setup",
+      "description": "OneSignal web push notifications SDK."
+    },
+    {
       "name": "OneTrust",
       "slug": "onetrust",
       "group": "review",
@@ -2164,6 +2190,19 @@
       "description": "Revinate hotel guest marketing."
     },
     {
+      "name": "Rewardful",
+      "slug": "rewardful",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "r.wdfl.co"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developers.rewardful.com/javascript-api/overview",
+      "description": "Rewardful affiliate referral tracking."
+    },
+    {
       "name": "Rezdy",
       "slug": "rezdy",
       "group": "booking",
@@ -2483,6 +2522,22 @@
       "description": "StackAdapt programmatic pixel."
     },
     {
+      "name": "Statsig",
+      "slug": "statsig",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "api.statsig.com",
+        "statsigapi.net",
+        "featuregates.org",
+        "prodregistryv2.org"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.statsig.com/client/javascript-sdk",
+      "description": "Statsig feature flags and experimentation SDK."
+    },
+    {
       "name": "Stripe",
       "slug": "stripe",
       "group": "review",
@@ -2522,6 +2577,32 @@
         "_taboola"
       ],
       "detail": ""
+    },
+    {
+      "name": "Tally",
+      "slug": "tally",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "tally.so"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://tally.so/help/developer-resources",
+      "description": "Tally embedded form widget."
+    },
+    {
+      "name": "Tapfiliate",
+      "slug": "tapfiliate",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "script.tapfiliate.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://tapfiliate.com/docs/javascript/",
+      "description": "Tapfiliate affiliate referral tracking."
     },
     {
       "name": "Tawk.to",
@@ -2786,6 +2867,19 @@
       "detail": "",
       "url": "https://docs.usercentrics.com/",
       "description": "Usercentrics consent management (localStorage keys)."
+    },
+    {
+      "name": "Userpilot",
+      "slug": "userpilot",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "js.userpilot.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.userpilot.com/developer/installation",
+      "description": "Userpilot in-app onboarding and product analytics."
     },
     {
       "name": "UserWay",
