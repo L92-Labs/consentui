@@ -1,3 +1,4 @@
+import { profileHeaders } from "../docs/check-profiles.js";
 import { createServer } from "node:http";
 import { get } from "node:https";
 import { lookup } from "node:dns/promises";
@@ -18,7 +19,7 @@ export function publicAddress(address) {
 
 // Resolve once and connect only to the selected public address. Preserve TLS
 // verification against the hostname and never follow redirects in this layer.
-export async function read(url, signal) {
+export async function read(url, signal, profile) {
   const all = await lookup(url.hostname, { all: true });
   if (!all.length || !all.every((x) => publicAddress(x.address)))
     throw Error("url");
@@ -35,6 +36,7 @@ export async function read(url, signal) {
           "user-agent": "ConsentUI/1.9 browser check",
           accept: "*/*",
           "accept-encoding": "identity",
+          ...profileHeaders(profile),
         },
       },
       (res) => {

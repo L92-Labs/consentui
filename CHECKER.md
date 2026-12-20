@@ -6,7 +6,7 @@ Operator guide for the public site checker and the independent scanner image (`D
 
 The checker opens with a synthetic Fold Press report. The waveform illustrates a timing example. The scanner does not measure those timestamps. The example makes no scan request and cannot be imported into a workspace.
 
-Enter a hostname or HTTPS URL and confirm permission. The browser removes the query and fragment before submitting the page. A completed scan replaces the example with five scenarios. Select a scenario to compare attempted requests, matched storage and Google consent signals. Acceptance and rejection use the desktop first visit as a baseline. Withdrawal uses the accepted state. The acceptance flow runs in a separate browser context, so differences between visits can also reflect page variability. Mobile covers the first visit only. An incomplete action means the checker could not confirm that step. Review it manually. Screenshots show the initial desktop and mobile visits.
+Enter a hostname or HTTPS URL and confirm permission. The browser removes the query and fragment before submitting the page. A completed scan replaces the example with ten scenarios, five on each device. Select a scenario to compare attempted requests, matched storage and Google consent signals. Acceptance, analytics-only and rejection use the first visit on the same device as a baseline. Withdrawal uses the accepted state. The acceptance flow runs in a separate browser context, so differences between visits can also reflect page variability. An incomplete action means the checker could not confirm that step. Review it manually. Screenshots show the initial desktop and mobile visits.
 
 With a dashboard configured, the handoff opens an unsaved project using the reported origin and service names. Otherwise the checker offers a suggestions file. Local evidence and the Consent Mode playground remain separate from the hosted scan.
 
@@ -14,7 +14,13 @@ With a dashboard configured, the handoff opens an unsaved project using the repo
 
 - Public **HTTPS** sites only, on the default port (443). No credentials in the URL, no IP literals, no single-label or local/internal hostnames (`.local`, `.internal`, `.lan`, `.onion`, …).
 - One home-page fetch, following up to four redirects within the same host (a `www.` prefix may differ). Redirects elsewhere fail.
-- Fresh browser contexts for reject, accept (then withdraw) and a mobile view. It records which known vendors were **attempted** (requests) and which known cookie/storage keys appeared. Attempts are not delivery: a blocked or replayed request is not proof that data left the page.
+- Fresh browser contexts for reject, accept (then withdraw) and analytics-only on both desktop and an emulated phone. It records which known vendors were **attempted** (requests) and which known cookie/storage keys appeared. Attempts are not delivery: a blocked or replayed request is not proof that data left the page.
+
+## Browser profiles and partial choices
+
+Select one region per run. The profile sets the browser language, time zone and HTTP Accept-Language. Optional GPC sets both the Sec-GPC header and navigator.globalPrivacyControl. Profiles come from [the shared catalog](docs/check-profiles.js). They do not change IP geolocation. Repeat checks from an appropriate network for IP-based rules.
+
+The analytics-only flow selects analytics and refuses the remaining optional purposes. It supports recognizable ConsentUI and Cookiebot controls. Missing or ambiguous controls, an age gate or an unconfirmed save produce an incomplete action. A storage match identifies a service by key pattern. Inspect the site by hand to confirm purpose and delivery.
 
 ## Limits of `server/check-browser.mjs`
 
@@ -34,9 +40,9 @@ With a dashboard configured, the handoff opens an unsaved project using the repo
 | `GET /checker.html` | UI |
 | `GET /health` | liveness |
 | `GET /api/check` | public config (Turnstile site key, dashboard link) |
-| `POST /api/check` | `{"url":"https://example.com","approved":true,"token":"…"}` |
+| `POST /api/check` | `{"url":"https://example.com","approved":true,"token":"…","journey":true,"region":"fr","gpc":false}` |
 
-`POST` is same-origin only. `token` is the Turnstile response when Turnstile is on.
+The UI sends `journey:true`. API clients omitting it retain the legacy five scenarios. Region defaults to `default` and GPC to false. `POST` is same-origin only. `token` is the Turnstile response when Turnstile is on.
 
 ## Environment
 
@@ -63,7 +69,7 @@ Local-origin runs are for development. Scans fetch real third-party sites, so on
 
 ## Cloudflare Worker
 
-Apply `server/checker.sql` to the dashboard D1 database before deploying. Bind Browser Run as `BROWSER`, add the `CHECK_LIMIT` rate limiter and set `PUBLIC_URL` to the Worker origin. See `wrangler.beta.jsonc`. The beta also permits the project’s GitHub Pages origin. Set your own allowed UI origin in `server/check-worker.mjs` when forking. On the Worker, use `/api/health` for health and host the checker UI separately. A missing browser or limiter disables the endpoint.
+Apply `server/checker.sql` to the dashboard D1 database before deploying. Bind Browser Run as `BROWSER`, add the `CHECK_LIMIT` rate limiter and set `PUBLIC_URL` to the Worker origin. See `wrangler.beta.jsonc`. The same Worker serves the [checker](https://consentui-beta.loiu92.workers.dev/checker/), [documentation](https://consentui-beta.loiu92.workers.dev/docs/), dashboard and API. The Wrangler build runs `node tools/worker-assets.mjs` to assemble static assets. Use `/api/health` for health. A missing browser or limiter disables the endpoint.
 
 ## Google Cloud Run (image, private by default)
 

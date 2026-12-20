@@ -92,7 +92,7 @@ get("about").onclick = () => {
   track("view_studio");
   show(
     "Fold Press",
-    '<p>A fictional print studio in Taipei, built to test ConsentUI in a storefront. Explore the editions and fill your bag. No payments or orders are taken.</p><a href="https://l92-labs.github.io/consentui/">Open the ConsentUI playground ↗</a>',
+    '<p>A fictional print studio in Taipei, built to test ConsentUI in a storefront. Explore the editions and fill your bag. No payments or orders are taken.</p><a href="https://consentui-beta.loiu92.workers.dev/docs/">Open the ConsentUI playground ↗</a>',
   );
 };
 const repeat = (n, draw) =>

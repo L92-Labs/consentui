@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { guides } from "./guides.mjs";
-const home = "https://l92-labs.github.io/consentui/integrations/";
+const home = "https://consentui-beta.loiu92.workers.dev/docs/integrations/";
 const github = "https://github.com/L92-Labs/consentui/blob/main/";
 const escape = (text) =>
   text

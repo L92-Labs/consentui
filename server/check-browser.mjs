@@ -1,4 +1,5 @@
 import { scanVendors, requestVendor, fromKey } from "../public/signals.js";
+import { choosePartial } from "./check-partial.mjs";
 
 export function target(value) {
   if (typeof value !== "string" || value.length > 2048) throw Error("url");
@@ -47,9 +48,54 @@ async function click(page, key) {
   }
 }
 
+// Optional visitor profile: validated before launch so bad input never reaches
+// the browser. HTTP locale is applied by the caller's read adapter.
+function visitorProfile(profile) {
+  if (profile == null) return {};
+  if (typeof profile !== "object" || Array.isArray(profile))
+    throw Error("profile");
+  const { locale, timezoneId, gpc } = profile;
+  if (
+    (locale !== undefined &&
+      (typeof locale !== "string" ||
+        !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(locale))) ||
+    (timezoneId !== undefined &&
+      (typeof timezoneId !== "string" ||
+        timezoneId.length > 64 ||
+        !/^[a-z_]+(?:\/[a-z0-9_+-]+){0,2}$/i.test(timezoneId))) ||
+    (gpc !== undefined && typeof gpc !== "boolean")
+  )
+    throw Error("profile");
+  return {
+    ...(locale ? { locale } : {}),
+    ...(timezoneId ? { timezoneId } : {}),
+    gpc: gpc === true,
+  };
+}
+
+async function partial(page) {
+  let timer;
+  try {
+    return (
+      (await Promise.race([
+        choosePartial(page),
+        new Promise((resolve) => (timer = setTimeout(resolve, 10000, false))),
+      ])) === true
+    );
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // No browser network access. Only bounded HTTPS reads are replayed into the
 // isolated context. Record attempted calls even when no data is forwarded.
-export async function inspectSite(site, { launch, read, signal }) {
+export async function inspectSite(
+  site,
+  { launch, read, signal, journey, profile },
+) {
+  const { gpc, ...visitor } = visitorProfile(profile);
   const browser = await launch();
   let closing;
   const close = () => (closing ??= browser.close().catch(() => {}));
@@ -134,7 +180,15 @@ export async function inspectSite(site, { launch, read, signal }) {
         hasTouch: mobile,
         serviceWorkers: "block",
         acceptDownloads: false,
+        ...visitor,
       });
+      if (gpc)
+        await ctx.addInitScript(() =>
+          Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {
+            get: () => true,
+            configurable: true,
+          }),
+        );
       const page = await ctx.newPage();
       ctx.on("page", (extra) => {
         if (extra !== page) void extra.close().catch(() => {});
@@ -273,31 +327,47 @@ export async function inspectSite(site, { launch, read, signal }) {
           names = new Set();
           hits = [];
         };
-        if (choice !== "accept") {
+        // Initial rows and screenshots come only from the reject visit (or
+        // the legacy mobile load), each in a fresh context.
+        if (!choice || choice === "reject") {
           await record(mobile ? "mobile" : "initial", true);
           screenshots[mobile ? "mobile" : "desktop"] = await page
             .screenshot({ type: "jpeg", quality: 55, timeout: 5000 })
             .then((b) => b.toString("base64"))
             .catch(() => null);
         }
-        if (mobile) return;
+        if (!choice) return;
+        const prefix = mobile ? "mobile-" : "";
         names.clear();
         hits = [];
+        if (choice === "partial") {
+          await record(prefix + "partial", await partial(page));
+          return;
+        }
         const clicked = await click(page, choice);
-        await record(choice, clicked);
+        await record(prefix + choice, clicked);
         if (choice === "accept") {
           const opened = clicked && (await click(page, "reopen"));
           names.clear();
           hits = [];
-          await record("withdraw", opened && (await click(page, "withdraw")));
+          await record(
+            prefix + "withdraw",
+            opened && (await click(page, "withdraw")),
+          );
         }
       } finally {
         await ctx.close().catch(() => {});
       }
     }
-    await visit(false, "reject");
-    await visit(false, "accept");
-    await visit(true);
+    if (journey) {
+      for (const mobile of [false, true])
+        for (const choice of ["reject", "accept", "partial"])
+          await visit(mobile, choice);
+    } else {
+      await visit(false, "reject");
+      await visit(false, "accept");
+      await visit(true);
+    }
     const found = new Set(results.flatMap((r) => r.requests.concat(r.storage)));
     return {
       origin,

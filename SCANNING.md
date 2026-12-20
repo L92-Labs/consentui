@@ -99,7 +99,7 @@ Coverage is limited to the configured pages, choices and observation period. Tes
 
 ## Verification in 1.8
 
-Browse the [detection directory](https://l92-labs.github.io/consentui/detectors.html) or [download the registry](docs/detectors.json). Entries describe individual signals. Several entries can belong to the same vendor. A match calls for review. It cannot establish what a vendor stored or whether consent was legally required.
+Browse the [detection directory](https://consentui-beta.loiu92.workers.dev/docs/detectors.html) or [download the registry](docs/detectors.json). Entries describe individual signals. Several entries can belong to the same vendor. A match calls for review. It cannot establish what a vendor stored or whether consent was legally required.
 
 Use a staging site with synthetic data and a test relay that never forwards to production. To require all optional checks on a site configured for advanced Google Consent Mode, run
 
@@ -145,7 +145,7 @@ Edit `src/policy.ts` for host and storage metadata, `public/signals.js` for requ
 
 ## Request diagnostics in 1.9
 
-The [directory](https://l92-labs.github.io/consentui/detectors.html) includes 217 fixture-tested entries, including 21 booking services. Read [catalog evidence and limits](CATALOG19_PROVENANCE.md) before using a suggested description. Inspect a saved scan with the [local evidence checker](https://l92-labs.github.io/consentui/checker.html). Use a temporary project folder for its setup commands.
+The [directory](https://consentui-beta.loiu92.workers.dev/docs/detectors.html) includes 217 fixture-tested entries, including 21 booking services. Read [catalog evidence and limits](CATALOG19_PROVENANCE.md) before using a suggested description. Inspect a saved scan with the [local evidence checker](https://consentui-beta.loiu92.workers.dev/checker/). Use a temporary project folder for its setup commands.
 
 - Each page's `networkComparison` compares recognized request vendors before a decision with each completed scenario. Missing from a finite observation window is not proof of blocking. In each result, `intelligence.tagManager` counts loader requests and distinct container IDs without keeping the IDs. A repeated loader needs investigation. Review tag triggers in Tag Manager itself.
 - Review `suggestions.unknownHosts` locally. To apply classifications next run, provide `CONSENTUI_HOST_LABELS='{"events.example.org":"analytics"}'`. Values are analytics, marketing, replay, necessary or review. Labels never remove recognized catalog hits. Classifying an unknown host as optional will raise a review outside its allowed purposes.

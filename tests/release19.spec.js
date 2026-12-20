@@ -51,7 +51,17 @@ test("indexable guides and downloadable metadata correspond to live catalog",asy
   expect(sitemap).toContain("/"+path);
   expect(readFileSync("docs/"+path,"utf8")).toContain('rel="canonical"');
  }
- for(const [,path] of sitemap.matchAll(/<loc>https:\/\/l92-labs.github.io\/consentui\/([^<]*)<\/loc>/g))expect(existsSync("docs/"+path+(path.endsWith("/")||!path?"index.html":"")),path).toBeTruthy();
+ const locs=[...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(m=>m[1]);
+ expect(sitemap).not.toContain("github.io");
+ expect(locs.filter(l=>l==="https://consentui-beta.loiu92.workers.dev/checker/")).toHaveLength(1);
+ expect(locs).not.toContain("https://consentui-beta.loiu92.workers.dev/docs/checker.html");
+ for(const loc of locs){
+  if(loc==="https://consentui-beta.loiu92.workers.dev/checker/")continue;
+  expect(loc.startsWith("https://consentui-beta.loiu92.workers.dev/docs/"),loc).toBeTruthy();
+  const path=loc.slice("https://consentui-beta.loiu92.workers.dev/docs/".length);
+  expect(existsSync("docs/"+path+(path.endsWith("/")||!path?"index.html":"")),path).toBeTruthy();
+ }
+ for(const e of entries.slice(0,3))expect(readFileSync("docs/trackers/"+e.slug+".html","utf8")).toContain('rel="canonical" href="https://consentui-beta.loiu92.workers.dev/docs/trackers/'+e.slug+'.html"');
  for(const path of ["trackers/datadog-rum.html","cookies/index.html","markets/fr.html","compare/klaro.html"]){
   await page.goto(pathToFileURL("docs/"+path).href);
   await expect(page.locator("h1")).toBeVisible();

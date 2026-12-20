@@ -1,3 +1,4 @@
+import { profiles } from "../docs/check-profiles.js";
 import { inspectSite, target } from "./check-browser.mjs";
 
 export async function checker(req, env, adapter) {
@@ -56,7 +57,7 @@ export async function checker(req, env, adapter) {
     !/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || "")
   )
     return fail("Use the consent checker form.", 403);
-  let data, url;
+  let data, url, profile;
   try {
     const reader = req.body.getReader(),
       decoder = new TextDecoder();
@@ -72,6 +73,12 @@ export async function checker(req, env, adapter) {
       raw += decoder.decode(value, { stream: true });
     }
     data = JSON.parse(raw + decoder.decode());
+    if ((data.journey !== undefined && typeof data.journey !== "boolean") ||
+        (data.gpc !== undefined && typeof data.gpc !== "boolean") ||
+        (data.region !== undefined && (typeof data.region !== "string" || !Object.hasOwn(profiles, data.region))))
+      return fail("Choose a supported browser profile.", 400);
+    if (data.journey || data.region || data.gpc)
+      profile = { ...profiles[data.region ?? "default"], gpc: data.gpc === true };
     url = target(data.url);
     url.search = "";
     if (data.approved !== true)
@@ -118,7 +125,13 @@ export async function checker(req, env, adapter) {
   let timer;
   try {
     const report = await Promise.race([
-      inspectSite(url, { ...adapter, signal: controller.signal }),
+      inspectSite(url, {
+        ...adapter,
+        journey: data.journey === true,
+        profile,
+        read: (u, signal) => adapter.read(u, signal, profile),
+        signal: controller.signal,
+      }),
       new Promise((_, reject) => {
         timer = setTimeout(() => {
           controller.abort();
@@ -126,6 +139,7 @@ export async function checker(req, env, adapter) {
         }, 60000);
       }),
     ]);
+    if (profile) report.profile = profile;
     return reply(report);
   } catch (error) {
     console.warn(

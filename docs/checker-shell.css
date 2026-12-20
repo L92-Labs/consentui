@@ -589,3 +589,19 @@
   .checker .cs-line #scan-approved { align-self: flex-start; margin-top: 1px; }
 }
 .checker .cs-sample { min-height: 32px; display: inline-flex; align-items: center; }
+
+.checker .cs-profile {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:6px 16px;
+  max-width:495px;
+  margin-top:14px;
+  color:var(--ink-2);
+}
+.checker .cs-profile label {font:600 13px/1.4 var(--cs-font);min-width:0;}
+.checker .cs-profile select {width:100%;font:500 14px var(--cs-font);min-height:40px;padding:6px 9px;border-radius:8px;}
+.checker .cs-profile .cs-gpc {display:flex;align-items:center;gap:7px;min-height:40px;cursor:pointer;}
+.checker .cs-profile #scan-gpc {width:16px;height:16px;min-height:0;margin:0;accent-color:var(--cs-red);}
+.cs-profile small {grid-column:1/-1;font-size:12px;line-height:1.5;}
+@media(max-width:500px){.checker .cs-profile select{font-size:16px;}}

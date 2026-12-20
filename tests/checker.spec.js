@@ -256,7 +256,7 @@ test("Hosted scan: disclosed, only on start, scenarios and dashboard handoff", a
   await page.click("#scan-start");
   await expect(page.locator("#scan-results")).toBeVisible();
   expect(calls.map((c) => c.method)).toEqual(["GET", "POST"]);
-  expect(calls[1].body).toEqual({ url: "https://shop.example.org/", approved: true, token: "" });
+  expect(calls[1].body).toEqual({ url: "https://shop.example.org/", approved: true, token: "", region: "default", gpc: false, journey: true });
   await expect(page.locator("#scan-challenge")).toBeHidden();
 
   await expect(page.locator("#scan-origin")).toHaveText("https://shop.example.org");
@@ -307,7 +307,7 @@ test("Hosted scan: challenge token from the frame only, download without dashboa
   expect(calls.map((c) => c.method)).toEqual(["GET"]);
   await frame.locator("#ok").click();
   await expect(page.locator("#scan-results")).toBeVisible();
-  expect(calls[1].body).toEqual({ url: "https://shop.example.org/", approved: true, token: "tok-1" });
+  expect(calls[1].body).toEqual({ url: "https://shop.example.org/", approved: true, token: "tok-1", region: "default", gpc: false, journey: true });
   await expect(page.locator("#scan-challenge")).toBeHidden();
   await expect(page.locator("#scan-handoff")).toHaveText("Download suggestions (JSON)");
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#scan-handoff")]);
@@ -349,7 +349,7 @@ test("Example is local, responsive, and replaced entirely by a live report", asy
   await expect(report).toContainText(/sample|synthetic/i);
   await expect(report).toContainText("foldpress.example");
   await expect(report.locator("#scan-handoff")).toHaveCount(0);
-  await expect(report.locator(".scenario")).toHaveCount(5);
+  await expect(report.locator(".scenario")).toHaveCount(10);
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -498,4 +498,32 @@ test("CMP comparison uses the first visit for reject and accept, then acceptance
   await expect(diff).toContainText("analytics_storage: granted → denied");
   await expect(diff).not.toContainText("Hotjar");
   await expect(report).toContainText("cannot certify legal compliance");
+});
+
+test("phone partial consent and withdrawal use their own market and baseline", async ({ page }) => {
+  const result = structuredClone(SCAN);
+  result.profile = { id: "fr", label: "France", locale: "fr-FR", timezoneId: "Europe/Paris", gpc: true };
+  const record = (scenario, storage, update = {}) => ({ scenario, storage, observed: true, google: { update }, requests: [], hits: [] });
+  result.results.push(record("partial", ["Google Analytics"], { analytics_storage: "granted" }),
+    record("mobile-reject", []), record("mobile-accept", ["Hotjar"], { analytics_storage: "granted" }),
+    record("mobile-withdraw", [], {analytics_storage: "denied"}), record("mobile-partial", ["Hotjar"], {ad_storage: "granted"}));
+  const calls = await mockApi(page, {config:{}, result});
+  await page.setViewportSize({width: 320, height: 750});
+  await open(page);
+  await page.fill("#scan-url", result.origin);
+  await page.selectOption("#scan-region", "fr");
+  await page.check("#scan-gpc");
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-origin")).toHaveText(result.origin);
+  expect(calls[1].body).toMatchObject({region:"fr", journey:true, gpc:true});
+  await expect(page.locator("#scan-results")).toContainText("Europe/Paris");
+  await expect(page.locator("#scan-results [role=tab]")).toHaveCount(10);
+  await page.locator('[data-key="mobile-withdraw"]').click();
+  await expect(page.locator(".cr-changes:visible")).toContainText("Storage matches only before: Hotjar");
+  await page.locator('[data-key="mobile-partial"]').click();
+  await expect(page.locator(".cr-changes:visible")).toContainText("ad_storage");
+  await expect(page.locator("#scan-recs")).toContainText("Phone · Analytics only");
+  await expect(page.locator('[data-key="partial"]')).not.toContainText("Review");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });

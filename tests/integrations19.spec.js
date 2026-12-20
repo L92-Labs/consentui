@@ -21,7 +21,7 @@ test("platform guides match source, canonical links and bundled adapters", () =>
     expect(listing).toContain('href="' + g.slug + '.html"');
     const html = readFileSync("docs/integrations/" + g.slug + ".html", "utf8");
     expect(html).toContain(
-      'rel="canonical" href="https://l92-labs.github.io/consentui/integrations/' +
+      'rel="canonical" href="https://consentui-beta.loiu92.workers.dev/docs/integrations/' +
         g.slug +
         '.html"',
     );

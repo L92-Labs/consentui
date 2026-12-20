@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://consentui-beta.loiu92.workers.dev; frame-src 'self' https://consentui-beta.loiu92.workers.dev; form-action 'none'; base-uri 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'"
   />
   <meta name="referrer" content="no-referrer" />
   <title>Free CMP checker · Before and after consent · ConsentUI</title>
@@ -17,19 +17,19 @@
   <link rel="stylesheet" href="checker-report.css" />
   <script src="theme.js"></script>
   <script src="checker-report.js" defer></script>
-  <script src="checker.js" defer></script>
+  <script type="module" src="checker.js"></script>
   <script src="checker-shell.js" defer></script>
   <meta
     name="description"
     content="Check your CMP before and after consent. Compare attempted requests, storage and Google Consent Mode v2 after acceptance, rejection and withdrawal. No account required."
   />
-  <link rel="canonical" href="https://l92-labs.github.io/consentui/checker.html" />
+  <link rel="canonical" href="https://consentui-beta.loiu92.workers.dev/checker/" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "ConsentUI consent checker",
-      "url": "https://l92-labs.github.io/consentui/checker.html",
+      "url": "https://consentui-beta.loiu92.workers.dev/checker/",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Any",
       "isAccessibleForFree": true,
@@ -87,6 +87,11 @@
               <button type="submit" class="primary" id="scan-start">Scan site<svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14M10 3l6 6-6 6" /></svg></button>
               <button type="button" class="cs-cancel" id="scan-cancel" hidden>Cancel</button>
             </div>
+            <div class="cs-profile">
+              <label>Simulate region<select id="scan-region" aria-describedby="scan-region-help"></select></label>
+              <label class="cs-gpc"><input type="checkbox" id="scan-gpc" />Send GPC</label>
+              <small id="scan-region-help">Browser language and time zone only. The IP location stays unchanged. GPC sends a Global Privacy Control opt-out signal.</small>
+            </div>
             <label class="cs-line"
               ><input type="checkbox" id="scan-approved" required />I operate
               this site or have written approval to scan it.</label
@@ -97,7 +102,7 @@
                 <code id="scan-api">this site</code>. The page is processed on that server.
                 Results return to this tab and are not saved to your account.</p>
               <ul>
-                <li>We load the page three times: reject, accept then withdraw, and on a phone.</li>
+                <li>On desktop and phone we check the first visit, rejection, acceptance, withdrawal and analytics-only consent. We replay the page in separate browser sessions. The selected language and optional GPC signal accompany replay requests.</li>
                 <li>Only HTTPS GET requests are replayed. Form posts, beacons and
                   other POST requests are skipped, so redirects, assets and later
                   events can be missed.</li>

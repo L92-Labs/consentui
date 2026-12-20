@@ -1,10 +1,10 @@
 # ConsentUI
 
-[Free consent checker and debugger](https://l92-labs.github.io/consentui/checker.html) · [11 integration guides](https://l92-labs.github.io/consentui/integrations/) · [Regional setup](https://l92-labs.github.io/consentui/markets/) · [Compare](https://l92-labs.github.io/consentui/compare/)
+[Free consent checker and debugger](https://consentui-beta.loiu92.workers.dev/checker/) · [11 integration guides](https://consentui-beta.loiu92.workers.dev/docs/integrations/) · [Regional setup](https://consentui-beta.loiu92.workers.dev/docs/markets/) · [Compare](https://consentui-beta.loiu92.workers.dev/docs/compare/)
 
-[Search the detection directory](https://l92-labs.github.io/consentui/detectors.html) · [Verify consent and server delivery](SCANNING.md#verification-in-18)
+[Search the detection directory](https://consentui-beta.loiu92.workers.dev/docs/detectors.html) · [Verify consent and server delivery](SCANNING.md#verification-in-18)
 
-[Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
+[Try the interactive playground](https://consentui-beta.loiu92.workers.dev/docs/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 35 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
 
@@ -26,7 +26,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 [Monitoring runs](https://github.com/L92-Labs/consentui/actions/workflows/monitor.yml) · [Configure checks](PLATFORM.md#monitoring) · [Readiness](https://consentui-beta.loiu92.workers.dev/api/health)
 
 
-[Start here](https://l92-labs.github.io/consentui/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade to 1.5](PLATFORM.md#15-client-workspaces-and-editions) · [Try TCF 2.3](https://consentui-beta.loiu92.workers.dev/tcf-lab.html)
+[Start here](https://consentui-beta.loiu92.workers.dev/docs/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade to 1.5](PLATFORM.md#15-client-workspaces-and-editions) · [Try TCF 2.3](https://consentui-beta.loiu92.workers.dev/tcf-lab.html)
 
 - **SDK only** — Serve the banner from your site. Choices stay in the browser.
 - **Hosted** — Create a workspace with a passkey and save the private recovery key. Owner sign-ins survive a same-tab refresh for up to eight hours. Manage devices in **Passkeys**. Use the recovery key to enroll again when the dashboard changes domains.
@@ -38,7 +38,7 @@ The previous SDK is available from the [1.2 GitHub release](https://github.com/L
 
 ## Install without a build tool
 
-Open the [configuration playground](https://l92-labs.github.io/consentui/), select your purposes and language, then download the JS and CSS files and copy the HTML. Serve all three from the same directory on your site. Replace the vendor disclosure, link your privacy policy and connect the callback to your services. The snippet alone does not block existing tags.
+Open the [configuration playground](https://consentui-beta.loiu92.workers.dev/docs/), select your purposes and language, then download the JS and CSS files and copy the HTML. Serve all three from the same directory on your site. Replace the vendor disclosure, link your privacy policy and connect the callback to your services. The snippet alone does not block existing tags.
 
 ## Install from source
 

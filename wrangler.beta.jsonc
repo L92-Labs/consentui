@@ -6,8 +6,9 @@
   "vars": { "PUBLIC_URL": "https://consentui-beta.loiu92.workers.dev", "PUBLIC_SIGNUP": "true" },
   "browser": { "binding": "BROWSER" },
   "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "node tools/worker-assets.mjs" },
   "assets": {
-    "directory": "public",
+    "directory": ".wrangler/worker-site",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"],
   },

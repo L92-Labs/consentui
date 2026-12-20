@@ -1,6 +1,6 @@
 # ConsentUI integrations
 
-[Browse 11 installation guides](https://l92-labs.github.io/consentui/integrations/) · [Example files](examples/integrations19/)
+[Browse 11 installation guides](https://consentui-beta.loiu92.workers.dev/docs/integrations/) · [Example files](examples/integrations19/)
 
 | Platform | Install and check |
 | --- | --- |

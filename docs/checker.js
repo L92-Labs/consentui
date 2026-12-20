@@ -1,3 +1,4 @@
+import { profiles } from "./check-profiles.js";
 // ConsentUI consent checker. Everything runs in this tab: evidence is parsed,
 // reduced to catalog names and consent states, and the raw input is dropped.
 // The evidence path only fetches the bundled directory (detectors.json). The
@@ -636,15 +637,21 @@
 // API, which loads the page in an isolated cloud browser and returns a summary.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const BETA = "https://consentui-beta.loiu92.workers.dev";
-  const api = location.hostname === "l92-labs.github.io" ? BETA : location.origin;
+  const api = location.origin;
+  for (const { id, label } of Object.values(profiles))
+    $("scan-region").add(new Option(label, id));
   const SIGNALS = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"];
   const SCENARIOS = {
     initial: ["Before any choice", "Desktop, first load"],
     reject: ["After reject", "Desktop, reject clicked"],
     accept: ["After accept", "Desktop, accept clicked"],
     withdraw: ["After withdrawal", "Desktop, reopened and rejected after accepting"],
+    partial: ["Analytics only", "Desktop, only analytics selected"],
     mobile: ["Phone, first load", "390 × 844, before any choice"],
+    "mobile-reject": ["Phone · Reject", "390 × 844, reject clicked"],
+    "mobile-accept": ["Phone · Accept", "390 × 844, accept clicked"],
+    "mobile-withdraw": ["Phone · Withdraw", "390 × 844, reopened and rejected after accepting"],
+    "mobile-partial": ["Phone · Analytics only", "390 × 844, only analytics selected"],
   };
   const ERRORS = {
     url: "Enter a public HTTPS address without a port, user name or password.",
@@ -742,7 +749,7 @@
     });
   }
 
-  function valid(data, url) {
+  function valid(data, url, profile) {
     try {
       const origin = new URL(data.origin);
       const host = (u) => u.hostname.replace(/^www\./, "");
@@ -753,9 +760,11 @@
     }
     const names = (arr) => Array.isArray(arr) && arr.every((item) => typeof item?.name === "string");
     const rows = data.results;
-    return Array.isArray(rows) && rows.length === Object.keys(SCENARIOS).length &&
+    const expected = data.profile ? Object.keys(SCENARIOS) : ["initial", "reject", "accept", "withdraw", "mobile"];
+    if (data.profile ? !Object.keys(profile).every((k) => data.profile[k] === profile[k]) : profile.id !== "default" || profile.gpc) return false;
+    return Array.isArray(rows) && rows.length === expected.length &&
       new Set(rows.map((r) => r?.scenario)).size === rows.length &&
-      rows.every((r) => r && typeof r.scenario === "string" && Object.hasOwn(SCENARIOS, r.scenario) &&
+      rows.every((r) => r && typeof r.scenario === "string" && expected.includes(r.scenario) &&
         typeof r.observed === "boolean" && Array.isArray(r.requests) && Array.isArray(r.storage) &&
         Array.isArray(r.hits) && r.requests.concat(r.storage).every((v) => typeof v === "string")) &&
       names(data.suggestions?.vendors) && names(data.suggestions?.cookies);
@@ -768,42 +777,54 @@
     const add = (level, text, scenario, kind) => out.push({ level, text, scenario, kind });
     for (const row of data.results) {
       const { scenario: key, google, observed } = row;
-      const note = (text, kind) => add("review", text, key, kind);
+      const action = key.replace(/^mobile-/, "");
+      const prefix = key.startsWith("mobile") ? "Phone · " : "";
+      const note = (text, kind) => add("review", prefix + text, key, kind);
       if (!observed) {
         const message = {
           reject: "No recognized reject button was clicked. Check the banner by hand.",
           accept: "No recognized accept button was clicked, so the accepted state was not checked.",
           withdraw: "The notice could not be reopened and withdrawn with a recognized button.",
         };
-        add("incomplete", message[key] || "The initial visit was not observed.", key, "action");
+        add("incomplete", prefix + (action === "partial" ? "Could not confirm an analytics-only choice. Test the individual controls manually." : message[action] || "The initial visit was not observed."), key, "action");
         continue;
       }
       const storage = strings(row.storage);
       const attempted = strings(row.requests).some((name) => name.startsWith("Google"));
       const def = google?.default || {};
       const upd = SIGNALS.filter((k) => google?.update?.[k] === "granted");
-      const prefix = key === "mobile" ? "Phone · " : "";
       const before = key === "initial" || key === "mobile";
       if (before) {
-        if (storage.length) note(prefix + "Storage matching " + list(storage) + " was present before any choice. Confirm whether it is necessary.", "storage");
+        if (storage.length) note("Storage matching " + list(storage) + " was present before any choice. Confirm whether it is necessary.", "storage");
         const granted = SIGNALS.filter((k) => def[k] === "granted");
         const missing = SIGNALS.filter((k) => !def[k]);
         if (attempted && missing.length === SIGNALS.length)
-          note(prefix + "Google requests were attempted without an observed Consent Mode default.", "default");
-        if (granted.length) note(prefix + "The Consent Mode default grants " + list(granted) + " before the visitor chooses.", "default");
-        if (missing.length && missing.length < SIGNALS.length) note(prefix + "The Consent Mode default does not set " + list(missing) + ".", "default");
+          note("Google requests were attempted without an observed Consent Mode default.", "default");
+        if (granted.length) note("The Consent Mode default grants " + list(granted) + " before the visitor chooses.", "default");
+        if (missing.length && missing.length < SIGNALS.length) note("The Consent Mode default does not set " + list(missing) + ".", "default");
       }
-      if (key === "accept") {
+      if (action === "partial") {
+        const extra = SIGNALS.filter((k) => k !== "analytics_storage" && (google?.update?.[k] ?? def[k]) === "granted");
+        const other = storage.filter((name) => !["analytics", "necessary"].includes(data.suggestions.vendors.find((v) => v.name === name)?.purpose));
+        if (extra.length) note("Analytics only · " + list(extra) + " still shows granted.", "partial");
+        if (other.length) note("Analytics only · storage matching other optional purposes was present: " + list(other) + ".", "partial");
+        if (row.hits.some((hit) => /^G11[01-]$/.test(hit?.gcs)))
+          note("Analytics only · a Google request signaled granted ad storage.", "partial");
+        if (attempted && google?.update?.analytics_storage !== "granted")
+          note("Analytics only · no granted analytics update was observed for the attempted Google request.", "partial");
+        continue;
+      }
+      if (action === "accept") {
         if (attempted && !upd.length) note("After acceptance, Google requests were attempted but no granted Consent Mode update was seen.", "accept");
         continue;
       }
-      const when = before ? prefix + "Before any choice" : key === "reject" ? "After reject" : "After withdrawal";
+      const when = before ? "Before any choice" : action === "reject" ? "After reject" : "After withdrawal";
       if (!before && storage.length) note(when + ", storage matching " + list(storage) + " was present.", "storage");
       if (upd.length) note(when + ", the latest observed Consent Mode update shows " + list(upd) + " as granted.", "update");
       const grants = row.hits?.some((h) => /^G1(?:1[01-]|[01-]1)$/.test(h?.gcs));
       if (grants) note(when + ", an attempted Google request signaled granted storage (gcs). Check the order of consent updates and requests.", "update");
-      if (key === "reject" && !storage.length && !upd.length && !grants)
-        add("info", "No recognized storage or granted update was observed after rejection.", key);
+      if (action === "reject" && !storage.length && !upd.length && !grants)
+        add("info", prefix + "No recognized storage or granted update was observed after rejection.", key);
     }
     if (Number(data.skipped) > 0)
       add("info", data.skipped + " request(s) were skipped: POST requests, beacons, other-origin data calls and failed assets are not replayed, so some trackers can be missed.");
@@ -826,10 +847,10 @@
     const card = el("article", { class: "scenario" + (r.observed ? "" : " incomplete"), "data-scenario": r.scenario });
     card.append(
       el("header", null, el("h4", null, title), el("span", { class: "pill" }, r.observed ? "Observed" : "Incomplete")),
-      el("p", { class: "hint" }, r.observed ? sub : "Desktop · action unconfirmed"),
+      el("p", { class: "hint" }, r.observed ? sub : (r.scenario.startsWith("mobile") ? "Phone" : "Desktop") + " · action unconfirmed"),
     );
     if (!r.observed) {
-      card.append(el("p", null, r.scenario === "withdraw" ? "No recognized button reopened and withdrew consent." : "No recognized consent button was found or clicked, so nothing was recorded."));
+      card.append(el("p", null, r.scenario.endsWith("partial") ? "No confirmed split between analytics and other optional purposes." : r.scenario.endsWith("withdraw") ? "No recognized button reopened and withdrew consent." : "No recognized consent button was found or clicked, so nothing was recorded."));
       return card;
     }
     const google = r.google || {};
@@ -843,7 +864,7 @@
         el("table", null,
           el("thead", null, el("tr", null, el("th", { scope: "col" }, "Google"), el("th", { scope: "col" }, "Default"), el("th", { scope: "col" }, "Update"))),
           el("tbody", null, rows))),
-      hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => [h.gcs && "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")", h.gcd && "gcd=" + h.gcd].filter(Boolean).join(", ")).join(" · ")) : null,
+      hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => [h.gcs && "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")", h.gcd && "gcd=" + h.gcd].filter(Boolean).join(", ")).join(" · ")) : "",
     );
     return card;
   }
@@ -870,7 +891,7 @@
     return {
       origin: "https://foldpress.example",
       results: Object.keys(SCENARIOS).map((scenario) => {
-        const accepted = scenario === "accept";
+        const accepted = scenario.endsWith("accept") || scenario.endsWith("partial");
         const update = accepted ? { ...denied, analytics_storage: "granted" } : denied;
         const choice = !["initial", "mobile"].includes(scenario);
         const request = accepted || scenario === "initial";
@@ -918,6 +939,8 @@
 
   // ---------- form ----------
   function busy(on) {
+    $("scan-region").disabled = on;
+    $("scan-gpc").disabled = on;
     $("scan-url").readOnly = on;
     $("scan-approved").disabled = on;
     $("scan-start").disabled = on;
@@ -936,6 +959,8 @@
     $("scan-url").setAttribute("aria-invalid", String(!url));
     if (!url) return status("Enter a public HTTPS address, such as https://www.example.com/.");
     if (!$("scan-approved").checked) return status("Confirm that you operate this site or have written approval to scan it.");
+    const region = $("scan-region").value;
+    const gpc = $("scan-gpc").checked;
     controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), 180000);
@@ -956,12 +981,12 @@
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token }),
+        body: JSON.stringify({ url, approved: true, token, region, gpc, journey: true }),
         signal,
       });
       const data = await res.json().catch(() => null);
       signal.throwIfAborted();
-      if (!res.ok || !valid(data, url)) {
+      if (!res.ok || !valid(data, url, { ...profiles[region], gpc })) {
         if (res.ok) throw Error("The scanner returned an incomplete report. Retry or use local evidence below.");
         const code = typeof data?.error === "string" ? data.error.slice(0, 200) : "";
         throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));

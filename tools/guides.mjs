@@ -1,6 +1,7 @@
 import {markets,translations} from "../dist/index.js";
 import {mkdirSync,readFileSync,readdirSync,writeFileSync} from "node:fs";
-const root="https://l92-labs.github.io/consentui/";
+const root="https://consentui-beta.loiu92.workers.dev/docs/";
+const checkerUrl="https://consentui-beta.loiu92.workers.dev/checker/";
 const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const a=(url,label)=>'<a href="'+esc(url)+'">'+esc(label)+'</a>';
 const compare=[
@@ -92,5 +93,5 @@ ${body.replace(/[ \t]+$/gm, "")}
  }
  page("compare/","Selection guide","Compare open-source consent tools","Choose a project to compare its configuration model and plan an implementation trial.",'<div class="links">'+compare.map(([slug,name])=>a(slug+".html","ConsentUI vs "+name)).join("")+"</div>");
  for(const dir of ["markets","trackers","cookies","compare"])for(const file of readdirSync("docs/"+dir))if(file.endsWith(".html")&&!generated.has(dir+"/"+file))throw Error("Remove obsolete generated page "+dir+"/"+file);
- emit("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+paths.map(p=>"  <url><loc>"+root+p+"</loc></url>").join("\n")+"\n</urlset>\n");
+ emit("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+paths.map(p=>"  <url><loc>"+(p==="checker.html"?checkerUrl:root+p)+"</loc></url>").join("\n")+"\n</urlset>\n");
 }

@@ -1,3 +1,4 @@
+import { profileHeaders } from "../docs/check-profiles.js";
 import { launch } from "@cloudflare/playwright";
 import { checker } from "./check-api.mjs";
 export function checkWorker(req, env) {
@@ -8,7 +9,6 @@ export function checkWorker(req, env) {
   )
     return new Response(null, { status: 404 });
   return checker(req, env, {
-    origins: ["https://l92-labs.github.io"],
     dashboard: env.PUBLIC_URL,
     async reserve() {
       if (
@@ -31,11 +31,11 @@ export function checkWorker(req, env) {
       launch(env.BROWSER, {
         guardrails: { allowedDomains: ["unused.invalid"] },
       }),
-    read: (url, signal) =>
+    read: (url, signal, profile) =>
       fetch(url, {
         redirect: "manual",
         signal,
-        headers: { accept: "*/*", "user-agent": "ConsentUI/1.9 browser check" },
+        headers: { ...profileHeaders(profile), accept: "*/*", "user-agent": "ConsentUI/1.9 browser check" },
       }),
   });
 }

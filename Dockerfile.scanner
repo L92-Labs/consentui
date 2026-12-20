@@ -7,7 +7,7 @@ RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund && \
     rm -rf /var/lib/apt/lists/* /root/.npm
 COPY public/index.js public/signals.js public/catalog19.js ./public/
 COPY docs ./docs/
-COPY server/check-api.mjs server/check-browser.mjs server/check-node.mjs ./server/
+COPY server/check-partial.mjs server/check-api.mjs server/check-browser.mjs server/check-node.mjs ./server/
 USER node
 EXPOSE 8080
 CMD ["node","server/check-node.mjs"]

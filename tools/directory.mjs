@@ -79,7 +79,7 @@ const entries = [...vendors]
   });
 if (new Set(entries.map((e) => e.slug)).size !== entries.length)
   throw Error("Duplicate detector");
-const base = "https://l92-labs.github.io/consentui/detectors.html";
+const base = "https://consentui-beta.loiu92.workers.dev/docs/detectors.html";
 const head = read("docs/product.html")
   .split("    <main")[0]
   .replace(

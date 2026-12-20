@@ -4,14 +4,38 @@
 // #scan-handoff click, showing the root and moving focus.
 (() => {
   const SVG = "http://www.w3.org/2000/svg";
-  const ORDER = ["initial", "reject", "accept", "withdraw", "mobile"];
+  const ORDER = ["initial", "reject", "accept", "withdraw", "partial", "mobile", "mobile-reject", "mobile-accept", "mobile-withdraw", "mobile-partial"];
   const NAMES = {
     initial: ["Before any choice", "Desktop, first load"],
     reject: ["After reject", "Desktop, reject clicked"],
     accept: ["After accept", "Desktop, accept clicked"],
     withdraw: ["After withdrawal", "Desktop, reopened and rejected after accepting"],
+    partial: ["After analytics only", "Desktop, analytics accepted, other purposes refused"],
     mobile: ["Phone, first load", "390 × 844, before any choice"],
+    "mobile-reject": ["Phone, after reject", "390 × 844, reject tapped"],
+    "mobile-accept": ["Phone, after accept", "390 × 844, accept tapped"],
+    "mobile-withdraw": ["Phone, after withdrawal", "390 × 844, reopened and rejected after accepting"],
+    "mobile-partial": ["Phone, analytics only", "390 × 844, analytics accepted, other purposes refused"],
   };
+  const SIGNALS = ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"];
+  // Phone journeys compare with the phone first load; withdrawal with acceptance on the same device.
+  const isPhone = (scn) => scn === "mobile" || String(scn).startsWith("mobile-");
+  const step = (scn) => (isPhone(scn) ? String(scn).slice(7) || "initial" : scn);
+  const baseKey = (scn) => {
+    const s = step(scn);
+    if (!["reject", "accept", "withdraw", "partial"].includes(s)) return null;
+    return isPhone(scn) ? (s === "withdraw" ? "mobile-accept" : "mobile") : s === "withdraw" ? "accept" : "initial";
+  };
+  const isEarly = (scn) => scn === "initial" || scn === "mobile";
+  const signal = (r, k) => r?.google?.update?.[k] || r?.google?.default?.[k] || "not set";
+  // Partial choice = analytics only. Anything else granted or stored is outside the visitor's choice.
+  function outsidePartial(row, vendorPurpose) {
+    const signals = SIGNALS.filter((k) => k !== "analytics_storage" && signal(row, k) === "granted");
+    const storage = strings(row?.storage).filter((name) => !["analytics", "necessary"].includes(vendorPurpose[name]));
+    if (row?.hits?.some((hit) => /^G11[01-]$/.test(hit?.gcs)) && !signals.includes("ad_storage"))
+      signals.push("ad_storage (gcs)");
+    return { signals, storage };
+  }
   const PURPOSE = { analytics: "Analytics", marketing: "Marketing", replay: "Session replay", review: "Manual review", necessary: "Necessary" };
   const LEVEL = { pass: "OK", incomplete: "Incomplete", review: "Review", info: "Note" };
   let uid = 0;
@@ -36,8 +60,9 @@
   const strings = (a) => (Array.isArray(a) ? a.filter((v) => typeof v === "string").slice(0, 100) : []);
   const list = (a) => (a.length ? a.join(", ") : "none");
 
-  function fixFor(rec, by) {
+  function fixFor(rec, by, vendorPurpose) {
     const scn = rec.scenario;
+    const name = (NAMES[scn] || [scn])[0];
     const DEFAULT = [
       "<script>",
       "  window.dataLayer = window.dataLayer || [];",
@@ -61,13 +86,30 @@
       };
     if (rec.kind === "storage") {
       const vendors = list(strings(by[scn]?.storage));
-      const early = scn === "initial" || scn === "mobile";
+      const early = isEarly(scn);
       return {
         title: early ? "Review when " + vendors + " starts" : "Check what " + vendors + " keeps",
         steps: early
           ? ["Identify the script that writes this storage and confirm its purpose.", "For optional storage, wait for consent to that purpose before starting the script."]
           : ["Stop optional collection and use the service’s opt-out API.", "Check the exact cookies and local storage keys the service owns. Remove optional data using the original scope."],
-        pass: "Recheck “" + NAMES[scn][0] + "” in a fresh browser and verify the optional storage is absent.",
+        pass: "Recheck “" + name + "” in a fresh browser and verify the optional storage is absent.",
+      };
+    }
+    if (rec.kind === "partial") {
+      const out = outsidePartial(by[scn], vendorPurpose);
+      const extra = [
+        out.signals.length && "granted " + list(out.signals),
+        out.storage.length && "storage from " + list(out.storage),
+      ].filter(Boolean);
+      return {
+        title: "Limit an analytics-only choice to analytics",
+        steps: [
+          extra.length ? "Outside the analytics choice: " + extra.join("; ") + "." : "Compare the granted signals and storage with the analytics-only choice.",
+          "Start marketing, advertising and session replay tags only after the visitor accepts that purpose.",
+          "Send an update that grants analytics_storage and keeps the three ad signals denied.",
+        ],
+        snippet: "gtag('consent', 'update', {\n  analytics_storage: 'granted',\n  ad_storage: 'denied',\n  ad_user_data: 'denied',\n  ad_personalization: 'denied'\n});",
+        pass: "Recheck “" + name + "” in a fresh browser: only analytics_storage is granted and only analytics or necessary storage appears.",
       };
     }
     if (rec.kind === "update")
@@ -98,9 +140,10 @@
     return g.update?.analytics_storage || g.default?.analytics_storage || "not set";
   }
 
-  function comparison(row, by) {
-    const baseline = row.scenario === "withdraw" ? by.accept : by.initial;
-    if (!row.observed || !baseline?.observed || !["accept", "reject", "withdraw"].includes(row.scenario)) return null;
+  function comparison(row, by, vendorPurpose) {
+    const key = baseKey(row.scenario);
+    const baseline = key && by[key];
+    if (!row.observed || !baseline?.observed) return null;
     const changes = [];
     for (const [field, label] of [["storage", "Storage matches"], ["requests", "Request attempts"]]) {
       const from = new Set(baseline[field]);
@@ -114,16 +157,40 @@
         if (both.length) changes.push("Storage matched at both checks: " + list(both));
       }
     }
-    const signal = (r, k) => r.google?.update?.[k] || r.google?.default?.[k] || "not set";
-    for (const key of ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"]) {
-      const from = signal(baseline, key), to = signal(row, key);
-      if (from !== to) changes.push(key + ": " + from + " → " + to);
+    for (const k of SIGNALS) {
+      const from = signal(baseline, k), to = signal(row, k);
+      if (from !== to) changes.push(k + ": " + from + " → " + to);
+    }
+    const s = step(row.scenario);
+    const device = isPhone(row.scenario) ? "Phone: " : "";
+    const heading = device + (s === "withdraw" ? "Accepted → withdrawn" : s === "reject" ? "First visit → rejected" :
+      s === "partial" ? "First visit → analytics only" : "First visit → accepted");
+    let outside = null;
+    if (s === "partial") {
+      const out = outsidePartial(row, vendorPurpose);
+      const lines = [
+        ...out.signals.map((k) => k + " granted without that purpose"),
+        ...out.storage.map((name) => name + " storage (" + (PURPOSE[vendorPurpose[name]] || "purpose unknown").toLowerCase() + ")"),
+      ];
+      outside = el("div", { class: "cr-outside" + (lines.length ? " is-review" : "") },
+        el("strong", null, lines.length ? "Outside the analytics-only choice" : "No extra grants or storage matched"),
+        lines.length ? el("ul", null, lines.map((line) => el("li", null, line))) :
+          el("p", null, "Confirm that the intended analytics service received the choice."));
     }
     return el("div", { class: "cr-changes" },
-      el("strong", null, row.scenario === "withdraw" ? "Accepted → withdrawn" :
-        row.scenario === "reject" ? "First visit → rejected" : "First visit → accepted"),
+      el("strong", null, heading),
       changes.length ? el("ul", null, changes.map((line) => el("li", null, line))) :
-        el("p", null, "No change in matched services or consent signals was visible in these snapshots."));
+        el("p", null, "No change in matched services or consent signals was visible in these snapshots."),
+      outside);
+  }
+
+  // Browser settings the scanner applied. Never a claim about IP location.
+  function profileOf(data) {
+    const p = data.profile;
+    if (!p || typeof p !== "object") return null;
+    const str = (v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : null);
+    const out = { label: str(p.label), locale: str(p.locale), timezoneId: str(p.timezoneId), gpc: typeof p.gpc === "boolean" ? p.gpc : null };
+    return out.label || out.locale || out.timezoneId || out.gpc != null ? out : null;
   }
 
   function illustration() {
@@ -186,6 +253,9 @@
     const ordered = [...ORDER.filter((k) => by[k]).map((k) => by[k]), ...results.filter((r) => !ORDER.includes(r.scenario))];
     const vendors = (Array.isArray(data.suggestions?.vendors) ? data.suggestions.vendors : []).filter((v) => v && typeof v.name === "string");
     const cookies = (Array.isArray(data.suggestions?.cookies) ? data.suggestions.cookies : []).filter((c) => c && typeof c.name === "string");
+    const vendorPurpose = Object.fromEntries(vendors.map((v) => [v.name, v.purpose]));
+    const profile = profileOf(data);
+    const has = (k) => Boolean(by[k]);
     const rowState = (row) => {
       if (!row.observed) return ["incomplete", "Incomplete"];
       return recs.some((r) => r.scenario === row.scenario && r.level === "review")
@@ -219,7 +289,16 @@
           sample ? [el("span", { class: "cr-tag cr-tag-sample" }, "Synthetic sample"), el("span", null, host)] : el("span", { class: "cr-tag" }, "Hosted scan"),
           el("span", null, results.length + " scenarios"),
           el("span", null, vendors.length + (vendors.length === 1 ? " service recognized" : " services recognized")),
+          profile && el("span", { class: "cr-tag cr-tag-profile" }, "Browser profile: " + (profile.label || profile.locale || profile.timezoneId || "custom")),
         ),
+        profile && el(
+          "dl",
+          { class: "cr-profile", "aria-label": "Simulated browser profile" },
+          [["Profile", profile.label], ["Language", profile.locale], ["Time zone", profile.timezoneId], ["Global Privacy Control", profile.gpc == null ? null : profile.gpc ? "Sent" : "Not sent"]]
+            .filter(([, v]) => v)
+            .map(([k, v]) => el("div", null, el("dt", null, k), el("dd", null, v))),
+        ),
+        profile && el("p", { class: "cr-profilenote" }, "Simulated in the browser: language, time zone and the GPC signal. Scan traffic does not come from that region, so notices chosen by IP geolocation may differ."),
       ),
     );
     // ---------- verdict ----------
@@ -248,7 +327,7 @@
     let n = 0;
     const findingItems = recs.map((r) => {
       const scn = r.scenario;
-      const fix = r.level === "review" || r.level === "incomplete" ? fixFor(r, by) : null;
+      const fix = r.level === "review" || r.level === "incomplete" ? fixFor(r, by, vendorPurpose) : null;
       const label = r.level === "review" ? "F" + ++n : null;
       if (fix) fixes.push({ ...fix, label, level: r.level, scn, fid: id + "-fix-" + fixes.length });
       const actions = [];
@@ -279,8 +358,18 @@
     const rows = el("div", { class: "cr-rows", role: "tablist", "aria-label": "Scenarios", "aria-orientation": "vertical" });
     const panels = el("div", { class: "scenarios cr-panels", id: "scan-scenarios" });
     const tabs = [];
-    ordered.forEach((r, i) => {
+    const groups = [
+      ["desktop", "Desktop", "", ordered.filter((r) => !isPhone(r.scenario))],
+      ["phone", "Phone", "390 × 844", ordered.filter((r) => isPhone(r.scenario))],
+    ].filter((g) => g[3].length);
+    const tabOrder = groups.flatMap((g) => g[3]);
+    tabOrder.forEach((r, i) => {
       const [title] = NAMES[r.scenario] || [r.scenario];
+      const group = groups.find((g) => g[3].includes(r));
+      if (groups.length > 1 && group[3][0] === r) {
+        rows.append(el("div", { class: "cr-mgroup", "aria-hidden": "true" }, el("span", null, group[1]), el("span", { class: "cr-mgroupsub" }, (group[2] ? group[2] + " · " : "") + group[3].length + (group[3].length === 1 ? " check" : " checks"))));
+      }
+      const deviceName = groups.length > 1 && !/^Phone\b/.test(title) ? el("span", { class: "cr-sr" }, group[1] + ", ") : null;
       const [state, stateLabel] = rowState(r);
       const tid = id + "-tab-" + i;
       const pid = id + "-panel-" + i;
@@ -288,7 +377,7 @@
       const tab = el(
         "button",
         { type: "button", role: "tab", id: tid, class: "cr-mrow", "aria-controls": pid, "aria-selected": "false", tabindex: "-1", "data-key": r.scenario },
-        el("span", { class: "cr-mname" }, title),
+        el("span", { class: "cr-mname" }, deviceName, title),
         el("span", { class: "cr-mcell" }, el("span", { class: "cr-mlabel" }, "analytics_storage "), el("span", { class: a === "granted" ? "v-granted" : a === "denied" ? "v-denied" : "v-none" }, a)),
         el("span", { class: "cr-mcell" }, el("span", { class: "cr-mlabel" }, "Storage "), r.observed ? list(strings(r.storage)) : "—"),
         el("span", { class: "cr-state is-" + state }, stateLabel),
@@ -297,8 +386,9 @@
       tabs.push(tab);
       rows.append(tab);
       const card = typeof scenario === "function" ? scenario(r) : el("article", { class: "scenario", "data-scenario": r.scenario }, title);
-      const diff = comparison(r, by);
-      if (diff) card.querySelector(".hint").after(diff);
+      const diff = comparison(r, by, vendorPurpose);
+      const hint = diff && card.querySelector(".hint");
+      if (diff) hint ? hint.after(diff) : card.append(diff);
       const shotKey = r.scenario === "initial" ? "desktop" : r.scenario === "mobile" ? "mobile" : null;
       const panel = el("div", { role: "tabpanel", id: pid, class: "cr-panel", "aria-labelledby": tid, tabindex: "0", hidden: true }, card);
       if (shotKey && shotSrc(shotKey)) panel.append(shotFigure(shotKey, "cr-pshot"));
@@ -326,11 +416,19 @@
         }
       });
     };
+    const phoneJourney = ["mobile-reject", "mobile-accept", "mobile-withdraw", "mobile-partial"].some(has);
+    const partialRun = has("partial") || has("mobile-partial");
+    const sub = [
+      "Each choice is compared with the first visit on the same device. Withdrawal is compared with acceptance.",
+      partialRun && "Check that the analytics-only choice leaves ad signals denied.",
+      "Each choice runs in a separate visit, so content can vary.",
+      has("mobile") && !phoneJourney && "The phone check covers the first visit only.",
+    ].filter(Boolean).join(" ");
     const matrix = el(
       "section",
       { class: "cr-sec", "aria-labelledby": id + "-h-scn" },
       el("h4", { id: id + "-h-scn" }, "Before and after consent"),
-      el("p", { class: "cr-sub" }, "Compare rejection and acceptance with the first visit. Withdrawal is compared with acceptance. Acceptance runs in a separate visit, so content can vary. The phone check covers the first visit only."),
+      el("p", { class: "cr-sub" }, sub),
       el("div", { class: "cr-matrix" }, el("div", { class: "cr-mtable" }, el("div", { class: "cr-mhead", "aria-hidden": "true" }, el("span", null, "Visitor action"), el("span", null, "analytics_storage"), el("span", null, "Storage"), el("span", null, "Result")), rows), panels),
     );
 
@@ -430,17 +528,26 @@
       ),
     );
 
+    const untested = [
+      !partialRun && "partial choices",
+      "a return visit",
+      !(has("withdraw") && (has("mobile-withdraw") || !has("mobile"))) && "withdrawal",
+    ].filter(Boolean);
     const manual = el("section", { class: "cr-sec cr-manual" },
       el("h4", null, "What to verify by hand"),
       el("p", null, "This scan supports a CMP compliance review. It cannot certify legal compliance."),
       el("ul", null,
         el("li", null, "Compare the purposes and vendors shown in your notice with the services you actually use."),
-        el("li", null, "Test partial choices, a return visit and withdrawal on mobile and desktop in each market you serve."),
+        el("li", null, "Test " + (untested.length > 1 ? untested.slice(0, -1).join(", ") + " and " + untested.at(-1) : untested[0]) + " on mobile and desktop in each market you serve."),
+        partialRun && el("li", null, "This scan tried analytics only. Test other combinations, such as marketing without analytics, in your notice."),
+        el("li", null, profile
+          ? "The browser profile sets language, time zone and GPC only. Check notices that depend on IP location from a network in each market."
+          : "This scan used default browser settings. Check language, GPC and IP-based notices from each market."),
         el("li", null, "Verify saved consent records and downstream behavior, including server-side tags and requests skipped by this scan.")));
     const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, head, verdict, matrix, findings, fixSec, !sample && shotSec, manual, sugSec, zoom.node);
     root.replaceChildren(wrap);
-    if (ordered.length) {
-      const first = ordered.find((r) => rowState(r)[0] === "review") || ordered[0];
+    if (tabOrder.length) {
+      const first = tabOrder.find((r) => rowState(r)[0] === "review") || tabOrder[0];
       select(first.scenario);
     }
   }

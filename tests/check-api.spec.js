@@ -112,3 +112,22 @@ test("independent scanner serves the local checker with no cloud binding", async
     srv.close();
   }
 });
+
+test("invalid profile values are refused before reserving a browser", async () => {
+  let reserved = false;
+  for (const props of [{region: "constructor"}, {region: []}, {region: "not-a-market"}, {gpc: "false"}, {journey: 1}]) {
+    const res = await checker(post({...valid, ...props}), {}, {reserve() { reserved = true; return false; }});
+    expect(res.status).toBe(400);
+  }
+  expect(reserved).toBe(false);
+});
+
+test("regional profiles use supported locales and explicit GPC headers", async () => {
+  const { profiles, profileHeaders } = await import("../docs/check-profiles.js");
+  for (const profile of Object.values(profiles)) {
+    expect(new Intl.DateTimeFormat(profile.locale, { timeZone: profile.timezoneId }).format(0)).toBeTruthy();
+    expect(profileHeaders(profile)["accept-language"]).toContain(profile.locale);
+    expect(profileHeaders(profile)["sec-gpc"]).toBeUndefined();
+    expect(profileHeaders({...profile, gpc: true})["sec-gpc"]).toBe("1");
+  }
+});
