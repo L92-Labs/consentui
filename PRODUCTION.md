@@ -1,5 +1,8 @@
 # Release readiness
 
+For optional [AI guidance](AI.md), apply [assistant.sql](server/assistant.sql) to D1 after agency19.sql before deploying. Without credentials, guidance stays disabled.
+
+
 Use Node 24, npm and tar from the repository root. Run `npm ci` once on a clean checkout. The release checks below use local files and loopback only. Only the deployment probe contacts a configured service.
 
 ## Gate a candidate

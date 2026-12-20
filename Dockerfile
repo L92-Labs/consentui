@@ -2,12 +2,14 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY server/auth.mjs server/auth.mjs
+COPY server/auth.mjs server/tracker-domain.mjs server/
+RUN ./node_modules/.bin/esbuild server/tracker-domain.mjs --bundle --platform=node --format=esm --outfile=tracker-domain.mjs
 RUN ./node_modules/.bin/esbuild server/auth.mjs --bundle --platform=node --format=esm --outfile=auth.mjs
 
 FROM node:24-alpine
 WORKDIR /app
 COPY server server
+COPY --from=build /app/tracker-domain.mjs server/tracker-domain.mjs
 COPY --from=build /app/auth.mjs server/auth.mjs
 COPY public public
 COPY docs docs

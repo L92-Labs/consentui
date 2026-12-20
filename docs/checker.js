@@ -704,6 +704,27 @@ import { profiles } from "./check-profiles.js";
     return null;
   }
 
+  // Optional AI guidance: only fixed provider names, scenario IDs and tip codes are accepted.
+  const AI_PROVIDERS = ["L92 Labs AI Smart Router","Anthropic","OpenAI","OpenRouter"];
+  const AI_TIPS = ["verify-storage", "check-google", "verify-controls", "inspect-requests", "test-withdrawal"];
+  function aiView(requested, cfg, data) {
+    if (!requested) return null;
+    const off = (provider) => ({ provider, status: "unavailable", actions: [], tips: [] });
+    if (!cfg?.ai) return off("");
+    const ai = data?.ai;
+    if (!ai || typeof ai !== "object" || ai.provider !== cfg.ai.provider || !["assisted", "unavailable", "unused"].includes(ai.status))
+      return off(cfg.ai.provider);
+    const ids = new Set((data.results || []).map((r) => r?.scenario));
+    const pick = (list, ok) => [...new Set((Array.isArray(list) ? list : []).filter((v) => typeof v === "string" && ok(v)))].slice(0, 8);
+    const assisted = ai.status === "assisted";
+    return {
+      provider: cfg.ai.provider,
+      status: ai.status,
+      actions: assisted ? pick(ai.actions, (v) => ids.has(v)) : [],
+      tips: assisted ? pick(ai.tips, (v) => AI_TIPS.includes(v)) : [],
+    };
+  }
+
   async function loadConfig(signal) {
     if (config) return config;
     const res = await fetch(api + "/api/check", { credentials: "omit", cache: "no-store", signal });
@@ -713,6 +734,9 @@ import { profiles } from "./check-profiles.js";
       runners: Array.isArray(data.runners) ? data.runners : [],
       siteKey: typeof data.siteKey === "string" && data.siteKey ? data.siteKey : null,
       dashboard: typeof data.dashboard === "string" ? trusted(data.dashboard) : null,
+      ai: data.ai && typeof data.ai === "object" && data.ai.available === true && AI_PROVIDERS.includes(data.ai.provider)
+        ? { provider: data.ai.provider }
+        : null,
     };
     return config;
   }
@@ -931,12 +955,12 @@ import { profiles } from "./check-profiles.js";
       },
     };
   }
-  function render(data, sample = false) {
+  function render(data, sample = false, ai = null) {
     data = distinguishStorage(data);
     const root = $("scan-results");
     root.dataset.report = sample ? "sample" : "live";
     window.renderCheckerReport({
-      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard,
+      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard, ai: sample ? null : ai,
     });
     scan = sample ? null : data;
     root.hidden = false;
@@ -1024,6 +1048,7 @@ import { profiles } from "./check-profiles.js";
     $("scan-region").disabled = on;
     $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
+    $("scan-ai").disabled = on;
     $("scan-url").readOnly = on;
     $("scan-approved").disabled = on;
     $("scan-start").disabled = on;
@@ -1045,6 +1070,7 @@ import { profiles } from "./check-profiles.js";
     const region = $("scan-region").value;
     const runner = $("scan-runner").value || undefined;
     const gpc = $("scan-gpc").checked;
+    const wantAi = $("scan-ai").checked;
     controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), 180000);
@@ -1066,7 +1092,7 @@ import { profiles } from "./check-profiles.js";
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(wantAi && cfg.ai ? { ai: true } : {}) }),
         signal,
       });
       const data = await res.json().catch(() => null);
@@ -1076,9 +1102,11 @@ import { profiles } from "./check-profiles.js";
         const code = typeof data?.error === "string" ? data.error.slice(0, 200) : "";
         throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));
       }
-      render(data);
+      const ai = aiView(wantAi, cfg, data);
+      render(data, false, ai);
       const done = data.results.filter((r) => r.observed).length;
-      status("Scan finished: " + done + " of " + data.results.length + " scenarios observed.");
+      status("Scan finished: " + done + " of " + data.results.length + " scenarios observed." +
+        (ai && ai.status !== "assisted" ? " AI guidance was unavailable, so only the standard checks ran." : ""));
     } catch (err) {
       if (signal.aborted) err = signal.reason;
       status(

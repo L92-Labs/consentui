@@ -28,6 +28,8 @@ export default {
     )
       return new Response(null, { status: 429 });
     const path = new URL(req.url).pathname;
+    if (["consentui-alpha","consentui-beta"].some(name=>env.PUBLIC_URL==="https://"+name+".loiu92.workers.dev"))
+      env={...env,AI_PROVIDER:"l92"};
     if (path === "/api/check" || path === "/api/check/challenge") return checkWorker(req,env);
     if (
       req.method === "GET" &&

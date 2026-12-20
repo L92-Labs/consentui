@@ -5,6 +5,7 @@
   "workers_dev": true,
   "vars": {
     "PUBLIC_URL": "https://consentui-alpha.loiu92.workers.dev",
+    "AI_PROVIDER": "l92",
     "PUBLIC_SIGNUP": "true"
   },
   "browser": {

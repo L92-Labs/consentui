@@ -1,4 +1,6 @@
 import { profiles } from "../docs/check-profiles.js";
+import { createClient } from "./smart-router.mjs";
+import { guidance } from "./check-guidance.mjs";
 import { inspectSite, target } from "./check-browser.mjs";
 
 export async function checker(req, env, adapter) {
@@ -49,9 +51,10 @@ export async function checker(req, env, adapter) {
         "access-control-allow-headers": "Content-Type",
       },
     });
+  const provider = env.DB && createClient(env)?.provider;
   const runners = ["eu", "asia", "us"].filter(id => adapter.runners?.[id]);
   if (req.method === "GET")
-    return reply({ siteKey, dashboard: adapter.dashboard || null, ...(runners.length ? { runners } : {}) });
+    return reply({ ...(provider ? {ai:{available:true,provider}} : {}), siteKey, dashboard: adapter.dashboard || null, ...(runners.length ? { runners } : {}) });
   if (req.method !== "POST") return fail("POST required.", 405);
   if (
     !origin ||
@@ -74,6 +77,7 @@ export async function checker(req, env, adapter) {
       raw += decoder.decode(value, { stream: true });
     }
     data = JSON.parse(raw + decoder.decode());
+    if (data.ai !== undefined && typeof data.ai !== "boolean") return fail("Invalid AI option.",400);
     if (data.runner !== undefined && !runners.includes(data.runner))
       return fail("Choose an available network runner.", 400);
     if ((data.journey !== undefined && typeof data.journey !== "boolean") ||
@@ -125,13 +129,14 @@ export async function checker(req, env, adapter) {
     return fail("Scanner unavailable. Try again later.", 503);
   }
   const controller = new AbortController();
-  let timer;
+  const controls = data.ai && provider ? [] : null;
+  let timer, released = false;
   try {
     const report = await Promise.race([
       data.runner ? adapter.runners[data.runner]({
         url: url.href, journey: data.journey === true, profile,
       }, controller.signal) : inspectSite(url, {
-        ...adapter,
+        ...adapter, controlSummary: controls,
         journey: data.journey === true,
         profile,
         signal: controller.signal,
@@ -144,6 +149,10 @@ export async function checker(req, env, adapter) {
       }),
     ]);
     if (profile) report.profile = profile;
+    clearTimeout(timer);
+    adapter.release?.();
+    released=true;
+    if(controls) report.ai=await guidance(env,report,controls);
     return reply(report);
   } catch (error) {
     console.warn(
@@ -160,6 +169,6 @@ export async function checker(req, env, adapter) {
   } finally {
     clearTimeout(timer);
     controller.abort();
-    adapter.release?.();
+    if(!released) adapter.release?.();
   }
 }

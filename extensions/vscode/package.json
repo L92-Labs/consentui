@@ -2,7 +2,7 @@
   "name": "consentui-vscode",
   "displayName": "ConsentUI",
   "description": "Insert ConsentUI install snippets and review consent gating in the open file. Offline; never publishes.",
-  "version": "2.0.0-alpha.3",
+  "version": "2.0.0-alpha.4",
   "publisher": "l92-labs",
   "license": "MIT",
   "private": true,

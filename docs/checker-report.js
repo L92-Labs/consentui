@@ -484,7 +484,54 @@
     };
   }
 
-  function render({ root, data, recs, dashboard, sample, scenario }) {
+  // Fixed local guidance for AI tip codes. Model output is never rendered as text.
+  const AI_TIPS = {
+    "verify-storage": ["Verify storage before consent", "Clear site data, reload without choosing and check DevTools › Application. No analytics or replay cookies or storage keys should appear until a visitor accepts."],
+    "check-google": ["Check Google Consent Mode", "Confirm the consent default runs before any Google tag, sets analytics_storage, ad_storage, ad_user_data and ad_personalization to denied, and that the update after a choice matches it."],
+    "verify-controls": ["Verify the banner controls", "Make reject as easy as accept: on the same layer, with comparable size, contrast and wording, and no optional purpose ticked in advance."],
+    "inspect-requests": ["Inspect network requests", "In DevTools › Network, filter for the services listed here. No collection requests should be sent before a choice or after rejection."],
+    "test-withdrawal": ["Test withdrawal", "Accept, reopen the notice from its persistent link, withdraw, and confirm that trackers stop and their storage is removed on both desktop and phone."],
+  };
+  const AI_PROVIDERS = ["L92 Labs AI Smart Router","Anthropic","OpenAI","OpenRouter"];
+
+  function aiSection(id, ai, by, select) {
+    if (!ai || typeof ai !== "object") return null;
+    const status = ["assisted", "unavailable", "unused"].includes(ai.status) ? ai.status : "unavailable";
+    const provider = AI_PROVIDERS.includes(ai.provider) ? ai.provider : "";
+    const tips = status === "assisted" && Array.isArray(ai.tips) ? [...new Set(ai.tips)].filter((t) => AI_TIPS[t]) : [];
+    const actions = status === "assisted" && Array.isArray(ai.actions) ? [...new Set(ai.actions)].filter((k) => typeof k === "string" && by[k]) : [];
+    const hid = id + "-h-ai";
+    const head = el("div", { class: "cr-aihead" },
+      el("h4", { id: hid }, "AI guidance"),
+      el("span", { class: "cr-tag cr-tag-ai" }, "Optional · advisory"));
+    const body = [];
+    if (status === "assisted" && provider) {
+      body.push(el("p", { class: "cr-sub", id: "scan-ai-attribution" },
+        "Suggested by " + provider + ", the operator's AI service, from fixed labels describing the banner controls and scenario counts. " +
+        "It did not see the address, screenshots or page text. Review each step yourself: this guidance does not change the score or the findings above."));
+      if (tips.length)
+        body.push(el("ol", { class: "cr-aitips", id: "scan-ai-tips" }, tips.map((t) =>
+          el("li", { "data-tip": t }, el("b", null, AI_TIPS[t][0]), el("span", null, AI_TIPS[t][1])))));
+      if (actions.length) {
+        body.push(el("div", { class: "cr-aiacts" },
+          el("span", { class: "cr-aiactl", id: id + "-ai-acts" }, "Scenarios to re-check"),
+          el("div", { class: "cr-row", role: "group", "aria-labelledby": id + "-ai-acts" }, actions.map((key) => {
+            const b = el("button", { type: "button", class: "cr-btn", "data-scenario": key }, (NAMES[key] || [key])[0]);
+            b.addEventListener("click", () => select(key, true));
+            return b;
+          }))));
+      }
+      if (!tips.length && !actions.length) body.push(el("p", { class: "cr-aiempty" }, "The provider returned no additional guidance for this scan."));
+    } else {
+      body.push(el("p", { class: "cr-aiempty", id: "scan-ai-unavailable" },
+        status === "unused"
+          ? "AI guidance was requested but not used for this scan. The standard checks above ran as usual."
+          : "AI guidance was requested but is unavailable on this scanner. The standard checks above ran as usual."));
+    }
+    return el("section", { class: "cr-sec cr-ai", id: "scan-ai-guidance", "data-status": status, "aria-labelledby": hid }, head, body);
+  }
+
+  function render({ root, data, recs, dashboard, sample, scenario, ai }) {
     if (!root || !data) return;
     const id = "cr" + ++uid;
     recs = Array.isArray(recs) ? recs.filter((r) => r && typeof r.text === "string") : [];
@@ -897,7 +944,8 @@
           ? "The browser profile sets language, time zone and GPC only. Check notices that depend on IP location from a network in each market."
           : "This scan used default browser settings. Check language, GPC and IP-based notices from each market."),
         el("li", null, "Verify saved consent records and downstream behavior, including server-side tags and requests skipped by this scan.")));
-    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, head, verdict, scoreSec, matrix, findings, fixSec, !sample && shotSec, manual, sugSec, zoom.node);
+    const aiSec = sample ? null : aiSection(id, ai, by, (key, scroll) => select(key, scroll));
+    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, head, verdict, scoreSec, matrix, findings, fixSec, aiSec, !sample && shotSec, manual, sugSec, zoom.node);
     root.replaceChildren(wrap);
     if (tabOrder.length) {
       const first = tabOrder.find((r) => rowState(r)[0] === "review") || tabOrder[0];

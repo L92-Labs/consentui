@@ -700,3 +700,29 @@
   padding-inline-start: .4rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* optional AI guidance opt-in (scan form) */
+.checker .cs-hero .cs-ai {
+  max-width: 495px;
+}
+.checker .cs-hero .cs-ai-opt {
+  flex-wrap: wrap;
+}
+.checker .cs-hero .cs-ai-badge {
+  padding: 1px 7px;
+  border: 1px solid var(--edge, currentColor);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-3, inherit);
+}
+.checker .cs-hero .cs-ai-help {
+  margin: 2px 0 0 24px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-3, inherit);
+}
+@media (max-width: 540px) {
+  .checker .cs-hero .cs-ai-help { margin-left: 0; }
+}

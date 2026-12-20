@@ -1,5 +1,8 @@
 # Public checker beta
 
+For optional [AI guidance](AI.md), apply [assistant.sql](server/assistant.sql) to D1 after agency19.sql before deploying. Without credentials, guidance stays disabled.
+
+
 Operator guide for the public site checker and the independent scanner image (`Dockerfile.scanner`). Results are observations of one page load, not a compliance verdict.
 
 ## Reading the report

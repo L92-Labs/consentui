@@ -1,0 +1,344 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { local } from "../server/local.mjs";
+import { createClient } from "../server/smart-router.mjs";
+import { guidance } from "../server/check-guidance.mjs";
+const key = () => randomBytes(32).toString("hex");
+const models = () =>
+  Response.json({
+    data: [
+      { id: "example/model" },
+      { id: "example/model" },
+      { id: "bad alias" },
+    ],
+  });
+const result = (content) =>
+  Response.json(
+    {
+      choices: [{ message: { content: JSON.stringify(content) } }],
+      usage: { cost: 0.03 },
+    },
+    { headers: { "x-router-model": "example/model" } },
+  );
+test("L92 dynamic models, explicit selection and hybrid routing", async () => {
+  const calls = [];
+  const client = createClient(
+    {
+      SMART_ROUTER_API_KEY: "fixture",
+      OPENAI_API_KEY: "ignored",
+      AI_MODEL_COPY: "example/model",
+    },
+    async (url, opts) => {
+      expect(opts.headers.authorization).toBe("Bearer fixture");
+      expect(opts.redirect).toBe("error");
+      expect(opts.signal).toBeTruthy();
+      calls.push([url, opts.body && JSON.parse(opts.body)]);
+      return opts.body ? result({}) : models();
+    },
+  );
+  expect(await client.models()).toEqual(["example/model"]);
+  expect(client.select("copy")).toBe("example/model");
+  const auto = await client.chat("auto", []);
+  expect(auto).toMatchObject({ model: "example/model", cost: 0.03 });
+  await client.chat("example/model", []);
+  await expect(client.chat("unknown", [])).rejects.toThrow();
+  expect(calls).toEqual([
+    ["https://router-api.l92-labs.com/v1/models", undefined],
+    [
+      "https://router-api.l92-labs.com/v1/chat/completions",
+      {
+        model: "auto",
+        messages: [],
+        router: { pool: "hybrid" },
+        max_tokens: 1000,
+      },
+    ],
+    [
+      "https://router-api.l92-labs.com/v1/chat/completions",
+      { model: "example/model", messages: [], max_tokens: 1000 },
+    ],
+  ]);
+});
+test("self-host providers require explicit configuration and never fail over", async () => {
+  expect(createClient({ OPENAI_API_KEY: "ignored" })).toBeNull();
+  for (const id of ["anthropic", "openai", "openrouter"]) {
+    const client = createClient(
+      {
+        AI_PROVIDER: id,
+        [id.toUpperCase() + "_API_KEY"]: "test",
+        AI_MODEL: "example/model",
+      },
+      async (url, opts) => {
+        const host = {
+          anthropic: "api.anthropic.com",
+          openai: "api.openai.com",
+          openrouter: "openrouter.ai",
+        }[id];
+        expect(new URL(url).hostname).toBe(host);
+        if (!opts.body) return models();
+        expect(JSON.parse(opts.body)).not.toHaveProperty("router");
+        if (id === "anthropic") {
+          expect(opts.headers["x-api-key"]).toBe("test");
+          expect(url.endsWith("/v1/messages")).toBeTruthy();
+          return Response.json({ content: [{ type: "text", text: "{}" }] });
+        }
+        expect(opts.headers.authorization).toBe("Bearer test");
+        return result({});
+      },
+    );
+    expect((await client.chat(client.select("copy"), [])).answer).toBe("{}");
+  }
+});
+test("bounded retries and no error leakage or billed replay", async () => {
+  let n = 0;
+  const client = createClient({ SMART_ROUTER_API_KEY: "test" }, async () => {
+    n++;
+    throw Error("hidden");
+  });
+  await expect(client.models()).rejects.toThrow("AI provider unavailable");
+  expect(n).toBe(2);
+  await expect(client.chat("auto", [])).rejects.toThrow(
+    "AI provider unavailable",
+  );
+  expect(n).toBe(3);
+});
+test("owner-only workspace guidance, seven tasks, minimized evidence, atomic limit and charges", async ({
+  request,
+}) => {
+  const dir = mkdtempSync(tmpdir() + "/ai-"),
+    DB_PATH = dir + "/a.db",
+    owner = key(),
+    other = key(),
+    id = randomUUID();
+  const server = local({
+    DB_PATH,
+    WORKSPACE_KEY: owner,
+    SIGNING_KEY: key(),
+    SMART_ROUTER_API_KEY: key(),
+    AI_DAILY_LIMIT: "9",
+  });
+  const db = new DatabaseSync(DB_PATH),
+    original = globalThis.fetch,
+    sent = [];
+  try {
+    const tenant = db.prepare("SELECT id FROM workspaces").get().id;
+    db.prepare("INSERT INTO workspaces VALUES(?,?)").run(
+      createHash("sha256").update(other).digest("hex"),
+      randomUUID(),
+    );
+    db.prepare("INSERT INTO projects VALUES(?,?,1,?)").run(
+      id,
+      tenant,
+      JSON.stringify({ name: "private", purposes: ["analytics"] }),
+    );
+    for (let i = 0; i < 2; i++)
+      db.prepare(
+        "INSERT INTO audits(project,revision,created,report) VALUES(?,1,?,?)",
+      ).run(
+        id,
+        i,
+        JSON.stringify({
+          state: "review",
+          origin: "private",
+          checks: [
+            {
+              scenario: "reject",
+              violations: ["private"],
+              matches: ["private"],
+              complete: true,
+            },
+          ],
+        }),
+      );
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const call = (token, data) =>
+      request.fetch(
+        "http://127.0.0.1:" +
+          server.address().port +
+          "/api/projects/" +
+          id +
+          "/assistant",
+        {
+          method: data ? "POST" : "GET",
+          headers: { Authorization: "Bearer " + token },
+          data,
+        },
+      );
+    globalThis.fetch = async (url, opts) => {
+      if (!opts.body) return models();
+      sent.push(opts.body);
+      return result(
+        sent.length === 8
+          ? { bad: "private" }
+          : {
+              summary: "Review",
+              steps: ["Inspect"],
+              ...(opts.body.includes("tracker domain")
+                ? { category: "unknown" }
+                : {}),
+            },
+      );
+    };
+    expect((await call(other, { feature: "explain" })).status()).toBe(404);
+    expect((await (await call(owner)).json()).models).toEqual([
+      "example/model",
+    ]);
+    expect(
+      (
+        await call(owner, {
+          feature: "classify",
+          tracker: "https://private.com",
+        })
+      ).status(),
+    ).toBe(400);
+    for (const feature of [
+      "copy",
+      "compare",
+      "classify",
+      "explain",
+      "remediate",
+      "developer",
+      "executive",
+    ]) {
+      const r = await call(owner, {
+        feature,
+        locale: "fr",
+        ...(feature === "classify" ? { tracker: "private.vendor.com" } : {}),
+      });
+      expect(r.status()).toBe(200);
+    }
+    expect(sent.join("")).not.toContain("private");
+    expect(sent.join("")).toContain("vendor.com");
+    expect((await call(owner, { feature: "copy" })).status()).toBe(503);
+    const replies = await Promise.all([
+      call(owner, { feature: "copy" }),
+      call(owner, { feature: "copy" }),
+    ]);
+    expect(replies.map((r) => r.status()).sort()).toEqual([200, 429]);
+    expect((await (await call(owner)).json()).usage).toMatchObject({
+      calls: 9,
+      costUsd: 0.27,
+    });
+  } finally {
+    globalThis.fetch = original;
+    server.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("checker exposes only fixed advice codes and sends aggregate evidence", async () => {
+  const original = globalThis.fetch;
+  try {
+    const env = {
+      SMART_ROUTER_API_KEY: "fixture",
+      DB: {
+        prepare: () => ({
+          bind: () => ({ first: () => ({ calls: 1 }), run: () => ({}) }),
+        }),
+      },
+    };
+    const report = {
+      origin: "private",
+      results: [
+        {
+          scenario: "reject",
+          requests: ["private"],
+          storage: ["private"],
+          hits: [],
+          observed: true,
+        },
+      ],
+    };
+    let prompt;
+    globalThis.fetch = async (_, opts) => {
+      prompt = opts.body;
+      return result({ tips: ["verify-controls"], actions: ["reject"] });
+    };
+    expect((await guidance(env, report, [])).status).toBe("assisted");
+    expect(prompt).not.toContain("private");
+    globalThis.fetch = async () =>
+      result({ tips: ["bad"], actions: ["reject"] });
+    expect((await guidance(env, report, [])).status).toBe("unavailable");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("unpriced and failed calls retain the known daily subtotal", async () => {
+  const { budget, infer } = await import("../server/assistant.mjs");
+  const { readFileSync } = await import("node:fs");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(readFileSync("server/assistant.sql", "utf8"));
+    const meter = budget(
+      (sql, ...args) => ({
+        first: () => db.prepare(sql).get(...args),
+        run: () => db.prepare(sql).run(...args),
+      }),
+      "one",
+      {},
+    );
+    await expect(
+      infer(
+        {
+          chat: async () => {
+            throw Error("offline");
+          },
+        },
+        meter,
+        "auto",
+        "test",
+      ),
+    ).rejects.toThrow("offline");
+    for (const cost of [null, 0.05])
+      await infer(
+        { chat: async () => ({ answer: "{}", cost, estimated: false }) },
+        meter,
+        "auto",
+        "test",
+      );
+    expect(await meter.usage()).toMatchObject({
+      calls: 3,
+      costUsd: 0.05,
+      unpriced: 2,
+    });
+    expect(
+      db.prepare("SELECT pending FROM assistant_usage").get().pending,
+    ).toBe(0);
+  } finally {
+    db.close();
+  }
+});
+test("classification reduces hosts to a public domain, skipping user-controlled private suffixes", async () => {
+  const { trackerDomain } = await import("../server/tracker-domain.mjs");
+  expect(trackerDomain("events.vendor.co.uk")).toBe("vendor.co.uk");
+  for (const host of ["co.uk", "tenant.github.io", "private.invalid"])
+    expect(trackerDomain(host)).toBeNull();
+  expect(
+    createClient({ AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "fixture" }),
+  ).toBeNull();
+});
+
+test("self-hosted Messages usage uses configured per-million token estimates", async () => {
+  const client = createClient(
+    {
+      AI_PROVIDER: "anthropic",
+      ANTHROPIC_API_KEY: "fixture",
+      AI_MODEL: "example/model",
+      AI_PRICES_JSON: '{"example/model":[2,5]}',
+    },
+    async (_, opts) =>
+      opts.body
+        ? Response.json({
+            content: [{ type: "text", text: "{}" }],
+            usage: { input_tokens: 50, output_tokens: 20 },
+          })
+        : models(),
+  );
+  expect(await client.chat("example/model", [])).toMatchObject({
+    cost: 0.0002,
+    estimated: true,
+  });
+});

@@ -1,0 +1,194 @@
+/* Optional AI guidance panel on Monitoring. Uses dashboard tokens. */
+.ai-panel {
+  margin-block: 24px;
+}
+.ai-fold {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sm);
+  padding: 0 20px;
+}
+.ai-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 56px;
+  padding-block: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.ai-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.ai-fold > summary:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+.ai-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.ai-badge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accept);
+  background: var(--accept-wash);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.ai-sub {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ai-fold[open] > summary {
+  border-bottom: 1px solid var(--rule);
+}
+.ai-disclosure {
+  display: grid;
+  gap: 8px;
+  padding-block: 16px 4px;
+}
+.ai-disclosure p,
+.ai-note,
+.ai-usage,
+.ai-hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.ai-start {
+  margin-block: 12px 18px;
+  min-height: 44px;
+}
+.ai-form {
+  display: grid;
+  gap: 16px;
+  padding-block: 16px;
+}
+.ai-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.ai-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ai-field[hidden] {
+  display: none;
+}
+.ai-field :is(select, input) {
+  min-height: 44px;
+  margin: 0;
+  max-width: 100%;
+}
+.ai-field input[aria-invalid="true"] {
+  border-color: var(--alert);
+}
+.ai-hint {
+  font-size: 12px;
+  font-weight: 400;
+}
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.ai-actions .primary {
+  min-height: 44px;
+}
+.ai-usage {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ai-state {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.ai-state:empty {
+  display: none;
+}
+.ai-state[data-tone="warn"] {
+  color: var(--warn);
+}
+.ai-state[data-tone="error"] {
+  color: var(--alert);
+}
+.ai-output {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+  overflow-wrap: anywhere;
+}
+.ai-output[hidden] {
+  display: none;
+}
+.ai-out-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  font-size: 12px;
+}
+.ai-out-label {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--warn);
+}
+.ai-category {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+.ai-model {
+  font-family: var(--mono);
+  color: var(--ink-2);
+}
+.ai-summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-line;
+}
+.ai-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.ai-note {
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-output:not([hidden]) {
+    animation: ai-in 220ms var(--ease);
+  }
+}
+@keyframes ai-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

@@ -1,5 +1,8 @@
 # ConsentUI 1.2 operator guide
 
+For optional [AI guidance](AI.md), apply [assistant.sql](server/assistant.sql) to D1 after agency19.sql before deploying. Without credentials, guidance stays disabled.
+
+
 [Dashboard](https://consentui-beta.loiu92.workers.dev/) · [Builder](https://consentui-beta.loiu92.workers.dev/docs/) · [Demo store](https://consent-demo.loiu92.com/)
 
 Choose **Explore a sample project** for a local preview without credentials. A workspace key enables persistent configuration, installation snippets, revision history and receipt export. Treat it like a password. Never paste it into a website or client SDK. Sign out clears dashboard memory. The generated public installation uses the project ID only.

@@ -1,4 +1,5 @@
 import { scanVendors, requestVendor, fromKey } from "../public/signals.js";
+import { summarizeControls } from "./check-controls.mjs";
 import { choosePartial } from "./check-partial.mjs";
 
 export function target(value) {
@@ -126,7 +127,7 @@ async function partial(page) {
 // isolated context. Record attempted calls even when no data is forwarded.
 export async function inspectSite(
   site,
-  { launch, read, signal, journey, profile, device, revisit = false, scroll = false },
+  { launch, read, signal, journey, profile, device, controlSummary, revisit = false, scroll = false },
 ) {
   const { gpc, ...visitor } = visitorProfile(profile);
   if (
@@ -528,6 +529,11 @@ export async function inspectSite(
               .catch(() => null);
         }
         if (!choice) return;
+        // Advisory only. The model cannot click, change evidence or set scores.
+        if (controlSummary && choice === "reject") {
+          const summary=await summarizeControls(page).catch(()=>[]);
+          if(summary.length) controlSummary.push({mobile:!!mobile,controls:summary});
+        }
         const prefix = mobile ? "mobile-" : "";
         unknown.clear();
         proxyHints.clear();
