@@ -364,3 +364,68 @@ test("a refreshed audit invalidates pending guidance without dropping discovery 
   expect(result.answer).toContain("New guidance");
   expect(result.answer).not.toContain("Stale guidance");
 });
+
+test("guidance freezes every request field until settlement and clears obsolete results on edits", async ({
+  page,
+}) => {
+  await page.goto(base);
+  const states = await page.evaluate(async (info) => {
+    const { mountAssistant } = await import("/assistant.js");
+    const root = document.createElement("section");
+    document.body.append(root);
+    let finish;
+    const assistant = mountAssistant({
+      root,
+      api: (_, method) =>
+        method === "POST"
+          ? new Promise((resolve) => {
+              finish = resolve;
+            })
+          : Promise.resolve(info),
+    });
+    assistant.reset({ id: "shop" }, true);
+    assistant.audit("shop", { created: 1 });
+    await root.querySelector(".ai-start").onclick();
+    const form = root.querySelector("form");
+    const fields = [...form.querySelectorAll("select,input")];
+    const edit = (name, value) => {
+      const field = form.elements.namedItem(name);
+      field.value = value;
+      field.dispatchEvent(
+        new Event(name === "tracker" ? "input" : "change", { bubbles: true }),
+      );
+    };
+    edit("feature", "classify");
+    edit("tracker", "first.vendor.com");
+    const states = [];
+    for (const [name, value] of [
+      ["tracker", "next.vendor.com"],
+      ["locale", "fr"],
+      ["model", "glm-5.3-flash"],
+      ["feature", "explain"],
+    ]) {
+      const request = form.onsubmit(new Event("submit"));
+      const locked = fields
+        .filter((f) => f.disabled)
+        .map((f) => f.name)
+        .sort();
+      finish({ summary: "Previous answer", steps: [] });
+      await request;
+      const output = root.querySelector(".ai-output");
+      const restored = fields.every((f) => !f.disabled) && !output.hidden;
+      edit(name, value);
+      states.push({
+        locked,
+        restored,
+        cleared: output.hidden && !root.textContent.includes("Previous answer"),
+      });
+    }
+    return states;
+  }, INFO);
+  for (const state of states)
+    expect(state).toEqual({
+      locked: ["feature", "locale", "model", "provider", "tracker"],
+      restored: true,
+      cleared: true,
+    });
+});

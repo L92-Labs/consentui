@@ -202,18 +202,25 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
   };
   const sync = () => {
     trackerField.hidden = feature.value !== "classify";
-    provider.disabled = pending;
-    model.disabled = pending;
+    for (const control of [feature, provider, model, language, tracker])
+      control.disabled = pending;
     submit.disabled =
       pending ||
       !audit ||
       !info?.available ||
       (!providerField.hidden && !provider.value);
   };
-  feature.onchange = () => {
-    sync();
+  const inputChanged = () => {
     clearOutput();
+    tracker.removeAttribute("aria-invalid");
+    if (info?.available && audit) say("");
+    sync();
   };
+  feature.onchange =
+    model.onchange =
+    language.onchange =
+    tracker.oninput =
+      inputChanged;
 
   const introText = intro.querySelector("p").textContent;
   function showProvider() {
@@ -235,7 +242,10 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
     clearOutput();
     sync();
   }
-  provider.onchange = showProvider;
+  provider.onchange = () => {
+    showProvider();
+    inputChanged();
+  };
   function reset() {
     provider.replaceChildren();
     providerField.hidden = true;
