@@ -412,7 +412,13 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
         latest && Number.isFinite(latest.created)
           ? { created: latest.created }
           : null;
-      if (had !== audit?.created) clearOutput();
+      if (had === audit?.created) return;
+      // Only inference is audit-specific. Keep in-flight provider discovery.
+      if (pending) {
+        generation++;
+        pending = false;
+      }
+      clearOutput();
       if (!form.hidden && info?.available)
         say(
           audit

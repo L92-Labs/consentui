@@ -312,3 +312,55 @@ test("owner switches providers explicitly even when model IDs overlap", async ({
   await expect(root.locator(".ai-output")).toBeHidden();
   await expect(root.locator("select[name=model]")).toHaveValue("auto");
 });
+
+test("a refreshed audit invalidates pending guidance without dropping discovery or a newer answer", async ({
+  page,
+}) => {
+  await page.goto(base);
+  const result = await page.evaluate(async (info) => {
+    const { mountAssistant } = await import("/assistant.js");
+    const root = document.createElement("section");
+    document.body.append(root);
+    const replies = [];
+    const assistant = mountAssistant({
+      root,
+      api: () => new Promise((resolve) => replies.push(resolve)),
+    });
+    assistant.reset({ id: "shop" }, true);
+    const discovery = root.querySelector(".ai-start").onclick();
+    assistant.audit("shop", { created: 1 });
+    replies.shift()(info);
+    await discovery;
+    const form = root.querySelector("form");
+    const submit = form.querySelector("button[type=submit]");
+    const ask = () => form.onsubmit(new Event("submit"));
+    const first = ask();
+    assistant.audit("shop", { created: 1 });
+    const unchanged =
+      submit.disabled && root.textContent.includes("Preparing guidance");
+    assistant.audit("shop", { created: 2 });
+    const ready = !submit.disabled && !form.hidden;
+    const old = replies.shift();
+    if (ready) {
+      const second = ask();
+      replies.shift()({ summary: "New guidance", steps: [] });
+      await second;
+    }
+    old({ summary: "Stale guidance", steps: [] });
+    await first;
+    const answer = root.querySelector(".ai-output").textContent;
+    const third = ask();
+    assistant.audit("shop", null);
+    replies.shift()({ summary: "Removed audit", steps: [] });
+    await third;
+    return {
+      unchanged,
+      ready,
+      answer,
+      removed: submit.disabled && root.querySelector(".ai-output").hidden,
+    };
+  }, INFO);
+  expect(result).toMatchObject({ unchanged: true, ready: true, removed: true });
+  expect(result.answer).toContain("New guidance");
+  expect(result.answer).not.toContain("Stale guidance");
+});
