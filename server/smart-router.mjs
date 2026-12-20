@@ -66,7 +66,8 @@ export function createClient(
         const response = await transport(base + path, {
           method: body ? "POST" : "GET",
           headers,
-          redirect: "error",
+          // Workers supports manual redirects. Reject 3xx below without forwarding credentials.
+          redirect: "manual",
           signal: AbortSignal.timeout(timeout),
           ...(body ? { body: JSON.stringify(body) } : {}),
         });

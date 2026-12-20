@@ -23,6 +23,24 @@ const result = (content) =>
     },
     { headers: { "x-router-model": "example/model" } },
   );
+test("Worker transport rejects redirects without forwarding credentials or retrying", async () => {
+  const calls = [];
+  const client = createClient(
+    { SMART_ROUTER_API_KEY: "fixture" },
+    async (url, opts) => {
+      calls.push([url, opts.redirect]);
+      return Response.redirect("https://other.example/", 307);
+    },
+  );
+  await expect(client.models()).rejects.toThrow("AI provider unavailable");
+  await expect(client.chat("auto", [])).rejects.toThrow(
+    "AI provider unavailable",
+  );
+  expect(calls).toEqual([
+    ["https://router-api.l92-labs.com/v1/models", "manual"],
+    ["https://router-api.l92-labs.com/v1/chat/completions", "manual"],
+  ]);
+});
 test("L92 dynamic models, explicit selection and hybrid routing", async () => {
   const calls = [];
   const client = createClient(
@@ -33,7 +51,7 @@ test("L92 dynamic models, explicit selection and hybrid routing", async () => {
     },
     async (url, opts) => {
       expect(opts.headers.authorization).toBe("Bearer fixture");
-      expect(opts.redirect).toBe("error");
+      expect(opts.redirect).toBe("manual");
       expect(opts.signal).toBeTruthy();
       calls.push([url, opts.body && JSON.parse(opts.body)]);
       return opts.body ? result({}) : models();
