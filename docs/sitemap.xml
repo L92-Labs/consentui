@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://consentui-beta.loiu92.workers.dev/home/</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/home/agencies/</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/home/self-host/</loc></url>
+  <url><loc>https://consentui-beta.loiu92.workers.dev/home/releases/</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/detectors.html</loc></url>
   <url><loc>https://consentui-beta.loiu92.workers.dev/docs/product.html</loc></url>

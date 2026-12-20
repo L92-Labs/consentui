@@ -6,39 +6,50 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="icon" href="mark.svg" />
   <link rel="stylesheet" href="demo.css" />
+  <link rel="stylesheet" href="field-guide.css" />
   <script src="theme.js"></script>
-  <body>
+  <script src="field-guide.js" defer></script>
+  <body class="fg">
     <a class="skip" href="#main">Skip to content</a>
-    <header class="topbar">
-      <a class="brand" href="./"
-        ><span class="mark" aria-hidden="true"></span>ConsentUI</a
-      >
-      <nav aria-label="Documentation">
-        <a href="./">Playground</a>
-        <a href="guide.html">Guide</a>
-        <a href="developers.html">Developers</a>
+    <header class="fg-header">
+      <a class="fg-brand" href="/home/"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 2h14v14A14 14 0 0 1 1 2M17 2h14a14 14 0 0 1-14 14M1 18h14v14A14 14 0 0 1 1 18M17 18h14a14 14 0 0 1-14 14"/></svg>ConsentUI</a>
+      <nav class="fg-nav" aria-label="Primary">
+        <a href="/home/">Home</a>
+        <a href="/checker/">Inspector</a>
+        <a href="/home/agencies/">Agencies</a>
+        <a href="/docs/guide.html" aria-current="page">Docs</a>
+        <a href="/home/self-host/">Self-host</a>
       </nav>
-      <div class="actions">
-        <button id="theme" type="button" aria-label="Dark mode">
-          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
-          </svg>
-          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path
-              d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"
-            />
-          </svg>
-        </button>
-        <a class="dashboard" href="https://consentui-beta.loiu92.workers.dev/"
-          >Dashboard ↗</a
-        >
-      </div>
+      <button id="theme" class="fg-theme" type="button" aria-label="Dark mode">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z" /></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0" /></svg>
+      </button>
+      <a class="fg-cta" href="/">Workspace <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
     </header>
-    <main id="main" class="directory">
+    <div class="fg-docs">
+      <aside class="fg-rail" aria-label="Chapters">
+          <label class="fg-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6"/></svg><input id="fg-q1" type="search" aria-label="Search docs" placeholder="Search docs" autocomplete="off" /><kbd>/</kbd></label>
+          <div class="fg-cap">Get started</div>
+          <a data-chapter href="guide.html" data-keywords="install snippet start workspace tags test">Quickstart</a>
+          <a data-chapter href="guide.html#workspace" data-keywords="project site">Choose a workspace</a>
+          <a data-chapter href="guide.html#tags" data-keywords="analytics ga4 posthog consent mode">Connect your tags</a>
+          <a data-chapter href="guide.html#test" data-keywords="verify reject accept">Test both paths</a>
+          <div class="fg-cap">Explore</div>
+          <a data-chapter href="./" data-keywords="builder banner demo preview">Playground</a>
+          <a data-chapter href="product.html" data-keywords="gallery styles plans sandbox resources" aria-current="page">Product directory</a>
+          <div class="fg-cap">Reference</div>
+          <a data-chapter href="detectors.html" data-keywords="trackers services">Detectors</a>
+          <a data-chapter href="developers.html" data-keywords="api webhook signature hmac key">Developers</a>
+          <a data-chapter href="checker.openapi.json" data-keywords="openapi check">Checker API (JSON)</a>
+          <p class="fg-empty" hidden>No chapter matches.</p>
+      </aside>
+      <main class="fg-article" id="main">
+      <div class="fg-smallnav"><label class="fg-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6"/></svg><input id="fg-q2" type="search" aria-label="Search docs" placeholder="Search docs" autocomplete="off" /><kbd>/</kbd></label><select aria-label="Chapter"><option data-chapter value="guide.html">Quickstart</option><option data-chapter value="guide.html#workspace">Choose a workspace</option><option data-chapter value="guide.html#tags">Connect your tags</option><option data-chapter value="guide.html#test">Test both paths</option><option data-chapter value="./">Playground</option><option data-chapter value="product.html" selected>Product directory</option><option data-chapter value="detectors.html">Detectors</option><option data-chapter value="developers.html">Developers</option><option data-chapter value="checker.openapi.json">Checker API (JSON)</option></select></div>
+      <div class="fg-intro"><div><div class="fg-cap"><b>Guide</b><i></i>03 / 04</div><h1>Product directory</h1><p>Browse resources, banner styles, plans and the sandbox in one place.</p></div><svg class="fg-book" viewBox="0 0 230 186" fill="none" aria-hidden="true"><circle cx="141" cy="78" r="73"/><g stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M42 25 Q90 29 115 82 Q140 29 188 25"/><path d="M39.4 33.5 Q87.9 36.15 115 88.25 Q142.1 36.15 190.6 33.5"/><path d="M36.8 42 Q85.8 43.3 115 94.5 Q144.2 43.3 193.2 42"/><path d="M34.2 50.5 Q83.7 50.45 115 100.75 Q146.3 50.45 195.8 50.5"/><path d="M31.6 59 Q81.6 57.6 115 107 Q148.4 57.6 198.4 59"/><path d="M29 67.5 Q79.5 64.75 115 113.25 Q150.5 64.75 201 67.5"/><path d="M26.4 76 Q77.4 71.9 115 119.5 Q152.6 71.9 203.6 76"/><path d="M23.8 84.5 Q75.3 79.05 115 125.75 Q154.7 79.05 206.2 84.5"/><path d="M21.2 93 Q73.2 86.2 115 132 Q156.8 86.2 208.8 93"/><path d="M18.6 101.5 Q71.1 93.35 115 138.25 Q158.9 93.35 211.4 101.5"/><path d="M16 110 Q69 100.5 115 144.5 Q161 100.5 214 110"/><path d="M13.4 118.5 Q66.9 107.65 115 150.75 Q163.1 107.65 216.6 118.5"/><path d="M10.8 127 Q64.8 114.8 115 157 Q165.2 114.8 219.2 127"/><path d="M8.2 135.5 Q62.7 121.95 115 163.25 Q167.3 121.95 221.8 135.5"/><path d="M5.6 144 Q60.6 129.1 115 169.5 Q169.4 129.1 224.4 144"/></g></svg></div>
+
+
+    <div data-content class="directory">
       <div class="intro">
-        <small>ConsentUI · Open source</small>
-        <h1>Know what runs before consent.</h1>
         <p>
           Design a notice, connect your analytics and check what happens when a
           visitor says no. Use the same SDK on your own infrastructure or with
@@ -65,7 +76,7 @@
       <section id="gallery">
         <small>Template gallery</small>
         <h2>Choose a starting point</h2>
-        <p><a href="https://consentui-beta.loiu92.workers.dev/banners">Explore the complete interactive gallery →</a></p>
+        <p><a href="/banners.html">Explore the complete interactive gallery →</a></p>
         <p>
           Try each design here. Download the JSON and load it under Brand and
           layout in Projects. No visitor choices leave this page.
@@ -93,7 +104,7 @@
               Try managed notices and signed receipts. Billing is disabled on
               the shared beta. Future pricing is undecided.
             </p>
-            <a href="https://consentui-beta.loiu92.workers.dev/"
+            <a href="/"
               >Open dashboard ↗</a
             >
           </article>
@@ -118,7 +129,10 @@
         </p>
       </section>
       <div id="sandbox"></div>
-    </main>
+    </div>
+      <a class="fg-next" href="developers.html"><small>Next guide</small>Developers <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </main>
+    </div>
     <script type="module" src="product.js"></script>
   </body>
 </html>

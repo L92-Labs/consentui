@@ -10,7 +10,6 @@ cpSync(root + "public", site, { recursive: true });
 cpSync(root + "docs", site + "/docs", { recursive: true });
 mkdirSync(site + "/checker", { recursive: true });
 const html = readFileSync(root + "docs/checker.html", "utf8")
-  .replace('class="brand" href="./"', 'class="brand" href="/docs/"')
   .replace('href="detectors.html"', 'href="/docs/detectors.html"')
   .replace('class="dashboard" href="https://consentui-beta.loiu92.workers.dev/"', 'class="dashboard" href="/"');
 writeFileSync(site + "/checker/index.html", html);

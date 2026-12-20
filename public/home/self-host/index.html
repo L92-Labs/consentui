@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Self-host ConsentUI · SDK only, self-hosted or hosted beta</title>
+  <meta name="description" content="Run the ConsentUI SDK alone, self-host the dashboard with Node and SQLite, Docker or Cloudflare D1, or use the hosted beta." />
+  <meta name="theme-color" content="#faf8f2" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171a19" media="(prefers-color-scheme: dark)" />
+  <link rel="canonical" href="https://consentui-beta.loiu92.workers.dev/home/self-host/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Self-host ConsentUI · SDK only, self-hosted or hosted beta" />
+  <meta property="og:description" content="Run the ConsentUI SDK alone, self-host the dashboard with Node and SQLite, Docker or Cloudflare D1, or use the hosted beta." />
+  <meta property="og:url" content="https://consentui-beta.loiu92.workers.dev/home/self-host/" />
+  <link rel="icon" href="/mark.svg" />
+  <link rel="preload" href="/schibsted.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/home/home.css" />
+  <script src="/home/theme.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="site">
+  <header class="top">
+    <div class="top-row">
+      <a class="brand" href="/home/" aria-label="ConsentUI home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1 2h14v14A14 14 0 0 1 1 2M17 2h14a14 14 0 0 1-14 14M1 18h14v14A14 14 0 0 1 1 18M17 18h14a14 14 0 0 1-14 14"/></svg><span>ConsentUI</span></a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="/home/">Home</a>
+        <a href="/checker/">Inspector</a>
+        <a href="/home/agencies/">Agencies</a>
+        <a href="/docs/guide.html">Docs</a>
+        <a href="/home/self-host/" aria-current="page">Self-host</a>
+      </nav>
+      <button type="button" class="theme" data-theme-toggle aria-label="Switch to dark mode"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"/></svg></button>
+      <a class="cta" href="/">Workspace <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="tourpage" aria-labelledby="page-title">
+      <p class="cap"><b>ConsentUI</b><i></i>Deployment</p>
+      <h1 id="page-title">Three ways to run ConsentUI.</h1>
+      <p class="lede">The SDK works on its own. Add a dashboard when you need shared projects, version history, signed receipts or monitoring, on your infrastructure or the hosted beta.</p>
+    </section>
+
+    <section class="block" id="modes" aria-labelledby="modes-title">
+      <p class="cap"><b>01</b><i></i>Choose a mode</p>
+      <h2 id="modes-title">All of them yours.</h2>
+      <div class="modes">
+          <article class="mode">
+            <p class="cap"><b>01</b><i></i>Just the banner</p>
+            <h3>SDK only</h3>
+            <p>Serve the banner from your own site. Choices stay in the visitor’s browser for 180 days by default. No server-side record is created.</p>
+            <a class="text" href="/downloads/consentui-1.9.0.tgz" download>Download the 1.9.0 SDK and CLI <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          </article>
+          <article class="mode">
+            <p class="cap"><b>02</b><i></i>Your own dashboard</p>
+            <h3>Self-hosted</h3>
+            <p>Run the same dashboard with Node and SQLite, Docker, or Cloudflare Workers with D1. Manage versioned notices, signed receipts and monitoring on infrastructure you control. Public signups are opt-in.</p>
+            <a class="text" href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md#self-hosting" rel="noopener">Self-hosting guide <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          </article>
+          <article class="mode">
+            <p class="cap"><b>03</b><i></i>Start with a workspace</p>
+            <h3>Hosted beta</h3>
+            <p>Create a workspace with a passkey and keep the private recovery key. Or explore a sample project without one. The alpha environment is for evaluation.</p>
+            <a class="text" href="/">Open the workspace <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          </article>
+        </div>
+    </section>
+
+    <section class="block" id="install" aria-labelledby="install-title">
+      <p class="cap"><b>02</b><i></i>Install</p>
+      <h2 id="install-title">Run the dashboard yourself.</h2>
+      <p class="sub">Node 24.10+ with SQLite, Docker, or Cloudflare Workers with D1. You operate backups and upgrades.</p>
+      <div class="terminals">
+          <figure class="terminal">
+            <figcaption>Node 24.10+ with SQLite</figcaption>
+<pre class="code code-dark" tabindex="0"><code><span class="c"># Generate once. Back up this file separately.</span>
+umask 077
+test ! -e .env.local &amp;&amp; printf <span class="s">'WORKSPACE_KEY=%s\nSIGNING_KEY=%s\n'</span> \
+  <span class="s">"$(openssl rand -hex 32)"</span> <span class="s">"$(openssl rand -hex 32)"</span> &gt; .env.local
+npm ci --include=dev
+node --env-file=.env.local server/local.mjs</code></pre>
+          </figure>
+          <figure class="terminal">
+            <figcaption>Docker</figcaption>
+<pre class="code code-dark" tabindex="0"><code>docker build -t consentui .
+docker run --rm --env-file .env.local \
+  -p 127.0.0.1:8787:8787 \
+  -v consentui-data:/data consentui</code></pre>
+          </figure>
+      </div>
+      <p class="note">Before exposing the Node service, add TLS, rate limits, backups and access controls. Keep the signing key stable: changing it invalidates verification of older signatures.</p>
+      <div class="links">
+        <a class="cta" href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md#self-hosting" rel="noopener">Self-hosting guide <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        <a class="outline" href="/docs/integrations/">Explore integrations <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-row">
+      <p><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M1 2h14v14A14 14 0 0 1 1 2M17 2h14a14 14 0 0 1-14 14M1 18h14v14A14 14 0 0 1 1 18M17 18h14a14 14 0 0 1-14 14"/></svg>ConsentUI 2.0 alpha.3 · MIT · <a href="https://github.com/L92-Labs" rel="noopener">L92 Labs</a></p>
+      <nav aria-label="Footer">
+        <a href="/">Workspace</a>
+        <a href="/banners.html">Builder</a>
+        <a href="/checker/">Inspector</a>
+        <a href="/docs/">Playground</a>
+        <a href="/docs/guide.html">Docs</a>
+        <a href="/home/releases/">Releases</a>
+        <a href="/device/">Device checks</a>
+        <a href="/status.html">Status</a>
+        <a href="https://github.com/L92-Labs/consentui" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+  </div>
+</body>
+</html>

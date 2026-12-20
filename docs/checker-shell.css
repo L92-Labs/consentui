@@ -8,11 +8,11 @@
 }
 :root {
   --cs-font: Schibsted, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --cs-red: #c53219;
+  --cs-red: #bd4026;
   --cs-red-hover: #982511;
   --cs-on-red: #fff;
-  --cs-mark: #d2381d;
-  --cs-band: #faf9f6;
+  --cs-mark: #bd4026;
+  --cs-band: #faf8f2;
   --cs-tick: #cec9c1;
   --cs-tip: #222120;
   --cs-tip-ink: #fff;
@@ -558,27 +558,27 @@
 .checker > .cs-hero { padding-block: clamp(28px, 4vw, 62px); }
 
 :root {
-  --paper: #fff;
-  --ink: #1e1d1b;
-  --ink-2: #53524f;
-  --ink-3: #65635f;
-  --rule: #e2dfda;
+  --paper: #faf8f2;
+  --ink: #242420;
+  --ink-2: #4a4a44;
+  --ink-3: #686860;
+  --rule: #dad8ce;
   --edge: #c8c6c1;
   --accept: var(--cs-red);
-  --wash: #f6f4f0;
+  --wash: #efece3;
 }
 :root.night {
-  --paper: #151412;
-  --sheet: #211f1d;
-  --ink: #faf7f2;
+  --paper: #171a19;
+  --sheet: #282c29;
+  --ink: #f2efe6;
   --ink-2: #d6d1cb;
-  --ink-3: #bdb7b1;
-  --rule: #423e3a;
-  --field: #1b1917;
+  --ink-3: #bbb9b0;
+  --rule: #404340;
+  --field: #171a19;
   --edge: #66605a;
   --accept: var(--cs-red);
-  --wash: #2c2926;
-  --cs-band: #1c1a18;
+  --wash: #282c29;
+  --cs-band: #171a19;
   --cs-tick: #59544e;
 }
 .checker .cs-line #scan-approved { min-height: 0; align-self: center; }
@@ -605,3 +605,25 @@
 .checker .cs-profile #scan-gpc {width:16px;height:16px;min-height:0;margin:0;accent-color:var(--cs-red);}
 .cs-profile small {grid-column:1/-1;font-size:12px;line-height:1.5;}
 @media(max-width:500px){.checker .cs-profile select{font-size:16px;}}
+
+.cs-top nav [aria-current] { box-shadow: inset 0 -2px currentColor; }
+.cs-tools { display:flex; gap:8px 24px; flex-wrap:wrap; font:550 14px/2.5 var(--cs-font); }
+.cs-kicker { color:var(--cs-mark); font:650 14px var(--cs-font); margin-bottom:14px; }
+.cs-hero h1, .cs-hero h1 em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.045em;
+}
+@media (max-width: 900px) {
+  .topbar.cs-top { flex-wrap:wrap; gap:4px; padding-block:8px 0; }
+  .cs-top .actions { margin-left:auto; }
+  .topbar.cs-top nav {
+    display:flex;
+    order:3;
+    flex:0 0 100%;
+    justify-content:space-between;
+    gap:4px;
+    flex-wrap:wrap;
+  }
+  .topbar.cs-top nav a { display:flex; align-items:center; min-height:40px; font-size:clamp(11px,3.4vw,14px); }
+}

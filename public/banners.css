@@ -1,12 +1,12 @@
 :root {
-  --ink: #1d1c19;
-  --ink-2: #514f4b;
-  --rule: #d5d2cc;
-  --accept: #c92e15;
+  --ink: #242420;
+  --ink-2: #4a4a44;
+  --rule: #dad8ce;
+  --accept: #bd4026;
   --sheet: white;
-  font: 15px/1.45 system-ui;
+  font: 15px/1.45 Schibsted, system-ui;
   color: var(--ink);
-  background: #f2f0eb;
+  background: #faf8f2;
 }
 * {
   box-sizing: border-box;
@@ -190,3 +190,6 @@ summary {
     height: min(812px, 202vw, 77dvh);
   }
 }
+h1 { font: 400 clamp(2rem,5vw,3rem)/1.08 Georgia,serif; letter-spacing:-.04em; }
+@font-face { font-family: Schibsted; src:url(/schibsted.woff2) format("woff2"); font-weight:400 900; font-display:swap; }
+body.night { --ink:#f2efe6; --ink-2:#bbb9b0; --rule:#404340; --sheet:#282c29; color:var(--ink); background:#171a19; color-scheme:dark; min-height:100vh; }

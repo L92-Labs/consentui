@@ -100,6 +100,14 @@ test("independent scanner serves the local checker with no cloud binding", async
     const html = await (await request.get(base + "/checker.html")).text();
     expect(html).toContain('id="scan-form"');
     expect(html).not.toContain("consentui-beta.loiu92.workers.dev");
+    for (const path of ["/detectors.html", "/cookies/", "/trackers/33-across.html", "/guide.html"]) {
+      const response = await request.get(base + path);
+      expect(response.ok(), path).toBeTruthy();
+      const doc = await response.text();
+      expect(doc).toContain('href="/checker.html"');
+      expect(doc).not.toContain('href="/home/');
+      expect(doc).not.toContain('href="/"');
+    }
     expect(
       (
         await request.post(base + "/api/check", {

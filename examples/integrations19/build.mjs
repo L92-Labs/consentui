@@ -8,6 +8,18 @@ const escape = (text) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+const logo =
+  '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 2h14v14A14 14 0 0 1 1 2M17 2h14a14 14 0 0 1-14 14M1 18h14v14A14 14 0 0 1 1 18M17 18h14a14 14 0 0 1-14 14"/></svg>';
+// Same root-absolute site chrome as tools/guides.mjs (kept local: this build must not need dist/).
+const primary = [
+  ["/home/", "Home"],
+  ["/checker/", "Inspector"],
+  ["/home/agencies/", "Agencies"],
+  ["/docs/guide.html", "Docs"],
+  ["/home/self-host/", "Self-host"],
+]
+  .map(([href, label]) => `<a href="${href}"${label === "Docs" ? ' aria-current="page"' : ""}>${label}</a>`)
+  .join("");
 const fileLink = (path, label) =>
   `<a href="${github}${path}">${escape(label)} ↗</a>`;
 const index = {
@@ -81,18 +93,19 @@ for (const g of [index, ...guides]) {
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../demo.css">
 <link rel="stylesheet" href="guides.css">
+<link rel="stylesheet" href="../library.css">
 <script src="../theme.js"></script>
 <script src="guides.js" defer></script>
 </head>
-<body>
+<body class="library">
 <a class="skip" href="#main">Skip to content</a>
-<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<header class="site"><a class="brand" href="/home/">${logo}ConsentUI</a><nav aria-label="Primary">${primary}</nav><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button><a class="cta" href="/">Workspace</a></header>
 <main id="main">
 <div class="intro"><small>${listing ? guides.length + " integrations" : escape(g.group)}</small>
 <h1>${title}</h1><p>${escape(g.overview)}</p></div>
 ${listing ? directory() : installation(g)}
 </main>
-<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+<footer class="sitefoot"><span>ConsentUI · Docs</span><nav aria-label="Library"><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></nav></footer>
 </body>
 </html>
 `.replace(/^ +$/gm, "").replaceAll("{%", "&#123;%");

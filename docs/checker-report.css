@@ -1,12 +1,12 @@
 /* Checker report (checker-report.js). Everything is scoped under .cr. Warm red
    palette; html.night switches to the dark set (see theme.js). */
 .cr {
-  --cr-ink: #2a1714;
-  --cr-muted: #6e5650;
-  --cr-paper: #fffaf6;
+  --cr-ink: #242420;
+  --cr-muted: #686860;
+  --cr-paper: #faf8f2;
   --cr-sheet: #ffffff;
-  --cr-wash: #fbf1ec;
-  --cr-line: #ecdcd4;
+  --cr-wash: #efece3;
+  --cr-line: #dad8ce;
   --cr-red: #b3261e;
   --cr-red-ink: #8f1d17;
   --cr-red-wash: #fde5e0;
@@ -15,10 +15,10 @@
   --cr-green: #1e6a43;
   --cr-green-wash: #dcf1e4;
   --cr-focus: #b3261e;
-  --cr-code: #2a1714;
+  --cr-code: #242420;
   --cr-code-ink: #fdeee8;
   --cr-r: 14px;
-  --cr-shadow: 0 1px 2px #2a171410, 0 10px 30px #2a17140d;
+  --cr-shadow: 0 1px 2px #24242010, 0 10px 30px #2424200d;
   color: var(--cr-ink);
   font-family: "Schibsted Grotesk", Schibsted, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 16px;

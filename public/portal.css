@@ -3,8 +3,8 @@
 }
 body {
   margin: 0;
-  color: #19332d;
-  background: #f3f6f4;
+  color: #242420;
+  background: #faf8f2;
   font:
     16px/1.5 system-ui,
     sans-serif;
@@ -14,7 +14,7 @@ main {
   margin: clamp(12px, 7vw, 80px) auto;
   width: min(92%, 760px);
   background: white;
-  border: 1px solid #d6e0dc;
+  border: 1px solid #dad8ce;
   border-radius: 18px;
   padding: clamp(16px, 5vw, 48px);
 }
@@ -51,7 +51,7 @@ dl {
 dt,
 dd {
   margin: 0;
-  border-top: 1px solid #d6e0dc;
+  border-top: 1px solid #dad8ce;
   padding: 10px 8px 10px 0;
   white-space: pre-wrap;
 }
@@ -67,7 +67,7 @@ summary {
 }
 pre {
   white-space: pre-wrap;
-  background: #f3f6f4;
+  background: #faf8f2;
   padding: 16px;
   border-radius: 8px;
   max-height: 380px;
@@ -110,3 +110,4 @@ button:disabled {
     width: 100%;
   }
 }
+h1 { font: 400 clamp(2rem,5vw,3rem)/1.08 Georgia,serif; letter-spacing:-.04em; }

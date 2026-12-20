@@ -160,7 +160,8 @@ export function scanner(env = process.env) {
       }
       if (req.method !== "GET" && req.method !== "HEAD")
         return res.writeHead(405).end();
-      const path = url.pathname === "/" ? "/checker.html" : url.pathname;
+      const path = url.pathname === "/" ? "/checker.html"
+        : url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname;
       const match =
         /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|js|json|svg|woff2)$/i.exec(
           path,
@@ -175,6 +176,9 @@ export function scanner(env = process.env) {
         body = Buffer.from(
           body
             .toString()
+            // Standalone checker has no marketing site or workspace routes.
+            .replace('class="brand" href="/home/"', 'class="brand" href="./"')
+            .replace(/<nav aria-label="Primary">[\s\S]*?<\/nav>/, "")
             .replace(/<a class="dashboard"[^>]*>[\s\S]*?<\/a\s*>/, (link) =>
               dashboard ? link : "",
             )
@@ -184,6 +188,19 @@ export function scanner(env = process.env) {
               dashboard ? dashboard + "/" : "./",
             ),
         );
+      // The portable runner includes the reference library, but no dashboard.
+      if (match[1] === "html" && path !== "/checker.html") {
+        const workspace = dashboard || "https://consentui-beta.loiu92.workers.dev";
+        body = Buffer.from(body.toString()
+          .replace(/<nav[^>]*aria-label="Primary">[\s\S]*?<\/nav>/,
+            '<nav aria-label="Primary"><a href="/checker.html">Inspector</a><a href="/detectors.html">Detectors</a><a href="/guide.html">Docs</a></nav>')
+          .replaceAll('href="/home/"', 'href="/checker.html"')
+          .replaceAll('href="/checker/"', 'href="/checker.html"')
+          .replaceAll('href="./"', 'href="/index.html"')
+          .replace(/href="\/(|banners\.html|status\.html)"/g, 'href="' + workspace + '/$1"')
+          .replace('<body class="fg">', '<body class="fg" data-workspace="' + workspace + '">')
+          .replaceAll("https://consentui-beta.loiu92.workers.dev/", workspace + "/"));
+      }
       res
         .writeHead(200, {
           "content-type": types[match[1]],

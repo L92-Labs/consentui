@@ -1,4 +1,4 @@
-import { guides } from "./guides.mjs";
+import { guides, siteHeader, siteFooter } from "./guides.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { scanVendors as vendors } from "../public/signals.js";
 import * as catalog from "../public/catalog19.js";
@@ -82,21 +82,24 @@ const entries = [...vendors]
 if (new Set(entries.map((e) => e.slug)).size !== entries.length)
   throw Error("Duplicate detector");
 const base = "https://consentui-beta.loiu92.workers.dev/docs/detectors.html";
-const head = read("docs/product.html")
-  .split("    <main")[0]
-  .replace(
-    "ConsentUI · Product and resources",
-    "Tracker detection directory · ConsentUI",
-  )
-  .replace(
-    "  <body>",
-    `  <meta name="description" content="Browse ${entries.length} ConsentUI detection rules for analytics, ads, replay, browser monitoring, booking engines and embeds. Search by vendor, cookie or domain." />
+const head = `<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tracker detection directory · ConsentUI</title>
+  <link rel="icon" href="mark.svg" />
+  <link rel="stylesheet" href="demo.css" />
+  <script src="theme.js"></script>
+  <meta name="description" content="Browse ${entries.length} ConsentUI detection rules for analytics, ads, replay, browser monitoring, booking engines and embeds. Search by vendor, cookie or domain." />
   <link rel="canonical" href="${base}" />
   <link rel="stylesheet" href="detectors.css" />
+  <link rel="stylesheet" href="library.css" />
   <script src="detectors.js" defer></script>
   <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "ItemList", name: "ConsentUI detection directory", numberOfItems: entries.length, itemListElement: entries.map(({ name, slug }, i) => ({ "@type": "ListItem", position: i + 1, name, url: new URL("trackers/"+slug+".html",base).href })) }).replaceAll("<", "\\u003c")}</script>
-  <body>`,
-  );
+  <body class="library">
+    <a class="skip" href="#main">Skip to content</a>
+    ${siteHeader}
+`;
 const markup =
   head +
   `    <main id="main" class="catalog">
@@ -142,6 +145,7 @@ ${entries
       <p>Test the notice before a decision, after refusal, after acceptance, with analytics only and after withdrawal. The browser cannot see hidden downstream activity. <a href="https://github.com/L92-Labs/consentui/blob/main/COVERAGE.md">Review coverage limits ↗</a></p>
       <a href="detectors.json">Download the directory as JSON</a></section>
     </main>
+    ${siteFooter('<a href="cookies/">Cookies</a><a href="markets/">Markets</a><a href="compare/">Compare</a><a href="integrations/">Integrations</a><a href="detectors.json">JSON</a>')}
   </body>
 </html>
 `;

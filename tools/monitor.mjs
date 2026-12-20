@@ -172,6 +172,7 @@ async function run(env, scan, request, browserContext) {
         "/install.js",
         "/tags.js",
         "/dashboard.css",
+        "/field.css",
         "/monitor.js",
       ].map(async (path) => {
         const r = await call(path);

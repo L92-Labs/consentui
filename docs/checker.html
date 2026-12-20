@@ -39,13 +39,15 @@
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="topbar cs-top">
-      <a class="brand" href="./"
-        ><svg class="cs-mark" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M14.8 1a15 15 0 1 0 16.15 16.3h-8.6a6.55 6.55 0 1 1-7.55-7.65Z" /><path d="M17.5 1.1v13.4h13.4A15 15 0 0 0 17.5 1.1Z" /></svg>ConsentUI</a
+      <a class="brand" href="/home/"
+        ><svg class="cs-mark" width="27" height="27" viewBox="0 0 32 32" aria-hidden="true"><path d="M1 2h14v14A14 14 0 0 1 1 2M17 2h14a14 14 0 0 1-14 14M1 18h14v14A14 14 0 0 1 1 18M17 18h14a14 14 0 0 1-14 14"/></svg>ConsentUI</a
       >
-      <nav aria-label="Checker">
-        <a href="#scan-disclosure">How it works</a>
-        <a href="#sim-title">Consent Mode</a>
-        <a href="#evidence-title">Tools</a>
+      <nav aria-label="Primary">
+        <a href="/home/">Home</a>
+        <a href="/checker/" aria-current="page">Inspector</a>
+        <a href="/home/agencies/">Agencies</a>
+        <a href="/docs/guide.html">Docs</a>
+        <a href="/home/self-host/">Self-host</a>
       </nav>
       <div class="actions">
         <button id="theme" type="button" aria-label="Dark mode">
@@ -60,14 +62,15 @@
           </svg>
         </button>
         <a class="dashboard" href="https://consentui-beta.loiu92.workers.dev/"
-          >Dashboard <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" /></svg></a
+          >Workspace <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" /></svg></a
         >
       </div>
     </header>
     <main id="main" class="catalog checker">
       <section class="cs-hero" aria-labelledby="scan-title">
         <div class="cs-copy">
-          <h1 id="scan-title">Does your CMP<br />respect <em>choices?</em></h1>
+          <div class="cs-kicker">Consent Inspector</div>
+          <h1 id="scan-title">Does your banner<br />respect <em>choices?</em></h1>
           <p class="cs-lede">
             Compare tracking before consent and after visitors accept, reject or withdraw. Check requests, storage and Google Consent Mode.
           </p>
@@ -147,6 +150,11 @@
           <figcaption>Example · Analytics starts before the banner appears.</figcaption>
         </figure>
       </section>
+      <nav class="cs-tools" aria-label="Checker tools">
+        <a href="#scan-disclosure">How it works</a>
+        <a href="#sim-title">Consent Mode</a>
+        <a href="#evidence-title">Evidence tools</a>
+      </nav>
 
       <section id="scan-results" class="scan-results" hidden></section>
 

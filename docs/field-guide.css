@@ -1,0 +1,514 @@
+@font-face {
+  font-family: Schibsted;
+  src: url("schibsted.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+/* ConsentUI field guide: docs chrome from the approved alpha.3 tour (Docs page).
+   Loaded after demo.css. Scoped to body.fg so other pages are unaffected. */
+body.fg {
+  font-family: Schibsted, system-ui, sans-serif;
+  --ink: var(--fg-ink);
+  --ink-2: var(--fg-soft);
+  --ink-3: var(--fg-soft);
+  --paper: var(--fg-paper);
+  --rule: var(--fg-rule);
+  --sheet: var(--fg-paper);
+  --wash: var(--fg-tint);
+  --field: var(--fg-paper);
+  --edge: var(--fg-rule);
+  --accept: var(--fg-accent);
+  --accept-ink: var(--fg-paper);
+  --fg-paper: #faf8f2;
+  --fg-ink: #242420;
+  --fg-soft: #686860;
+  --fg-rule: #dad8ce;
+  --fg-tint: #efece3;
+  --fg-peach: #ffc6a6;
+  --fg-accent: #a44018;
+  --fg-signal: #bd4026;
+  background: var(--fg-paper);
+  color: var(--fg-ink);
+  overflow-wrap: anywhere;
+}
+html.night body.fg {
+  --fg-paper: #171a19;
+  --fg-ink: #f2efe6;
+  --fg-soft: #bbb9b0;
+  --fg-rule: #404340;
+  --fg-tint: #282c29;
+  --fg-peach: #763924;
+  --fg-accent: #ffb48a;
+  --fg-signal: #ff9979;
+  color-scheme: dark;
+}
+.fg .fg-header,
+.fg .fg-docs {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.8vw, 68px);
+}
+.fg .fg-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 76px;
+  border-bottom: 1px solid var(--fg-rule);
+  box-sizing: content-box;
+}
+.fg .fg-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -1.2px;
+  color: var(--fg-ink);
+  text-decoration: none;
+}
+.fg .fg-brand svg {
+  width: 27px;
+  height: 27px;
+  color: var(--fg-signal);
+}
+.fg .fg-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fg .fg-nav a {
+  color: var(--fg-soft);
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 0;
+  border-bottom: 1px solid transparent;
+}
+.fg .fg-nav a:hover {
+  color: var(--fg-accent);
+}
+.fg .fg-nav a[aria-current="page"] {
+  color: var(--fg-ink);
+  border-bottom-color: var(--fg-ink);
+}
+.fg .fg-theme {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--fg-rule);
+  border-radius: 50%;
+  background: none;
+  color: var(--fg-ink);
+  cursor: pointer;
+  padding: 0;
+}
+.fg .fg-theme svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fg .fg-theme .sun,
+html.night .fg .fg-theme .moon {
+  display: none;
+}
+html.night .fg .fg-theme .sun {
+  display: block;
+}
+.fg .fg-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border-radius: 8px;
+  background: var(--fg-ink);
+  color: var(--fg-paper);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fg .fg-cta:hover {
+  background: var(--fg-peach);
+  color: var(--fg-ink);
+}
+.fg :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--fg-accent);
+  outline-offset: 2px;
+}
+
+/* Layout: searchable chapter rail + article */
+.fg .fg-docs {
+  display: grid;
+  grid-template-columns: clamp(154px, 19vw, 240px) minmax(0, 1fr);
+  gap: clamp(25px, 5vw, 76px);
+  padding-block: 35px 50px;
+}
+.fg .fg-rail {
+  border-right: 1px solid var(--fg-rule);
+  padding-right: clamp(12px, 2vw, 30px);
+  align-self: start;
+  position: sticky;
+  top: 16px;
+}
+.fg .fg-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0 9px;
+  border: 1px solid var(--fg-rule);
+  border-radius: 7px;
+  color: var(--fg-soft);
+  box-sizing: border-box;
+}
+.fg .fg-search svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.fg .fg-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg-ink);
+  padding: 9px 0;
+}
+.fg .fg-search input:focus-visible {
+  outline: 0;
+}
+.fg .fg-search:focus-within {
+  outline: 2px solid var(--fg-accent);
+  outline-offset: 1px;
+}
+.fg kbd {
+  font: 11px monospace;
+  border: 1px solid var(--fg-rule);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.fg .fg-cap {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font: 10px/1.5 "SFMono-Regular", Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--fg-soft);
+}
+.fg .fg-cap b {
+  color: var(--fg-accent);
+  font-weight: 500;
+}
+.fg .fg-cap i {
+  width: 22px;
+  height: 1px;
+  background: var(--fg-rule);
+}
+.fg .fg-rail .fg-cap {
+  margin: 29px 0 9px 9px;
+}
+.fg .fg-rail a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 10px;
+  color: var(--fg-soft);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.fg .fg-rail a:hover {
+  background: var(--fg-tint);
+  color: var(--fg-ink);
+}
+.fg .fg-rail a[aria-current="page"] {
+  background: var(--fg-tint);
+  font-weight: 650;
+  color: var(--fg-ink);
+}
+.fg .fg-rail a[aria-current="page"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-accent);
+}
+.fg .fg-rail [hidden] {
+  display: none;
+}
+.fg .fg-empty {
+  font-size: 12px;
+  color: var(--fg-soft);
+  padding: 10px;
+}
+.fg .fg-article {
+  min-width: 0;
+}
+.fg .fg-smallnav {
+  display: none;
+}
+
+/* Intro with signature book artwork */
+.fg .fg-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30%;
+  gap: 14px;
+  align-items: center;
+  padding: 5px 0 28px;
+  border-bottom: 1px solid var(--fg-rule);
+  margin-bottom: 8px;
+}
+.fg .fg-intro h1 {
+  margin: 18px 0 12px;
+  font-size: clamp(36px, 5vw, 58px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.fg .fg-intro p {
+  font-size: clamp(14px, 1.35vw, 18px);
+  margin: 0;
+  max-width: 43ch;
+  color: var(--fg-soft);
+}
+.fg .fg-book {
+  height: auto;
+  stroke: none;
+  width: 100%;
+  max-height: 252px;
+  display: block;
+  color: var(--fg-ink);
+}
+.fg .fg-book circle {
+  fill: var(--fg-peach);
+}
+
+/* Quickstart steps */
+.fg .fg-step {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 13px;
+  margin: 27px 0;
+}
+.fg .fg-number {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--fg-rule);
+  border-radius: 50%;
+  font: 11px "SFMono-Regular", Consolas, monospace;
+  color: var(--fg-ink);
+}
+.fg .fg-step h2 {
+  margin: 0;
+  line-height: 30px;
+}
+.fg .fg-step p {
+  margin: 4px 0 13px;
+}
+.fg .fg-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-ink);
+  border-bottom: 1px solid var(--fg-ink);
+  padding-bottom: 2px;
+  text-decoration: none;
+}
+.fg .fg-code {
+  background: #202421;
+  color: #fffaf3;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 14px;
+}
+.fg .fg-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 15px;
+  border-bottom: 1px solid #40433f;
+}
+.fg .fg-bar button {
+  font: 500 12px inherit;
+  font-size: 12px;
+  color: #b8bdb5;
+  height: 43px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.fg .fg-bar button[aria-pressed="true"] {
+  border-bottom-color: #ffbc92;
+  color: #fff;
+}
+.fg .fg-bar .fg-copy {
+  margin-left: auto;
+  color: #fff;
+}
+.fg .fg-code pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 17px;
+  font: 12px/1.85 ui-monospace, monospace;
+  color: #e9e7df;
+  background: none;
+  border: 0;
+}
+.fg .fg-code pre[hidden] {
+  display: none;
+}
+.fg .fg-note {
+  padding: 16px;
+  border-left: 2px solid var(--fg-accent);
+  background: var(--fg-tint);
+  margin: 18px 0;
+  font-size: 13px;
+}
+.fg .fg-next {
+  display: block;
+  text-align: right;
+  border-top: 1px solid var(--fg-rule);
+  padding: 18px 0;
+  margin-top: 32px;
+  color: var(--fg-ink);
+  text-decoration: none;
+}
+.fg .fg-next small {
+  display: block;
+  color: var(--fg-soft);
+  margin-bottom: 6px;
+}
+
+/* Existing page content inside the article keeps demo.css styling. */
+.fg .fg-article > [data-content],
+.fg .fg-article > .reference {
+  max-width: none;
+  margin: 0;
+  padding-inline: 0;
+}
+
+/* Playground: rail collapses to the picker at all widths. */
+.fg .fg-docs.fg-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fg .fg-docs.fg-wide .fg-rail {
+  display: none;
+}
+.fg .fg-docs.fg-wide .fg-smallnav {
+  display: flex;
+}
+
+@media (max-width: 900px) {
+  .fg .fg-header {
+    gap: 12px;
+  }
+  .fg .fg-brand {
+    font-size: 18px;
+  }
+  .fg .fg-docs {
+    gap: 23px;
+  }
+  .fg .fg-intro {
+    grid-template-columns: minmax(0, 1fr) 25%;
+  }
+}
+@media (max-width: 660px) {
+  .fg .fg-header {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    height: auto;
+    gap: 0 8px;
+    padding-top: 14px;
+  }
+  .fg .fg-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 48px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .fg .fg-nav a {
+    font-size: 12px;
+  }
+  .fg .fg-cta {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .fg .fg-docs {
+    display: block;
+    padding-block: 18px;
+  }
+  .fg .fg-rail {
+    display: none;
+  }
+  .fg .fg-smallnav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .fg .fg-smallnav .fg-search {
+    flex: 1;
+  }
+  .fg .fg-smallnav select {
+    width: 55%;
+    padding: 9px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--fg-ink);
+    background: var(--fg-paper);
+    border: 1px solid var(--fg-rule);
+    border-radius: 7px;
+  }
+  .fg .fg-intro {
+    grid-template-columns: minmax(0, 1fr) 25%;
+    padding-bottom: 20px;
+    gap: 6px;
+  }
+  .fg .fg-intro h1 {
+    font-size: clamp(29px, 7.4vw, 44px);
+    margin: 10px 0;
+  }
+  .fg .fg-intro p {
+    font-size: 13px;
+    grid-column: 1 / -1;
+  }
+  .fg .fg-step {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 10px;
+    margin: 22px 0;
+  }
+  .fg .fg-number {
+    width: 26px;
+    height: 26px;
+  }
+  .fg .fg-step h2 {
+    line-height: 26px;
+  }
+}
+
+.fg main.fg-article { margin:0; padding:0; width:100%; max-width:none; }
+.fg [data-content] .intro { padding:20px 0; margin:0; }
+.fg [data-content] .intro p { margin:0; }
+.fg [data-content] .reference { display:block; }
+.fg .reference .rail { display:flex; flex-wrap:wrap; position:static; gap:14px; margin-block:20px; }
+.fg .reference .rail small { width:100%; }
+.fg .guide article { scroll-margin-top:24px; }
+.fg .fg-rail [hidden] { display:none; }

@@ -9,8 +9,15 @@ const LABELS = {
   preferences: "Preferences",
   marketing: "Marketing",
 };
-const VENDORS =
-  "This example page names no real vendors. Analytics counts visits and session replay records page interactions. Each stays off until you allow it.";
+const VENDORS = {
+  en: "This demo uses no external services. Choose which test events to allow. They stay in this browser.",
+  fr: "Cette démo n’utilise aucun service externe. Choisissez les événements de test à autoriser. Ils restent dans ce navigateur.",
+  de: "Diese Demo nutzt keine externen Dienste. Wählen Sie aus, welche Testereignisse Sie zulassen. Sie bleiben in diesem Browser.",
+  es: "Esta demo no usa servicios externos. Elige qué eventos de prueba permites. Se quedan en este navegador.",
+  "pt-BR": "Esta demonstração não usa serviços externos. Escolha quais eventos de teste permitir. Eles ficam neste navegador.",
+  ja: "このデモでは外部サービスを使用しません。許可するテストイベントを選択してください。データはこのブラウザー内にのみ保存されます。",
+  ar: "لا يستخدم هذا العرض أي خدمات خارجية. اختر أحداث الاختبار التي تسمح بها. تبقى الأحداث في هذا المتصفح.",
+};
 const SDK_DEFAULT_ACCENT = "#176349";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -94,7 +101,7 @@ function mount() {
         locale: config.locale,
         theme: "light",
         storageKey: "consentui-home",
-        vendors: VENDORS,
+        vendors: VENDORS[config.locale] || VENDORS.en,
         privacyUrl: "#demo",
         ...(brand ? { brand } : {}),
         onChange() {

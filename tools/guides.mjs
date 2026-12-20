@@ -17,6 +17,11 @@ const steps={
  booking:"Compare the reservation link with the loaded booking widget. Open the booking origin only with permission, then repeat the test with a fresh choice.",
  embed:"Test before scrolling the frame into view, after activating it and again after withdrawal. Distinguish markup from actual network traffic."
 };
+const logo='<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 2h14v14A14 14 0 0 1 1 2M17 2h14a14 14 0 0 1-14 14M1 18h14v14A14 14 0 0 1 1 18M17 18h14a14 14 0 0 1-14 14"/></svg>';
+const themeIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg>';
+// Shared site chrome for generated library pages. Links are root-absolute so every depth matches.
+export const siteHeader='<header class="site"><a class="brand" href="/home/">'+logo+'ConsentUI</a><nav aria-label="Primary">'+[["/home/","Home"],["/checker/","Inspector"],["/home/agencies/","Agencies"],["/docs/guide.html","Docs"],["/home/self-host/","Self-host"]].map(([h,t])=>'<a href="'+h+'"'+(t==="Docs"?' aria-current="page"':"")+'>'+t+'</a>').join("")+'</nav><button id="theme" aria-label="Dark mode" type="button">'+themeIcon+'</button><a class="cta" href="/">Workspace</a></header>';
+export const siteFooter=links=>'<footer class="sitefoot"><span>ConsentUI · Docs</span><nav aria-label="Library">'+links+'</nav></footer>';
 const regions=new Intl.DisplayNames("en",{type:"region"});
 export function guides(entries,check){
  const paths=["","detectors.html","product.html","guide.html","developers.html","checker.html",...readdirSync("docs/integrations").filter(f=>f.endsWith(".html")).sort().map(f=>"integrations/"+(f==="index.html"?"":f))];
@@ -36,16 +41,18 @@ export function guides(entries,check){
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · ConsentUI</title>
 <meta name="description" content="${esc(summary)}"><link rel="canonical" href="${root+path}">
-<link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../demo.css"><link rel="stylesheet" href="../reference.css"><script src="../theme.js"></script>
-</head><body>
+<link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../demo.css"><link rel="stylesheet" href="../reference.css"><link rel="stylesheet" href="../library.css"><script src="../theme.js"></script>
+</head><body class="library">
 <a class="skip" href="#main">Skip to content</a>
-<header class="guidebar"><a class="brand" href="../"><span class="mark" aria-hidden="true"></span>ConsentUI</a><nav aria-label="Reference"><a href="../detectors.html">Directory</a><a href="../checker.html">Free checker</a></nav><button id="theme" aria-label="Dark mode" type="button"><span aria-hidden="true">◐</span></button></header>
+${siteHeader}
 <main class="reference" id="main"><small>${esc(section)}</small>
 <h1>${esc(title)}</h1><p class="lede">${esc(summary)}</p>
 ${body.replace(/[ \t]+$/gm, "")}
 <aside><h2>Test your implementation</h2><p>Use a staging site and synthetic data. Review the evidence before applying suggested changes.</p>
 <a href="../checker.html">Open the free checker →</a> · <a href="../integrations/">Installation guides</a> · <a href="https://consentui-beta.loiu92.workers.dev/">Open dashboard</a></aside>
-</main></body></html>
+</main>
+${siteFooter('<a href="../detectors.html">Directory</a><a href="../cookies/">Cookies</a><a href="../markets/">Markets</a><a href="../compare/">Compare</a><a href="../integrations/">Integrations</a>')}
+</body></html>
 `);
  }
  const cookies=[];
@@ -93,5 +100,5 @@ ${body.replace(/[ \t]+$/gm, "")}
  }
  page("compare/","Selection guide","Compare open-source consent tools","Choose a project to compare its configuration model and plan an implementation trial.",'<div class="links">'+compare.map(([slug,name])=>a(slug+".html","ConsentUI vs "+name)).join("")+"</div>");
  for(const dir of ["markets","trackers","cookies","compare"])for(const file of readdirSync("docs/"+dir))if(file.endsWith(".html")&&!generated.has(dir+"/"+file))throw Error("Remove obsolete generated page "+dir+"/"+file);
- emit("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"  <url><loc>"+new URL("/home/", root).href+"</loc></url>\n"+paths.map(p=>"  <url><loc>"+(p==="checker.html"?checkerUrl:root+p)+"</loc></url>").join("\n")+"\n</urlset>\n");
+ emit("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+["/home/", "/home/agencies/", "/home/self-host/", "/home/releases/"].map(path=>"  <url><loc>"+new URL(path, root).href+"</loc></url>\n").join("")+paths.map(p=>"  <url><loc>"+(p==="checker.html"?checkerUrl:root+p)+"</loc></url>").join("\n")+"\n</urlset>\n");
 }

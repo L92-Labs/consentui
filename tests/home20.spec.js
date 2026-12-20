@@ -38,6 +38,11 @@ test.beforeAll(async () => {
 test.afterAll(() => server?.close());
 
 const html = readFileSync(join(root, "public/home/index.html"), "utf8");
+const SUBPAGES = ["/home/agencies/", "/home/self-host/", "/home/releases/"];
+const pages = Object.fromEntries(["/home/", ...SUBPAGES].map((p) => [p, readFileSync(join(root, "public", p, "index.html"), "utf8")]));
+const NAV = [["Home", "/home/"], ["Inspector", "/checker/"], ["Agencies", "/home/agencies/"], ["Docs", "/docs/guide.html"], ["Self-host", "/home/self-host/"]];
+// Anchors earlier homepage versions linked to; they must keep landing on content.
+const OLD_ANCHORS = ["demo", "how", "guides", "agencies", "self-host", "limits", "roadmap", "changelog"];
 
 async function open(page) {
   const problems = [];
@@ -52,8 +57,10 @@ async function open(page) {
 
 test("homepage keeps the strict CSP: no inline code, external scripts or tracking", async ({ page }) => {
   expect(csp).toContain("script-src 'self'");
-  expect(html.replace(/<pre[\s\S]*?<\/pre>/g, "")).not.toMatch(/\sstyle=|<style|\son[a-z]+=/i);
-  for (const [, tag] of html.matchAll(/<script([^>]*)>/g)) expect(tag).toMatch(/src="[^"/:]+\.js"|src="\/[^"]+\.js"/);
+  for (const [path, doc] of Object.entries(pages)) {
+    expect(doc.replace(/<pre[\s\S]*?<\/pre>/g, ""), path).not.toMatch(/\sstyle=|<style|\son[a-z]+=/i);
+    for (const [, tag] of doc.matchAll(/<script([^>]*)>/g)) expect(tag, path).toMatch(/src="[^"/:]+\.js"|src="\/[^"]+\.js"/);
+  }
   const { problems, foreign } = await open(page);
   await page.waitForLoadState("networkidle");
   expect(problems).toEqual([]);
@@ -94,6 +101,8 @@ test("live banner runs the real SDK inside the stage and reports each choice", a
   await expect(row("marketing")).toHaveAttribute("data-state", "pending");
   await control("Concierge").check();
   await expect(page.locator("#stage .consentui")).toHaveAttribute("data-layout", "concierge");
+  await page.selectOption('select[name="locale"]', "fr");
+  await expect(page.locator("#stage .consentui")).toContainText("Cette démo");
   await page.selectOption('select[name="locale"]', "ar");
   await expect(page.locator("#stage .consentui")).toHaveAttribute("dir", "rtl");
 
@@ -134,7 +143,69 @@ test("internal links resolve to shipped dashboard, checker, playground and docs 
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) expect(html, id).toContain(`id="${id}"`);
 });
 
+test("internal links on every subpage resolve and in-page anchors exist", async ({ request }) => {
+  for (const path of SUBPAGES) {
+    const doc = pages[path];
+    expect(doc).toContain(`<link rel="canonical" href="https://consentui-beta.loiu92.workers.dev${path}" />`);
+    const links = [...new Set([...doc.matchAll(/href="([^"]+)"/g)].map((m) => m[1]))];
+    for (const link of links.filter((l) => l.startsWith("/"))) {
+      const res = await request.get(base + link.split("#")[0]);
+      expect(res.status(), `${path} -> ${link}`).toBe(200);
+    }
+    for (const link of links.filter((l) => /^https?:/.test(l) && !l.includes(path))) expect(new URL(link).hostname, link).toBe("github.com");
+    expect(links.filter((l) => !/^(\/|#|https:)/.test(l)), path).toEqual([]);
+    for (const [, id] of doc.matchAll(/href="#([^"]+)"/g)) expect(doc, `${path}#${id}`).toContain(`id="${id}"`);
+    // Cross-page deep links must hit a real id on the target page.
+    for (const [, target, id] of doc.matchAll(/href="(\/home\/[^"#]*)#([^"]+)"/g)) expect(pages[target], `${target}#${id}`).toContain(`id="${id}"`);
+  }
+  for (const [, target, id] of html.matchAll(/href="(\/home\/[^"#]*)#([^"]+)"/g)) expect(pages[target], `${target}#${id}`).toContain(`id="${id}"`);
+  for (const id of OLD_ANCHORS) expect(html, `#${id}`).toContain(`id="${id}"`);
+  expect(pages["/home/releases/"]).toContain('id="roadmap"');
+  expect(pages["/home/releases/"]).toContain('id="changelog"');
+});
+
+test("primary nav, logo, theme toggle and Workspace match on every page", async ({ page }) => {
+  for (const path of ["/home/", ...SUBPAGES]) {
+    await page.goto(base + path);
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    const items = await nav.locator("a").evaluateAll((as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
+    expect(items, path).toEqual(NAV);
+    const current = NAV.find(([, h]) => h === path);
+    if (current) await expect(nav.getByRole("link", { name: current[0], exact: true })).toHaveAttribute("aria-current", "page");
+    else await expect(nav.locator("[aria-current]")).toHaveCount(0);
+    await expect(page.locator("header .brand svg")).toBeVisible();
+    await expect(page.locator("header a.cta")).toHaveAttribute("href", "/");
+    await expect(page.locator("header a.cta")).toHaveText(/Workspace/);
+    await expect(page.locator('a[href="/banners.html"]').first()).toBeAttached();
+  }
+});
+
+test("theme toggle switches light and dark, persists across pages and keeps the banner visible", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await open(page);
+  const toggle = page.locator("[data-theme-toggle]");
+  await expect(toggle).toHaveAttribute("aria-label", "Switch to dark mode");
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await paper();
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(toggle).toHaveAttribute("aria-label", "Switch to light mode");
+  expect(await paper()).not.toBe(light);
+  await expect(page.locator("#stage .consentui dialog")).toBeVisible();
+  await page.goto(base + "/home/agencies/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.locator("[data-theme-toggle]").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.goto(base + "/home/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
 test("copy avoids pricing, compliance guarantees and fictional metrics", async () => {
+  for (const [path, doc] of Object.entries(pages)) {
+    const body = doc.replace(/<pre[\s\S]*?<\/pre>/g, "").replace(/<[^>]+>/g, " ");
+    expect(body, path).not.toMatch(/pricing|per month|\/mo\b|free trial|[$€£]\s?\d/i);
+    expect(body, path).not.toMatch(/(gdpr|ccpa|fully|100%)[ -]compliant|guarantee|certified cmp|trusted by|\d[\d,.]*\+?\s(sites|customers|users|companies)/i);
+  }
   const text = html.replace(/<pre[\s\S]*?<\/pre>/g, "").replace(/<[^>]+>/g, " ");
   expect(text).not.toMatch(/pricing|per month|\/mo\b|free trial|[$€£]\s?\d/i);
   expect(text).not.toMatch(/(gdpr|ccpa|fully|100%)[ -]compliant|guarantee|certified cmp|trusted by|\d[\d,.]*\+?\s(sites|customers|users|companies)/i);
@@ -154,5 +225,11 @@ for (const [name, viewport] of [["phone", { width: 375, height: 812 }], ["tablet
     expect(box.x).toBeGreaterThanOrEqual(stage.x - 1);
     expect(box.x + box.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
     await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    for (const path of SUBPAGES) {
+      await page.goto(base + path);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
+      await expect(page.getByRole("heading", { level: 1 }), path).toBeInViewport();
+    }
   });
 }

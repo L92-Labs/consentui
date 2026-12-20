@@ -1,0 +1,152 @@
+/* ConsentUI dashboard · Field (alpha3 tour visual system).
+   Loaded last: re-maps the shared tokens to warm paper / charcoal / red,
+   serif display type and Schibsted UI text. Selectors and markup unchanged. */
+@font-face {
+  font-family: Schibsted;
+  src: url(/schibsted.woff2) format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+:root {
+  --paper: #faf8f2;
+  --sheet: #fffdf8;
+  --sheet-2: #f6f3ea;
+  --ink: #242420;
+  --ink-2: #4a4a44;
+  --ink-3: #686860;
+  --rule: #dad8ce;
+  --rule-2: #e8e5dc;
+  --accept: #242420;
+  --accept-ink: #faf8f2;
+  --accept-wash: #efece3;
+  --forest: #1d4033;
+  --custom: #a9512b;
+  --reject: #efece3;
+  --alert: #bd4026;
+  --alert-wash: #fbeee7;
+  --wash: #efece3;
+  --field: #fffdf8;
+  --field-hover: #f6f3ea;
+  --code-bg: #242420;
+  --code-ink: #f2efe6;
+  --signal: #bd4026;
+  --accent: #a44018;
+  --ok: #23664e;
+  --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --sans: Schibsted, Arial, system-ui, sans-serif;
+  --shadow: 0 1px 2px #24242008, 0 8px 28px #2424200d;
+  --shadow-sm: 0 1px 2px #24242012, 0 2px 6px #24242008;
+}
+html:has(> body.night),
+body.night {
+  --paper: #171a19;
+  --sheet: #1f2321;
+  --sheet-2: #282c29;
+  --ink: #f2efe6;
+  --ink-2: #d4d1c8;
+  --ink-3: #bbb9b0;
+  --rule: #404340;
+  --rule-2: #303431;
+  --accept: #f2efe6;
+  --accept-ink: #171a19;
+  --accept-wash: #282c29;
+  --forest: #deeee2;
+  --custom: #ffc6a6;
+  --reject: #282c29;
+  --alert: #ff9979;
+  --alert-wash: #3a2520;
+  --wash: #282c29;
+  --field: #1b1e1d;
+  --field-hover: #232725;
+  --code-bg: #101211;
+  --code-ink: #f2efe6;
+  --signal: #ff9979;
+  --accent: #ffb48a;
+  --ok: #b1e2c1;
+}
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+body {
+  font-family: var(--sans);
+}
+h1,
+h2,
+.welcome h1,
+.view-head h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+h3 {
+  letter-spacing: -0.01em;
+}
+/* Red mark, matching /mark.svg and the tour. */
+.topbar .mark,
+.mark {
+  background: url(/mark.svg) center / 22px 22px no-repeat;
+  box-shadow: none;
+  border-radius: 0;
+  transform: none;
+}
+.topbar .mark .i {
+  visibility: hidden;
+}
+.brand {
+  font-family: var(--serif);
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+/* Charcoal primary buttons, square-ish field controls. */
+button,
+input,
+select,
+textarea {
+  border-radius: 6px;
+}
+button.primary,
+#save,
+#attach {
+  background: var(--accept);
+  border-color: var(--accept);
+  color: var(--accept-ink);
+  box-shadow: none;
+}
+button.primary:hover,
+#save:hover,
+#attach:hover {
+  filter: none;
+  background: color-mix(in srgb, var(--accept) 86%, var(--signal));
+}
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+a {
+  text-underline-offset: 3px;
+}
+.topbar {
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-bottom: 1px solid var(--rule);
+}
+#views button[aria-current="page"],
+#views button[aria-pressed="true"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--signal);
+}
+@media (max-width: 420px) {
+  .brand {
+    font-size: 17px;
+  }
+}
+/* Sample CTA shares the charcoal primary. */
+#sample,
+#sample:hover {
+  background: var(--accept);
+  border-color: var(--accept);
+  color: var(--accept-ink);
+  box-shadow: none;
+}
+#welcome .eyebrow { color: var(--signal); }
