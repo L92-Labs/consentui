@@ -143,10 +143,45 @@ test("owner-only workspace guidance, seven tasks, minimized evidence, atomic lim
         JSON.stringify({
           state: "review",
           origin: "private",
+          verification: {
+            scenarios: 4,
+            googleFailures: i,
+            serverFailures: 1 - i,
+            replayFailures: 0,
+            googleChecked: "private",
+            raw: "private",
+          },
+          dialogQA: {
+            checked: 1,
+            accessibilityFailures: i,
+            prominenceFailures: 1 - i,
+            title: "private",
+          },
+          coverage: {
+            pages: 1,
+            scanned: 1,
+            banners: 1,
+            proxyPages: i,
+            inventory: false,
+            url: "private",
+          },
+          ...(i
+            ? {
+                visual: {
+                  compared: 1,
+                  changed: 1,
+                  missing: 0,
+                  image: "private",
+                },
+                rateAnomaly: true,
+                newVendors: ["private"],
+                newVendorCount: 2,
+              }
+            : {}),
           checks: [
             {
               scenario: "reject",
-              violations: ["private"],
+              violations: [],
               matches: ["private"],
               complete: true,
             },
@@ -210,6 +245,47 @@ test("owner-only workspace guidance, seven tasks, minimized evidence, atomic lim
       });
       expect(r.status()).toBe(200);
     }
+    const evidence = sent.map((body) =>
+      JSON.parse(JSON.parse(body).messages[0].content.split("Evidence: ")[1]),
+    );
+    for (const index of [1, 3, 4, 5, 6]) {
+      expect(evidence[index].current).toEqual(
+        expect.objectContaining({
+          state: "review",
+          checks: [expect.objectContaining({ complete: true, violations: 0 })],
+          verification: {
+            scenarios: 4,
+            googleFailures: 1,
+            serverFailures: 0,
+            replayFailures: 0,
+          },
+          dialogQA: {
+            checked: 1,
+            accessibilityFailures: 1,
+            prominenceFailures: 0,
+          },
+          coverage: {
+            pages: 1,
+            scanned: 1,
+            banners: 1,
+            proxyPages: 1,
+            inventory: false,
+          },
+          visual: { compared: 1, changed: 1, missing: 0 },
+          rateAnomaly: true,
+          reportedNewVendors: 1,
+          newVendorCount: 2,
+        }),
+      );
+    }
+    expect(evidence[1].previous).toMatchObject({
+      verification: { googleFailures: 0, serverFailures: 1 },
+      dialogQA: { accessibilityFailures: 0, prominenceFailures: 1 },
+      coverage: { proxyPages: 0 },
+    });
+    expect(evidence[1].previous).not.toHaveProperty("visual");
+    expect(evidence[0]).toEqual({ purposes: ["analytics"] });
+    expect(evidence[2]).toEqual({ domain: "vendor.com" });
     expect(sent.join("")).not.toContain("private");
     expect(sent.join("")).toContain("vendor.com");
     expect((await call(owner, { feature: "copy" })).status()).toBe(503);

@@ -24,11 +24,50 @@ const categories = [
   "unknown",
 ];
 const purpose = new Map(scanVendors.map((v) => [v.name, v.purpose]));
+// Preserve a missing measurement as absent, distinct from an observed zero.
+// Never forward an entire stored object, even when it came from Monitoring.
+function counters(source, keys) {
+  const entries = keys
+    .filter((key) => Number.isSafeInteger(source?.[key]) && source[key] >= 0)
+    .map((key) => [key, source[key]]);
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 function metrics(report) {
+  const coverage = counters(report.coverage, [
+    "pages",
+    "scanned",
+    "banners",
+    "proxyPages",
+  ]);
+  if (coverage && typeof report.coverage.inventory === "boolean")
+    coverage.inventory = report.coverage.inventory;
   return {
     state: ["review", "pass", "unavailable"].includes(report.state)
       ? report.state
       : "unknown",
+    coverage,
+    verification: counters(report.verification, [
+      "scenarios",
+      "googleChecked",
+      "googleWithheld",
+      "googleFailures",
+      "serverAttested",
+      "serverFailures",
+      "replayFailures",
+      "storageUnavailable",
+    ]),
+    dialogQA: counters(report.dialogQA, [
+      "checked",
+      "accessibilityFailures",
+      "prominenceFailures",
+    ]),
+    visual: counters(report.visual, ["compared", "changed", "missing"]),
+    rateAnomaly: report.rateAnomaly === true ? true : undefined,
+    reportedNewVendors: Array.isArray(report.newVendors)
+      ? report.newVendors.length
+      : undefined,
+    ...counters(report, ["newVendorCount"]),
     checks: report.checks.map((c) => ({
       scenario: [
         "initial",
