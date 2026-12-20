@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Choose a workspace · ConsentUI</title>
+  <link rel="stylesheet" href="/dashboard.css" />
+  <link rel="stylesheet" href="/workspace.css" />
+  <body>
+    <script src="/theme.js"></script>
+    <script src="/identity.js" defer></script>
+    <main class="editions">
+      <a href="/" class="brand">ConsentUI</a>
+      <h1>Where will you manage consent?</h1>
+      <p>
+        Start with one site. Keep each client’s receipts, access and published
+        notices in a separate workspace.
+      </p>
+      <div class="edition-grid">
+        <section class="sec">
+          <small>Open source</small>
+          <h2>Self-hosted</h2>
+          <p>
+            Run the dashboard and API on your own infrastructure, or use the
+            standalone SDK. No subscription required.
+          </p>
+          <ul>
+            <li>MIT-licensed core</li>
+            <li>Node with SQLite or Cloudflare with D1</li>
+            <li>Agency reports included by default</li>
+          </ul>
+          <a href="https://github.com/L92-Labs/consentui/blob/main/PLATFORM.md"
+            >Set up your server ↗</a
+          >
+        </section>
+        <section class="sec">
+          <small>Managed workspace</small>
+          <h2>Hosted</h2>
+          <p>
+            Sign in with a passkey and publish a notice without operating a
+            server.
+          </p>
+          <ul>
+            <li>Signed decisions and version history</li>
+            <li>Regional previews and monitoring</li>
+            <li>Optional Pro support subscription</li>
+          </ul>
+          <a href="/">Open dashboard →</a>
+        </section>
+        <section class="sec">
+          <small>Multiple clients</small>
+          <h2>Agency</h2>
+          <p>
+            Use your own login. Clients retain ownership and decide what you can
+            change.
+          </p>
+          <ul>
+            <li>Client portfolio and scan status</li>
+            <li>Viewer and editor access</li>
+            <li>Branded, offline client reports</li>
+          </ul>
+          <a href="/#agency">Open client workspaces →</a>
+        </section>
+      </div>
+      <p>
+        Hosted plans depend on the operator. If billing is enabled, review
+        prices in checkout before subscribing.
+      </p>
+      <section class="sec">
+        <h2>Do you already use an IAB TCF provider?</h2>
+        <p>
+          Keep your provider’s banner. In Projects → Install, generate a consent
+          listener for the vendor you use. No CMP ID is needed from you.
+          ConsentUI’s own TCF interface remains a separate preview.
+        </p>
+        <a href="/tcf-lab.html">Explore the preview →</a>
+      </section>
+    </main>
+  </body>
+</html>

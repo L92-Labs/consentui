@@ -1,6 +1,10 @@
 // Consent and receipt delivery never depend on the payment provider.
 export async function billing(env, owner, action, origin, fetcher = fetch) {
   const product = env.POLAR_PRODUCT_ID;
+  const agency = env.POLAR_AGENCY_PRODUCT_ID;
+  if (agency && (!product || !env.POLAR_TOKEN || agency === product))
+    throw Error("Invalid Agency billing configuration");
+  if (action === "agency" && !agency) throw new Response(null, { status: 503 });
   if (!product || !env.POLAR_TOKEN) {
     if (action) throw new Response(null, { status: 503 });
     return { plan: "Free", configured: false };
@@ -34,14 +38,16 @@ export async function billing(env, owner, action, origin, fetcher = fetch) {
       new URL(origin).origin !== origin
     )
       throw Error("Missing billing configuration");
-    const p = await request("products/" + encodeURIComponent(product));
-    if (
-      p.organization_id !== env.POLAR_ORGANIZATION_ID ||
-      p.id !== product ||
-      p.is_archived !== false ||
-      !p.is_recurring
-    )
-      throw Error("Invalid subscription product");
+    for (const candidate of [product, agency].filter(Boolean)) {
+      const p = await request("products/" + encodeURIComponent(candidate));
+      if (
+        p.organization_id !== env.POLAR_ORGANIZATION_ID ||
+        p.id !== candidate ||
+        p.is_archived !== false ||
+        !p.is_recurring
+      )
+        throw Error("Invalid subscription product");
+    }
   }
   const state = await request(
     "customers/external/" + encodeURIComponent(owner) + "/state",
@@ -55,13 +61,20 @@ export async function billing(env, owner, action, origin, fetcher = fetch) {
       state.external_id !== owner)
   )
     throw Error("Invalid billing account");
-  const active = state?.active_subscriptions.some(
-    (s) => s.product_id === product,
-  );
+  const agencyActive =
+    !!agency &&
+    state?.active_subscriptions.some((s) => s.product_id === agency);
+  const active =
+    agencyActive ||
+    state?.active_subscriptions.some((s) => s.product_id === product);
   if (!action)
     return {
       configured: true,
-      plan: active ? (production ? "Pro" : "Pro sandbox") : "Free",
+      plan: active
+        ? (agencyActive ? "Agency" : "Pro") + (production ? "" : " sandbox")
+        : "Free",
+      agencyAvailable: !!agency,
+      portfolio: !agency || !!agencyActive,
       sandbox: !production,
       customer: !!state,
     };
@@ -73,7 +86,7 @@ export async function billing(env, owner, action, origin, fetcher = fetch) {
         return_url: origin + "/",
       })
     : await request("checkouts/", {
-        products: [product],
+        products: [action === "agency" ? agency : product],
         external_customer_id: owner,
         success_url: origin + "/",
       });

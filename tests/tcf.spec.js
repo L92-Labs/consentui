@@ -83,6 +83,36 @@ test("isolated TCF operator build emits service-specific choices and handles wit
   await page.getByText("Accept all").click();
   const record = await last();
   expect(record.eventStatus).toBe("useractioncomplete");
+  const signals = await page.evaluate(async () => {
+    const { watchVendor } = await import("/partner.js");
+    const original = window.__tcfapi;
+    const events = [];
+    const allowed = window.events.at(-1);
+    let handle;
+    window.__tcfapi = (command, version, cb, id) => {
+      if (command === "addEventListener") handle = cb;
+      else {
+        events.push("removed");
+        cb(true);
+      }
+    };
+    const stop = watchVendor({
+      vendorId: 1,
+      purposes: [1],
+      onChange: (value) => events.push(value),
+    });
+    handle(allowed, true);
+    handle({ ...allowed, tcString: "invalid" }, true);
+    handle({ ...allowed, publisher: { restrictions: { 1: { 1: 0 } } } }, true);
+    handle({ ...allowed, gdprApplies: false }, true);
+    handle({ ...allowed, eventStatus: "cmpuishown" }, true);
+    handle(allowed, true);
+    handle({ ...allowed, vendor: { consents: { 1: false } } }, true);
+    stop();
+    window.__tcfapi = original;
+    return events;
+  });
+  expect(signals).toEqual([false, true, false, true, false, "removed"]);
   const decoded = TCString.decode(record.tcString);
   expect(decoded.isServiceSpecific).toBe(true);
   expect(decoded.policyVersion).toBe(5);

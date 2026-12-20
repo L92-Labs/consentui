@@ -42,3 +42,25 @@ Keep tags off on missing data, pending UI and errors. Integrators must evaluate 
 ## Verification
 
 Run `npm run build && npx playwright test tests/tcf.spec.js`. The isolated test compiles its own in-memory fixture. No fixture ID is part of the default build. Before any live rollout, verify the full disclosures, legal bases, translations, device storage, accessibility, cross-frame integrations and consent lifecycle with the intended vendors and IAB validation process.
+
+## Using a client's existing CMP in 1.5
+
+Keep the client's registered CMP as the only source of TCF signals. The [IAB Europe registration overview](https://iabeurope.eu/join-the-tcf/) explains when publishers can use a participating CMP. Do not copy another provider's ID into ConsentUI. No IAB registration or CMP ID setting is needed to run this read-only connector.
+
+In Projects → Install, open **Already using a registered TCF provider?** Choose the receiving vendor's GVL ID, every consent purpose it requires and any required special features. The generated ES module replaces the usual ConsentUI banner snippet on that page. Load the provider stub first, define service-specific start and stop functions, then attach the listener. The npm entry is `consentui/partner`.
+
+```js
+import { watchVendor } from "consentui/partner";
+
+const disconnect = watchVendor({
+  vendorId: service.gvlId,
+  purposes: service.consentPurposes,
+  specialFeatures: service.specialFeatures ?? [],
+  onChange: allowed => allowed ? service.start() : service.stop()
+});
+// Call disconnect() when unmounting the integration.
+```
+
+The connector starts denied. It listens through the [IAB CMP API](https://github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework/blob/master/TCFv2/IAB%20Tech%20Lab%20-%20CMP%20API%20v2.md) and checks service-specific policy 5 TC data against the encoded string, disclosed vendor segment, vendor consent, required purposes, special features and publisher restrictions. Pending, out-of-scope, malformed and unsupported signals stay denied. The callback must tolerate an initial stop and cancel pending asynchronous initialization on withdrawal. If the stub was absent, reconnect after it loads.
+
+This connector does not validate a provider's registration, determine your legal basis, authorize legitimate-interest processing, write receipts or translate generic analytics choices into ad consent. Verify the current vendor declarations and integration requirements with the provider. Keep the production CMP ID build setting unset for this mode.

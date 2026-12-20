@@ -2,10 +2,16 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI project and workspace API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "Core routes. Select a membership with X-ConsentUI-Workspace. See ENTERPRISE.md for operation-specific bodies."
   },
   "paths": {
+    "/api/account/portfolio": {
+      "get": {"summary":"Personal account and explicitly granted workspaces, current revisions and 30 UTC days of aggregates","responses":{"200":{"description":"Workspace portfolio without receipt payloads"},"403":{"description":"Personal account or agency access required"}}}
+    },
+    "/api/billing/agency": {
+      "post": {"summary":"Owner checkout for configured Agency product","responses":{"200":{"description":"Checkout redirect URL"},"409":{"description":"Subscription already active"},"503":{"description":"Agency billing disabled"}}}
+    },
     "/api/agent/enroll": {
       "post": {
         "summary": "Redeem a one-use operator reservation",

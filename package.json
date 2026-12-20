@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -26,6 +26,7 @@
     "./analytics": "./dist/analytics.js",
     "./core": "./dist/core.js",
     "./tags": "./dist/tags.js",
+    "./partner": "./dist/partner.js",
     "./tcf": "./dist/tcf.js",
     "./tcf.css": "./dist/tcf.css",
     "./tcf-stub.js": "./dist/tcf-stub.js"

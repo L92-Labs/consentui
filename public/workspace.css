@@ -325,3 +325,35 @@
     border: 2px solid Highlight;
   }
 }
+
+#clients {padding: 0 20px 20px; overflow-wrap:anywhere}
+#clients .client-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:16px;align-items:center;border-top:1px solid var(--rule);padding:16px 0}
+#clients small {display:block;color:var(--ink-2);margin-top:4px}
+#clients details {margin-block:16px}
+#clients summary {cursor:pointer}
+#clients .client-actions,#clients .client-tools {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#clients .client-tools input {width:auto;flex:1;min-width:140px;margin:0}
+#clients .client-editor:not(:empty) {padding:18px;border:1px solid var(--rule);border-radius:14px;background:var(--paper)}
+#clients .client-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+#clients :is(label,input,select) {min-width:0;max-width:100%;margin-bottom:0}
+#clients input[type=color] {width:100%;height:44px}
+#clients .hint {margin:16px 0;padding:8px 12px}
+#partnerCode {overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:820px){#clients .client-row {grid-template-columns:100%;gap:8px}#clients{padding-inline:12px}}
+.editions {max-width:1160px;margin:auto;padding:clamp(18px,4vw,52px)}
+.editions h1 {font:400 clamp(36px,5vw,68px)/1.03 var(--serif);max-width:20ch;margin-block:44px 20px}
+.editions p {max-width:72ch;color:var(--ink-2)}
+.edition-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin-top:32px}
+.edition-grid .sec {display:flex;flex-direction:column;margin:0}
+.edition-grid h2 {font:400 32px var(--serif);margin:10px 0}
+.edition-grid ul {padding-left:18px;line-height:1.8;margin:12px 0 26px}
+.edition-grid a {margin-top:auto}
+.edition-grid small {color:var(--accept)}
+.brand .brand-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:clamp(88px,12vw,180px)}
+
+#install #partnerSetup {margin-bottom:18px}
+#install #partnerSetup[open] ~ *, #install:has(#partnerSetup[open]) .pane-head :is(p,#sitePreview) {display:none}
+#install #partnerSetup[open] {padding:14px}
+#install #partnerSetup p {max-width:76ch}
+#partnerSetup pre {padding:14px;border-radius:10px;background:var(--paper);color:var(--ink)}
+#partnerSetup input {min-width:0}

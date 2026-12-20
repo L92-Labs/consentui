@@ -219,3 +219,23 @@ Under Privacy center → Notice translations, choose the source language, edit t
 In Projects → Notice, choose Compare under the canvas. On phones open Show canvas first. Compare the published and draft notice at the same viewport and region. Expand changed fields to see the values. The existing screenshot is reused only at its captured width. Other widths show a neutral surface. Review uses temporary notices and leaves the draft unchanged.
 
 Projects → Install links to the [TCF web preview](TCF.md). Existing embeds keep their current behavior. No database changes are needed from 1.3. Rebuild and deploy the Worker and public assets together.
+
+## 1.5 Client workspaces and editions
+
+Open [Editions](https://consentui-beta.loiu92.workers.dev/editions) or serve `/editions.html` from your installation. The MIT core, self-hosted server and hosted dashboard use the same notice format. This release needs no database migration from 1.4. Rebuild the public assets with `npm ci && npm run build` before updating the server.
+
+### Running an agency
+
+1. Give each client a separate workspace. The client keeps its own recovery key and passkeys. Sign in to your personal account, open Overview → Client workspaces and branded reports → Connect a client workspace and share the displayed account ID.
+2. The client owner opens Team and account settings → Organization and publishing controls, then grants that ID Viewer or Editor access. Use Viewer for reporting. Editor can also publish unless the project requires independent approval. Linking organizations alone grants no access.
+3. Open the portfolio from your personal workspace. Search by workspace label, site name or origin. Open a client to work there. Switch back to your personal workspace to see the portfolio again.
+4. Choose Create report and check the included domains. The first site is selected by default. Choose all sites only if they belong to the same recipient. Enter the name and accent, optionally choose a PNG or JPEG up to 256 KB, and download the file. Open it locally to print or save as PDF. Client branding inputs stay in the tab. Review and share the file privately. Previously downloaded reports cannot be recalled.
+5. The API rechecks access at download time. The report includes the last 30 UTC calendar days on each current revision, including repeat decisions, and latest scan status. It omits receipt payloads, credentials, access labels and project configuration. Monitor status is not a compliance determination.
+
+GET `/api/account/portfolio` uses a personal account credential without a workspace selector. It returns the personal workspace and direct account grants only. A selected workspace, scoped key, temporary invitation or gateway session cannot retrieve an account portfolio.
+
+### Operator settings
+
+Self-hosted and unmetered deployments get portfolio access by default. Operators can edit the public settings in `public/identity.js` before deployment to replace the dashboard and status wordmark, set an HTTPS support link and hide product links in the dashboard footer. This is instance-wide. Client report branding is per export. Keep the software and third-party license notices when redistributing. Never put private information in public assets.
+
+For an optional paid Agency plan, configure the existing Polar integration and add a distinct recurring product ID in `POLAR_AGENCY_PRODUCT_ID`. Test in sandbox first. Setting this ID gates GET `/api/account/portfolio` on an active Agency subscription belonging to the personal account. This does not restrict existing grants, consent delivery or ordinary workspace switching. The Pro subscription remains a support option. Owners on Free can initiate Agency checkout from the portfolio panel using POST `/api/billing/agency`. Existing subscribers use the billing portal or contact the operator to change plans. Configure product switching with the provider. Never remove an active product configuration until subscriptions have been migrated or ended. This release creates no products, sets no prices and activates no payments.

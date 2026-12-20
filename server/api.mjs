@@ -1,3 +1,4 @@
+import { portfolio } from "./portfolio.mjs";
 import { snapshot } from "./snapshot.mjs";
 import { reports } from "./reports.mjs";
 import { notice, evidence, insights } from "./notice.mjs";
@@ -184,7 +185,7 @@ export async function api(req, env) {
     if (!["POST", "PUT", "DELETE"].includes(req.method)) return;
     // Keep arbitrary URLs, query strings, credentials and request bodies out of the log.
     if (
-      !/^\/api\/(?:billing(?:\/portal)?|projects(?:\/[a-f0-9-]{36}(?:\/(?:draft|controls|duplicate|inherit|proposal|approve))?)?|workspace(?:\/(?:members|grants)(?:\/[a-f0-9-]{36})?|\/organization|\/restore|\/recovery(?:\/prepare)?)?)$/.test(
+      !/^\/api\/(?:billing(?:\/(?:portal|agency))?|projects(?:\/[a-f0-9-]{36}(?:\/(?:draft|controls|duplicate|inherit|proposal|approve))?)?|workspace(?:\/(?:members|grants)(?:\/[a-f0-9-]{36})?|\/organization|\/restore|\/recovery(?:\/prepare)?)?)$/.test(
         path,
       )
     )
@@ -233,7 +234,7 @@ async function handle(req, env, identify) {
           "table",
         ).first();
         check(ready?.n === 47, 503);
-        return reply({ status: "ready", version: "1.4.0" });
+        return reply({ status: "ready", version: "1.5.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -574,7 +575,32 @@ async function handle(req, env, identify) {
     if (access?.id) workspace = access;
     check(workspace, 401);
     const owner = workspace.id;
-    if (path === "/api/billing" || path === "/api/billing/portal") {
+    if (path === "/api/account/portfolio") {
+      check(
+        personal &&
+          owner === personal.id &&
+          !req.headers.get("X-ConsentUI-Workspace"),
+        403,
+      );
+      check(method === "GET", 405);
+      if (env.POLAR_AGENCY_PRODUCT_ID) {
+        const plan = await billing(
+          env,
+          owner,
+          false,
+          env.PUBLIC_URL || url.origin,
+        );
+        check(plan.portfolio, 403);
+      }
+      return reply(await portfolio(db, owner));
+    }
+    if (
+      ["/api/billing", "/api/billing/portal", "/api/billing/agency"].includes(
+        path,
+      )
+    ) {
+      const agency = path.endsWith("/agency");
+      check(!agency || method === "POST", 405);
       const portal = path.endsWith("/portal");
       check(!portal || method === "POST", 405);
       check(method === "GET" || method === "POST", 405);
@@ -582,7 +608,7 @@ async function handle(req, env, identify) {
         await billing(
           env,
           owner,
-          portal ? "portal" : method === "POST",
+          portal ? "portal" : agency ? "agency" : method === "POST",
           env.PUBLIC_URL || url.origin,
         ),
       );

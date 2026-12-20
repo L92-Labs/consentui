@@ -5,8 +5,10 @@
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 33 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
 
-**1.4.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
-[Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#14-notice-review-and-tcf-preview)
+**1.5.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+[Compare editions](https://consentui-beta.loiu92.workers.dev/editions) · [Use an existing CMP](TCF.md#using-a-clients-existing-cmp-in-15) · [Agency setup](PLATFORM.md#15-client-workspaces-and-editions)
+
+[Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#15-client-workspaces-and-editions)
 
 [Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md)
 
@@ -17,7 +19,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 [Monitoring runs](https://github.com/L92-Labs/consentui/actions/workflows/monitor.yml) · [Configure checks](PLATFORM.md#monitoring) · [Readiness](https://consentui-beta.loiu92.workers.dev/api/health)
 
 
-[Start here](https://l92-labs.github.io/consentui/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade to 1.4](PLATFORM.md#14-notice-review-and-tcf-preview) · [Try TCF 2.3](https://consentui-beta.loiu92.workers.dev/tcf-lab.html)
+[Start here](https://l92-labs.github.io/consentui/guide.html) · [Recover access](PLATFORM.md#accounts-and-domain-changes) · [Upgrade to 1.5](PLATFORM.md#15-client-workspaces-and-editions) · [Try TCF 2.3](https://consentui-beta.loiu92.workers.dev/tcf-lab.html)
 
 - **SDK only** — Serve the banner from your site. Choices stay in the browser.
 - **Hosted** — Create a workspace with a passkey and save the private recovery key. Owner sign-ins survive a same-tab refresh for up to eight hours. Manage devices in **Passkeys**. Use the recovery key to enroll again when the dashboard changes domains.
@@ -33,7 +35,7 @@ Open the [configuration playground](https://l92-labs.github.io/consentui/), sele
 
 ## Install from source
 
-Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.4.0.tgz`. No npm release or hosted service required.
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.5.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 

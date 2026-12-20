@@ -25,3 +25,15 @@ writeFileSync(
 );
 for (const file of ["tcf.js", "tcf-stub.js", "tcf.css", "tcf-license.txt"])
   copyFileSync("dist/" + file, "public/" + file);
+await build({
+  entryPoints: ["tcf/partner.js"],
+  bundle: true,
+  minify: true,
+  format: "esm",
+  target: "es2022",
+  outfile: "dist/partner.js",
+  banner: {
+    js: "/*! Includes @iabtcf/core, Apache-2.0. See tcf-license.txt */",
+  },
+});
+copyFileSync("dist/partner.js", "public/partner.js");

@@ -151,6 +151,7 @@ export async function govern({
   if (
     env.POLAR_TOKEN ||
     env.POLAR_PRODUCT_ID ||
+    env.POLAR_AGENCY_PRODUCT_ID ||
     env.POLAR_MODE === "production"
   ) {
     check(env.POLAR_TOKEN && env.POLAR_PRODUCT_ID, 503);

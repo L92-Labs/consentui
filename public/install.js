@@ -27,6 +27,10 @@ export function install(project) {
   const node = $("providerIds");
   const revision = project.id + "-" + project.revision;
   if (node.dataset.project !== revision) {
+    $("partnerSetup").open = false;
+    for (const id of ["partnerVendor", "partnerPurposes", "partnerFeatures"])
+      $(id).value = "";
+    partnerSnippet();
     node.dataset.project = revision;
     $("analyticsContainer").checked = false;
     node.replaceChildren();
@@ -86,3 +90,47 @@ export function install(project) {
   $("integration").oninput = update;
   update();
 }
+
+function partnerSnippet() {
+  const vendor = $("partnerVendor").value.trim();
+  const ids = (v) =>
+    v
+      .trim()
+      .split(",")
+      .map((x) => x.trim());
+  const purposes = ids($("partnerPurposes").value);
+  const features = $("partnerFeatures").value.trim()
+    ? ids($("partnerFeatures").value)
+    : [];
+  const out = $("partnerCode");
+  $("partnerCopy").disabled = true;
+  $("partnerFeedback").textContent = "";
+  if (
+    !/^[1-9]\d{0,4}$/.test(vendor) ||
+    Number(vendor) > 65535 ||
+    !purposes.every((x) => /^(?:[1-9]|10|11)$/.test(x)) ||
+    !features.every((x) => /^[12]$/.test(x))
+  ) {
+    out.textContent =
+      "Use a vendor ID, purposes 1–11 and optional special features 1–2.";
+    return;
+  }
+  $("partnerCopy").disabled = false;
+  out.textContent = `import {watchVendor} from "${location.origin}/partner.js";
+const disconnect = watchVendor({
+  vendorId: ${vendor},
+  purposes: [${purposes.join(", ")}],
+  specialFeatures: [${features.join(", ")}],
+  onChange: allowed => allowed ? startVendor() : stopVendor()
+});`;
+}
+document.getElementById("partnerSetup").oninput = partnerSnippet;
+
+$("partnerCopy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("partnerCode").textContent);
+    $("partnerFeedback").textContent = "Copied";
+  } catch {
+    $("partnerFeedback").textContent = "Select and copy the listener above.";
+  }
+};

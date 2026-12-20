@@ -1,3 +1,4 @@
+import { setupAgency } from "./agency.js";
 import { compareNotices } from "./compare.js";
 import { projectCanvas } from "./canvas.js";
 import { bulletins } from "./bulletins.js";
@@ -806,6 +807,10 @@ function backup(start) {
 let workspaceGeneration = 0;
 async function enter(token, fresh = false) {
   const generation = ++workspaceGeneration;
+  $("agency").hidden = true;
+  $("agency").open = false;
+  $("agency").ontoggle = null;
+  $("clients").replaceChildren();
   key = token;
   $("projectQuery").value = "";
   projects = await api("projects");
@@ -938,12 +943,39 @@ async function enter(token, fresh = false) {
     $("plan").textContent = role.toUpperCase() + " · WORKSPACE";
     return;
   }
-  const billing = await api("billing");
+  const billing = await api("billing").catch(() => null);
+  if (!billing) {
+    if (generation === workspaceGeneration)
+      $("plan").textContent = "Billing unavailable";
+    return;
+  }
   if (generation !== workspaceGeneration) return;
   $("plan").textContent = billing.plan.toUpperCase() + " · WORKSPACE";
   $("upgrade").hidden = !billing.configured || billing.plan !== "Free";
   if (billing.sandbox) $("upgrade").textContent = "Try Pro in sandbox ↗";
   $("portal").hidden = !billing.customer;
+  if (personal)
+    setupAgency({
+      api,
+      switchTo: (id) => run(() => switchTo(id))(new Event("switch")),
+      valid: () => generation === workspaceGeneration && !workspace && !sample,
+      allowed: billing.portfolio !== false,
+      checkout:
+        billing.agencyAvailable && billing.plan === "Free"
+          ? run(async () => {
+              const result = await api("billing/agency", "POST");
+              if (generation === workspaceGeneration)
+                location.href = result.url;
+            })
+          : null,
+    });
+  if (personal && location.hash === "#agency") {
+    history.replaceState(null, "", location.pathname + location.search);
+    await view("overview");
+    if (generation !== workspaceGeneration) return;
+    $("agency").open = true;
+    $("agency").scrollIntoView();
+  }
 }
 function access(fn) {
   return run(async () => {
