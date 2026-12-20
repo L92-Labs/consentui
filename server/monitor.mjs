@@ -65,6 +65,25 @@ function summarizeChecks(results, initialOnly = false) {
   return checks;
 }
 
+export const verificationKeys = [
+  "scenarios",
+  "googleChecked",
+  "googleWithheld",
+  "googleFailures",
+  "serverAttested",
+  "serverFailures",
+  "replayFailures",
+  "bookingLinks",
+  "frames",
+  "pixels",
+  "databases",
+  "caches",
+  "storageUnavailable",
+];
+export function verificationCounts(value) {
+  return Object.fromEntries(verificationKeys.map((k) => [k, value?.[k]]));
+}
+
 function summarizePages(inputs, inventory) {
   if (
     !Array.isArray(inputs) ||
@@ -93,7 +112,30 @@ function summarizePages(inputs, inventory) {
         typeof qa?.equalProminence !== "boolean")
     )
       return null;
-    pages.push({ banner: input.banner, proxy: input.proxy, checks, qa });
+    const counts = input.verification;
+    if (
+      counts !== undefined &&
+      (counts?.scenarios !== checks.length ||
+        verificationKeys.some(
+          (k) =>
+            !Number.isSafeInteger(counts[k]) ||
+            counts[k] < 0 ||
+            counts[k] > checks.length * 500,
+        ) ||
+        counts.googleChecked + counts.googleWithheld + counts.googleFailures >
+          checks.length ||
+        counts.serverAttested + counts.serverFailures > checks.length ||
+        counts.replayFailures > checks.length ||
+        counts.storageUnavailable > checks.length)
+    )
+      return null;
+    pages.push({
+      counts,
+      banner: input.banner,
+      proxy: input.proxy,
+      checks,
+      qa,
+    });
   }
 
   const available = pages.filter(Boolean);
@@ -139,7 +181,16 @@ function summarizePages(inputs, inventory) {
           .length,
       }
     : undefined;
-  return { checks, coverage, dialogQA };
+  const counted = available.filter((p) => p.counts);
+  const verification = counted.length
+    ? Object.fromEntries(
+        verificationKeys.map((k) => [
+          k,
+          counted.reduce((n, p) => n + p.counts[k], 0),
+        ]),
+      )
+    : undefined;
+  return { checks, coverage, dialogQA, verification };
 }
 
 // Retain catalog names and aggregate counts. Drop raw browser evidence.
@@ -165,7 +216,11 @@ export function summary(input) {
 
   const coverage = pageSummary?.coverage;
   const dialogQA = pageSummary?.dialogQA;
+  const verification = pageSummary?.verification;
   const review =
+    verification?.googleFailures ||
+    verification?.serverFailures ||
+    verification?.replayFailures ||
     dialogQA?.accessibilityFailures ||
     dialogQA?.prominenceFailures ||
     newVendors?.length ||
@@ -176,6 +231,7 @@ export function summary(input) {
     state: !checks.length ? "unavailable" : review ? "review" : "pass",
     checks,
     ...(newVendors && { newVendors: unique(newVendors) }),
+    ...(verification && { verification }),
     ...(coverage && { coverage }),
     ...(dialogQA && { dialogQA }),
   };

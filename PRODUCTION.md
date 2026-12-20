@@ -44,7 +44,7 @@ The input stays unchanged. Use a `consentui-config-1` workspace export with 1–
 ## Probe the deployment
 
 ```sh
-CONSENTUI_BASE=https://consent.example.org CONSENTUI_EXPECT_VERSION=1.7.0 npm run release:health
+CONSENTUI_BASE=https://consent.example.org CONSENTUI_EXPECT_VERSION=1.8.0 npm run release:health
 ```
 
 Use an HTTPS origin with no path, query or credentials. The probe requests `/api/health` and six public SDK assets concurrently. It requires a ready versioned API, HTTP 200, expected asset markers, correct MIME types and public CORS. Redirects, timeouts and version mismatches fail the check. Omit `CONSENTUI_EXPECT_VERSION` to accept any reported release version. The default per-request timeout is eight seconds. Override with `CONSENTUI_HEALTH_TIMEOUT_MS` from 100 to 30,000.
@@ -57,4 +57,4 @@ On failure, inspect the named checks, confirm deployment and migration order, an
 
 ## Beta release files
 
-The Worker serves [the 1.7.0 integrity manifest](https://consentui-beta.loiu92.workers.dev/cdn/1.7.0/manifest.json). Pin files under the same version directory. The release directory is checked in so later dashboard deployments preserve these URLs. Regenerate with `node tools/release-sdk.mjs --output public/cdn` after building. The script refuses to overwrite a version with different bytes.
+The Worker serves [the 1.8.0 integrity manifest](https://consentui-beta.loiu92.workers.dev/cdn/1.8.0/manifest.json). Pin files under the same version directory. The release directory is checked in so later dashboard deployments preserve these URLs. Regenerate with `node tools/release-sdk.mjs --output public/cdn` after building. The script refuses to overwrite a version with different bytes.

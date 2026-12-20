@@ -1,5 +1,9 @@
 name: Test
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
 permissions:
   contents: read
 jobs:
@@ -14,6 +18,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm test
+      - run: npm run registry:check
       - run: cmp dist/index.js docs/index.js && cmp dist/style.css docs/style.css
       - run: cmp dist/index.js public/index.js && cmp dist/style.css public/style.css
       - run: cmp dist/tags.js public/tags.js

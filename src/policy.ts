@@ -353,6 +353,85 @@ export const vendors = [
     domains: ["dwin1.com"],
     cookies: ["awc"],
   },
+  {
+    name: "Mews Booking Engine",
+    purpose: "review",
+    domains: ["booking.mews.com", "api.mews.com"],
+    cookies: [],
+  },
+  {
+    name: "SynXis Booking Engine",
+    purpose: "review",
+    domains: ["be.synxis.com"],
+    cookies: [],
+  },
+  {
+    name: "SiteMinder",
+    purpose: "review",
+    domains: ["direct-book.com"],
+    cookies: [],
+  },
+  {
+    name: "Cloudbeds",
+    purpose: "review",
+    domains: ["hotels.cloudbeds.com"],
+    cookies: [],
+  },
+  {
+    name: "YouTube",
+    purpose: "review",
+    domains: ["youtube.com", "youtube-nocookie.com"],
+    cookies: [],
+  },
+  {
+    name: "Vimeo",
+    purpose: "review",
+    domains: ["player.vimeo.com"],
+    cookies: [],
+  },
+  {
+    name: "Google Maps",
+    purpose: "review",
+    domains: ["maps.googleapis.com", "maps.google.com"],
+    cookies: [],
+  },
+  {
+    name: "Spotify",
+    purpose: "review",
+    domains: ["open.spotify.com"],
+    cookies: [],
+  },
+  {
+    name: "Calendly",
+    purpose: "review",
+    domains: ["assets.calendly.com", "calendly.com"],
+    cookies: [],
+  },
+  {
+    name: "Typeform",
+    purpose: "review",
+    domains: ["embed.typeform.com", "form.typeform.com"],
+    cookies: [],
+  },
+  { name: "Disqus", purpose: "review", domains: ["disqus.com"], cookies: [] },
+  {
+    name: "Sojern",
+    purpose: "marketing",
+    domains: ["beacon.sojern.com"],
+    cookies: [],
+  },
+  {
+    name: "Reddit Pixel",
+    purpose: "marketing",
+    domains: ["alb.reddit.com", "www.redditstatic.com"],
+    cookies: [],
+  },
+  {
+    name: "The Trade Desk",
+    purpose: "marketing",
+    domains: ["insight.adsrvr.org", "js.adsrvr.org"],
+    cookies: [],
+  },
 ] as const;
 
 /** Call before loading tags. Ads remain denied unless explicitly mapped. */

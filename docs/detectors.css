@@ -1,0 +1,110 @@
+.catalog [hidden] {
+  display: none;
+}
+.catalog form,
+.entries,
+.entries header {
+  display: grid;
+  gap: 16px;
+}
+.catalog form {
+  grid-template-columns: 2fr 1fr auto;
+  align-items: end;
+}
+.catalog label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  min-width: 0;
+}
+.catalog :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 9px 14px;
+  background: var(--field);
+  color: var(--ink);
+  font: 400 16px/1.5 system-ui;
+  min-height: 46px;
+}
+.catalog button {
+  background: var(--wash);
+  cursor: pointer;
+}
+.catalog :focus-visible {
+  outline: 3px solid var(--accept);
+  outline-offset: 2px;
+}
+.catalog [role="status"] {
+  margin: 20px 0;
+  color: var(--ink-2);
+  font: 14px/1.5 var(--mono);
+}
+.entries {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.entries article {
+  background: var(--sheet);
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 95px;
+}
+.entries article:target {
+  border-color: var(--accept);
+  box-shadow: 0 0 0 2px var(--accept);
+}
+.entries header {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.entries h2 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.entries h2 a:hover {
+  text-decoration: underline;
+}
+.entries header span {
+  background: var(--wash);
+  color: var(--accept);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.entries article div {
+  margin-top: 12px;
+  font: 13px/1.6 var(--mono);
+  color: var(--ink-2);
+}
+.entries b {
+  display: block;
+  font: 600 14px/1.6 system-ui;
+  color: var(--ink);
+}
+.catalog section {
+  margin-top: 36px;
+}
+@media (max-width: 820px) {
+  .entries {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .catalog form {
+    grid-template-columns: 1fr auto;
+  }
+  .catalog label:first-child {
+    grid-column: 1/-1;
+  }
+  .entries header {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 8px;
+  }
+}

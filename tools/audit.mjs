@@ -1,3 +1,4 @@
+import { observe } from "./verification.mjs";
 import { dialogQA } from "./evidence17.mjs";
 import { vendors, contrastWithWhite } from "../dist/index.js";
 import { pathToFileURL } from "node:url";
@@ -35,10 +36,19 @@ export { identify, requestVendor, proxySignal, fromKey };
 async function inspect(page, context, seenHosts, observed, indicators) {
   // Sample both stores at the same checkpoint, even on busy QA runners.
   const [cookies, { storage, sdkSignals }] = await Promise.all([
-    context.cookies().then(rows => rows.map(({ name }) => name)),
+    context.cookies().then((rows) => rows.map(({ name }) => name)),
     page.evaluate(() => ({
       storage: [...Object.keys(localStorage), ...Object.keys(sessionStorage)],
-      sdkSignals: ["DD_RUM", "DD_LOGS", "Sentry", "posthog", "clarity", "dtrum", "ADRUM", "BOOMR"].filter(key => key in window),
+      sdkSignals: [
+        "DD_RUM",
+        "DD_LOGS",
+        "Sentry",
+        "posthog",
+        "clarity",
+        "dtrum",
+        "ADRUM",
+        "BOOMR",
+      ].filter((key) => key in window),
     })),
   ]);
   const hosts = [...seenHosts];
@@ -69,6 +79,9 @@ function jsonArray(raw, name) {
 
 export function scanOptions(env) {
   return {
+    googleMode: env.CONSENTUI_GOOGLE_MODE || "auto",
+    checkReload: env.CONSENTUI_CHECK_RELOAD === "true",
+    verifyServer: env.CONSENTUI_VERIFY_SERVER === "true",
     observationMs: env.CONSENTUI_OBSERVATION_MS
       ? Number(env.CONSENTUI_OBSERVATION_MS)
       : undefined,
@@ -160,6 +173,7 @@ async function scenarioResult(
   inventory,
   discover,
   bannerFile,
+  options,
 ) {
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -167,6 +181,7 @@ async function scenarioResult(
   });
   try {
     const page = await context.newPage();
+    const observer = observe(page, url, options);
     const leftOrigin = await guardNavigation(page, context, url.origin);
     context.on("page", (popup) => {
       void popup.close().catch(() => {});
@@ -252,12 +267,14 @@ async function scenarioResult(
         complete = false;
       }
       if (scenario === analyticsOnly && !(await analytics.count())) return null;
+      if (banner) await observer.beforeChoice();
       if (banner && scenario === "withdraw") {
         await accept();
         await page.waitForTimeout(observationMs);
         await press("> button");
         if (!(await page.locator(".consentui input:enabled:checked").count()))
           complete = false;
+        await observer.beforeWithdrawal(observed);
         hosts.clear();
         observed.clear();
         indicators.clear();
@@ -289,6 +306,7 @@ async function scenarioResult(
     await page.waitForTimeout(observationMs - checkpointMs);
     if (scenario === "initial")
       banner = bannerReady ? await bannerReady : await bannerDialog.isVisible();
+    const snapshot = await observer.snapshot();
     const late = await inspect(page, context, hosts, observed, indicators);
     if (leftOrigin())
       throw Error("Page left configured origin during observation");
@@ -317,9 +335,15 @@ async function scenarioResult(
             fields.filter((f) => f.checked).map((f) => f.name),
           )
         : undefined;
-    const matches = unique(early.matches, late.matches);
+    const verification = observer.finish(snapshot, scenario, granted, observed);
+    const matches = unique(
+      early.matches,
+      late.matches,
+      verification.storageMatches,
+    );
     const result = {
       scenario,
+      verification,
       complete,
       hosts: unique(early.hosts, late.hosts),
       cookies: unique(early.cookies, late.cookies),
@@ -327,6 +351,7 @@ async function scenarioResult(
       matches,
       requestMatches: [...observed],
       storageMatches: unique(
+        verification.storageMatches,
         ...[early, late].map((r) =>
           [...r.cookies, ...r.storage]
             .map((key) => fromKey(key)?.name)
@@ -341,6 +366,51 @@ async function scenarioResult(
       granted,
       violations: violationsFor(scenario, matches, granted),
     };
+    if (scenario === "withdraw" && options.checkReload && complete) {
+      // Revisit in this same context so persisted preferences and storage survive.
+      const response = await page.goto(url.href, {
+        waitUntil: "domcontentloaded",
+        timeout: 15000,
+      });
+      if (!response?.ok() || leftOrigin()) throw Error("Reload failed");
+      await page.waitForTimeout(observationMs);
+      const again = await observer.snapshot();
+      const after = await inspect(page, context, hosts, observed, indicators);
+      const next = observer.finish(again, "reject", undefined, observed);
+      verification.afterReload = {
+        google: next.google,
+        replay: next.replay,
+        storageMatches: next.storageMatches,
+      };
+      verification.replayConcern ||= next.replayConcern;
+      if (next.google === "review") verification.google = "review";
+      if (next.server === "review") verification.server = "review";
+      verification.deliveries = next.deliveries;
+      verification.pixels = next.pixels;
+      result.matches = unique(matches, after.matches, next.storageMatches);
+      result.violations = violationsFor(scenario, result.matches);
+      result.requestMatches = [...observed];
+      result.proxyIndicators = [...indicators];
+      result.hosts = unique(result.hosts, after.hosts);
+      result.cookies = unique(result.cookies, after.cookies);
+      result.storage = unique(result.storage, after.storage);
+      result.sdkSignals = unique(result.sdkSignals, after.sdkSignals);
+      result.storageMatches = unique(
+        result.storageMatches,
+        next.storageMatches,
+        [...after.cookies, ...after.storage]
+          .map((k) => fromKey(k)?.name)
+          .filter(Boolean),
+      );
+      result.complete = await page.locator(".consentui > button").isVisible();
+      if (result.complete) {
+        await press("> button");
+        result.complete =
+          complete &&
+          (await inputs.count()) > 0 &&
+          !(await page.locator(".consentui input:enabled:checked").count());
+      }
+    }
     const links = discover
       ? await page
           .locator("a[href]:not([download])")
@@ -417,6 +487,8 @@ export async function audit(target, options = {}) {
     inventory = false,
     bannerFile,
   } = options;
+  if (!["auto", "basic", "advanced"].includes(options.googleMode ?? "auto"))
+    throw Error("Invalid Google mode");
   const { url, queue, limit } = targetPages(target, paths, discover, maxPages);
   if (
     !Number.isInteger(observationMs) ||
@@ -465,6 +537,7 @@ export async function audit(target, options = {}) {
           discover,
           options.bannerFiles?.[pages.length - 1] ??
             (pages.length === 1 ? bannerFile : undefined),
+          options,
         );
         if (initial.font) page.font = initial.font;
         if (initial.accent) page.accent = initial.accent;
@@ -502,6 +575,8 @@ export async function audit(target, options = {}) {
                 observationMs,
                 inventory,
                 false,
+                undefined,
+                options,
               );
               if (outcome) page.results.push(outcome.result);
             } catch {
@@ -529,6 +604,8 @@ export async function audit(target, options = {}) {
               (result.dialogQA &&
                 (!result.dialogQA.accessible ||
                   !result.dialogQA.equalProminence)) ||
+              result.verification?.server === "review" ||
+              result.verification?.google === "review" ||
               result.violations.length > 0 ||
               result.proxyIndicators.length > 0,
           ) ||
@@ -576,6 +653,7 @@ export async function audit(target, options = {}) {
       ...report,
       results: pages.length === 1 ? pages[0].results : aggregate.checks,
       coverage: aggregate.coverage,
+      verification: aggregate.verification,
       review: aggregate.state !== "pass",
     };
   } finally {

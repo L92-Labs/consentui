@@ -1,5 +1,9 @@
 import { audit, scanOptions } from "./audit.mjs";
-import { maxScanPages, summary } from "../server/monitor.mjs";
+import {
+  maxScanPages,
+  summary,
+  verificationCounts,
+} from "../server/monitor.mjs";
 import { pathToFileURL } from "node:url";
 import { createHmac } from "node:crypto";
 import { monitorEvidence } from "./scan-evidence.mjs";
@@ -52,6 +56,9 @@ function uploadEvidence(raw) {
       return {
         banner: page.banner,
         proxy: page.proxy,
+        ...(page.verification !== undefined && {
+          verification: verificationCounts(page.verification),
+        }),
         ...(qa !== undefined && {
           dialogQA: {
             accessible: qa.accessible,

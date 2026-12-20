@@ -3,7 +3,7 @@
 Use ConsentUI on sites you operate or have approval to test. Build the package with `npm ci`, `npm run build` and `npm pack` in this checkout. Install the resulting archive, Playwright and Chromium in the project that runs the scanner.
 
 ```sh
-npm install -D /path/to/consentui-1.7.0.tgz playwright
+npm install -D /path/to/consentui-1.8.0.tgz playwright
 npx playwright install chromium --only-shell
 npx consentui scan https://www.example.com/
 ```
@@ -92,3 +92,49 @@ A request match records an attempted connection, including a blocked request. A 
 For Datadog, the scanner distinguishes browser RUM intake, log intake, replay and the browser SDK. It checks session key names and reports possible same-origin forwarding as a hint. See the [proxy format](https://docs.datadoghq.com/real_user_monitoring/guide/proxy-rum-data/) and [RUM storage documentation](https://docs.datadoghq.com/real_user_monitoring/reference/troubleshooting/?platform=browser). Other signatures include Sentry, New Relic, Dynatrace, FullStory, Heap, Amplitude, Matomo Cloud, TikTok and Microsoft Ads.
 
 Coverage is limited to the configured pages, choices and observation period. Test authenticated flows, checkouts, long timers, regional variants and server-side deliveries separately. A clean scan cannot prove absence of tracking. A vendor match is a review prompt. Verify actual processing and purposes with the site operator.
+
+## Verification in 1.8
+
+Browse the [detection directory](https://l92-labs.github.io/consentui/detectors.html) or [download the registry](docs/detectors.json). Entries describe individual signals. Several entries can belong to the same vendor. A match calls for review. It cannot establish what a vendor stored or whether consent was legally required.
+
+Use a staging site with synthetic data and a test relay that never forwards to production. To require all optional checks on a site configured for advanced Google Consent Mode, run
+
+```sh
+CONSENTUI_GOOGLE_MODE=advanced CONSENTUI_VERIFY_SERVER=true CONSENTUI_CHECK_RELOAD=true \
+  npx consentui scan https://staging.example.org/ --output audit.json
+```
+
+The scheduled and managed workflows read the same three variables. Leave the server flag off unless the site implements the contract below. Set flags per managed environment. No schema upgrade is needed from 1.7. Upgrade the service before the monitor so it recognizes the extra evidence.
+
+### Google consent and withdrawal
+
+The scanner checks the standard window.dataLayer queue. It looks for denied defaults before config, event or GTM startup, then checks analytics_storage, ad_storage, ad_user_data and ad_personalization against the choice. This is a conservative test profile. It expects analytics permission to update when analytics is granted. Advertising may remain denied. It flags regional defaults, malformed values and queues longer than 2,000 entries for manual review.
+
+- `auto` is the default. Missing Google evidence is unverified. Recognized tag requests with missing consent commands need review.
+- `basic` permits no tag or queue while denied. Loading a Google measurement tag before the choice needs review.
+- `advanced` requires observable commands even while denied. The scanner keeps network matches visible separately. [Google describes cookieless pings](https://developers.google.com/tag-platform/security/concepts/consent-mode) under denial. Inspect these before interpreting a request as tracking. Custom queues, internal GTM state and server-side tag decisions require separate evidence.
+- Withdrawal starts with acceptance. The scanner records replay vendors seen during acceptance, reopens preferences, refuses optional purposes and checks for further replay and an updated Google state. With `CONSENTUI_CHECK_RELOAD=true` it revisits the approved URL in the same browser context, rechecks saved preferences, storage and requests, and records the result under `verification.afterReload`. Allow an extra observation window. An empty replay list cannot establish that a recording was deleted.
+
+### Operator-reported delivery
+
+Instrument an existing QA relay. Emit two response headers on successful same-origin POSTs over HTTPS (localhost HTTP is allowed for fixtures). Use exact directory names. Redirects, unknown names and other origins are ignored. Only enable this on a controlled test origin.
+
+```js
+// Example Node response after the staging relay has decided the outcome.
+response.setHeader("X-ConsentUI-Vendor", "Google Analytics");
+response.setHeader("X-ConsentUI-Delivery",
+  blocked ? "blocked" : testCollectorAcknowledged ? "confirmed" : "forwarded");
+response.end();
+```
+
+Use `blocked` if the relay suppressed the event, `forwarded` after dispatch and `confirmed` only after acknowledgement from the test collector. Include blocked outcomes so the runner sees evidence on refusal. Missing evidence when required, forwarding before a choice or forwarding outside the permitted purposes triggers review. A relay may legitimately block every event. An attestation reports only the outcomes observed. It does not independently prove backend behavior or cover silent destinations. The scanner adds no probe calls and reads no delivery bodies. See [Google's server-side consent flow](https://developers.google.com/tag-platform/tag-manager/server-side/consent-mode).
+
+### Browser evidence
+
+- Known image requests appear under `pixels`. A request does not prove the server accepted it. IndexedDB and Cache Storage names use the same rules as cookie names. The report keeps counts and matching vendors only, up to 500 names per store. Null indicates unavailable storage. The scanner does not read database records or cache contents.
+- The first 500 links and frames are checked for booking handoffs and recognized frame sources. Entries include Mews, SynXis, SiteMinder and Cloudbeds. The `linker` list indicates a booking URL with a Google linker parameter. Its value is discarded. The scanner does not click reservation links. A separate approved run is required on another origin.
+- Local results retain scenario details. Monitoring receives numeric verification totals across page scenarios, plus the existing sanitized vendor checks. The same vendor or database can count once per scenario. Protect local reports as described above.
+
+### Maintain the registry
+
+Edit `src/policy.ts` for host and storage metadata, `public/signals.js` for request constraints and `tools/directory.mjs` for examples and explanations. Add a representative fixture and a lookalike test for each new constraint. Run `npm run platform`, `npm run registry` and `npm run registry:check`. Commit both generated directory files with the SDK copies. Push, pull request and Monday CI check the local fixtures and generated catalog. Human review of vendor documentation and observed changes is still required. CI does not scrape sites or auto-approve rules.

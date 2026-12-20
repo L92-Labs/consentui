@@ -1,5 +1,6 @@
 # ConsentUI
 
+[Search the detection directory](https://l92-labs.github.io/consentui/detectors.html) · [Verify consent and server delivery](SCANNING.md#verification-in-18)
 
 [Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
@@ -9,7 +10,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 
 [Visual builder](BUILDER.md) · [International QA](INTERNATIONAL.md) · [Monitoring](MONITORING.md) · [Tracker coverage and gaps](COVERAGE.md) · [Release checks](PRODUCTION.md)
 
-**1.7.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**1.8.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
 [Compare editions](https://consentui-beta.loiu92.workers.dev/editions) · [Use an existing CMP](TCF.md#using-a-clients-existing-cmp-in-15) · [Agency setup](AGENCY.md)
 
 [Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-17)
@@ -39,7 +40,7 @@ Open the [configuration playground](https://l92-labs.github.io/consentui/), sele
 
 ## Install from source
 
-Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.7.0.tgz`. No npm release or hosted service required.
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.8.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 

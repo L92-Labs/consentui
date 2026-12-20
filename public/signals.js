@@ -9,6 +9,17 @@ export function identify(host) {
 export function requestVendor(u) {
   const vendor = identify(u.hostname)?.name;
   const path = u.pathname;
+  if (vendor === "YouTube" && !path.startsWith("/embed/")) return;
+  if (vendor === "Vimeo" && !path.startsWith("/video/")) return;
+  if (vendor === "Spotify" && !path.startsWith("/embed/")) return;
+  if (
+    vendor === "Reddit Pixel" &&
+    u.hostname === "www.redditstatic.com" &&
+    path !== "/ads/pixel.js"
+  )
+    return;
+  if (u.hostname === "www.google.com" && path.startsWith("/maps/embed"))
+    return "Google Maps";
   if (vendor === "Meta Pixel") {
     if (u.hostname === "www.facebook.com" && !/^\/tr\/?$/.test(path)) return;
     if (
@@ -96,3 +107,21 @@ export function fromKey(key) {
     vendor.cookies.some((prefix) => keyMatches(key, prefix)),
   );
 }
+
+export const detectorGroups = {
+  booking: [
+    "Mews Booking Engine",
+    "Cloudbeds",
+    "SiteMinder",
+    "SynXis Booking Engine",
+  ],
+  embed: [
+    "YouTube",
+    "Spotify",
+    "Vimeo",
+    "Calendly",
+    "Google Maps",
+    "Typeform",
+    "Disqus",
+  ],
+};

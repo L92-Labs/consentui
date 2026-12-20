@@ -1,5 +1,6 @@
 # ConsentUI 1.7 coverage review · 20 December 2026
 
+Current coverage is listed in the [live directory](https://l92-labs.github.io/consentui/detectors.html). See [1.8 verification](SCANNING.md#verification-in-18) for additional checks since this historical review.
 This QA plan combines two independent reviews of the implementation and public documentation. Rules depend on the operation, jurisdiction, purpose and legal basis. Get local review before enabling a policy. No external site scans were run.
 
 ## Baseline

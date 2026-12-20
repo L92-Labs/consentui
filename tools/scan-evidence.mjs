@@ -2,6 +2,33 @@ export function unique(...lists) {
   return [...new Set(lists.flat())];
 }
 
+function counts(rows) {
+  const facts = rows.map((r) => r.verification).filter(Boolean);
+  if (!facts.length) return {};
+  const count = (key, value) => facts.filter((v) => v[key] === value).length;
+  const total = (key) =>
+    facts.reduce((n, v) => n + (v[key]?.length ?? v[key] ?? 0), 0);
+  return {
+    verification: {
+      scenarios: rows.length,
+      googleChecked: count("google", "checked"),
+      googleWithheld: count("google", "withheld"),
+      googleFailures: count("google", "review"),
+      serverAttested: count("server", "attested"),
+      serverFailures: count("server", "review"),
+      replayFailures: count("replayConcern", true),
+      bookingLinks: total("bookingLinks"),
+      frames: total("frames"),
+      pixels: total("pixels"),
+      databases: total("databases"),
+      caches: total("caches"),
+      storageUnavailable: facts.filter(
+        (v) => v.databases === null || v.caches === null,
+      ).length,
+    },
+  };
+}
+
 export function monitorEvidence(report) {
   if (!Array.isArray(report.pages)) return report;
   return {
@@ -11,6 +38,7 @@ export function monitorEvidence(report) {
         ? { unavailable: true }
         : {
             banner: page.banner,
+            ...counts(page.results),
             ...(page.results[0]?.dialogQA && {
               dialogQA: page.results[0].dialogQA,
             }),
@@ -59,6 +87,18 @@ export function remediation(pages) {
         add(
           "verify_controls",
           "Verify that the banner can save and reopen this choice.",
+          page.path,
+        );
+      if (row.verification?.google === "review")
+        add(
+          "verify_google",
+          "Check denied defaults, tag order and consent updates for each choice.",
+          page.path,
+        );
+      if (row.verification?.server === "review")
+        add(
+          "verify_server",
+          "Check the QA relay for missing delivery evidence or unexpected forwarding.",
           page.path,
         );
       for (const vendor of row.violations)
@@ -185,6 +225,7 @@ export function clientReport(report) {
     state,
     coverage,
     newVendors,
+    verification: report.verification,
     observed: report.suggestions.vendors,
     beforeChoice: unique(
       ...report.pages.flatMap((page) =>

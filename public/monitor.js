@@ -10,13 +10,23 @@ function downloadButton(revision, audits, label) {
   button.type = "button";
   button.onclick = () => {
     const reports = audits.map(
-      ({ created, runner, state, checks, coverage, dialogQA, newVendors }) => ({
+      ({
         created,
         runner,
         state,
         checks,
         coverage,
         dialogQA,
+        verification,
+        newVendors,
+      }) => ({
+        created,
+        runner,
+        state,
+        checks,
+        coverage,
+        dialogQA,
+        verification,
         newVendors,
       }),
     );
@@ -196,6 +206,51 @@ export function renderChecks(data, project) {
       head,
       downloadButton(project.revision, [report], "Download report (JSON)"),
     );
+    if (report.verification) {
+      const v = report.verification;
+      const verdict = (checked, failures) =>
+        [
+          checked + " of " + v.scenarios + " checked",
+          failures + " need review",
+          v.scenarios - checked - failures + " unverified",
+        ].join(" · ");
+      row.append(
+        node(
+          "p",
+          "Google consent · " +
+            verdict(v.googleChecked + v.googleWithheld, v.googleFailures) +
+            " (" +
+            v.googleWithheld +
+            " withheld)",
+        ),
+        node(
+          "p",
+          "Server delivery (operator reports) · " +
+            verdict(v.serverAttested, v.serverFailures),
+        ),
+        node(
+          "p",
+          "Replay concerns · " +
+            v.replayFailures +
+            " · Booking links · " +
+            v.bookingLinks +
+            " · Frames · " +
+            v.frames +
+            " · Image requests · " +
+            v.pixels,
+        ),
+        node(
+          "p",
+          "IndexedDB databases · " +
+            v.databases +
+            " · Cache stores · " +
+            v.caches +
+            " · Storage checks unavailable · " +
+            v.storageUnavailable +
+            " · Totals across scenarios",
+        ),
+      );
+    }
     if (report.dialogQA) {
       const { checked, accessibilityFailures, prominenceFailures } =
         report.dialogQA;

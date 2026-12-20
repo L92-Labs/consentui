@@ -26,6 +26,9 @@ jobs:
       - name: Probe service and exercise consent controls
         env:
           CONSENTUI_SITE: ${{ vars.CONSENTUI_SITE || 'https://consent-demo.loiu92.com/' }}
+          CONSENTUI_GOOGLE_MODE: ${{ vars.CONSENTUI_GOOGLE_MODE }}
+          CONSENTUI_CHECK_RELOAD: ${{ vars.CONSENTUI_CHECK_RELOAD }}
+          CONSENTUI_VERIFY_SERVER: ${{ vars.CONSENTUI_VERIFY_SERVER }}
           CONSENTUI_BASE: ${{ vars.CONSENTUI_BASE }}
           CONSENTUI_RUNNER: scheduled
           CONSENTUI_OBSERVATION_MS: ${{ vars.CONSENTUI_OBSERVATION_MS }}

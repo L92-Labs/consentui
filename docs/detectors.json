@@ -1,0 +1,810 @@
+{
+  "version": "1.8.0",
+  "entries": [
+    {
+      "name": "Adobe Analytics",
+      "slug": "adobe-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "omtrdc.net",
+        "2o7.net"
+      ],
+      "cookies": [
+        "s_vi",
+        "s_fid"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Amazon Ads",
+      "slug": "amazon-ads",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "amazon-adsystem.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Amplitude",
+      "slug": "amplitude",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "api2.amplitude.com",
+        "api.eu.amplitude.com",
+        "cdn.amplitude.com"
+      ],
+      "cookies": [
+        "AMP_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "AppsFlyer",
+      "slug": "appsflyer",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "websdk.appsflyersdk.com",
+        "websdk.appsflyer.com"
+      ],
+      "cookies": [
+        "afUserId"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Awin",
+      "slug": "awin",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "dwin1.com"
+      ],
+      "cookies": [
+        "awc"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Bugsnag",
+      "slug": "bugsnag",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "notify.bugsnag.com",
+        "sessions.bugsnag.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Calendly",
+      "slug": "calendly",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "assets.calendly.com",
+        "calendly.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Cloudbeds",
+      "slug": "cloudbeds",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "hotels.cloudbeds.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Contentsquare",
+      "slug": "contentsquare",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "contentsquare.net",
+        "contentsquare.com"
+      ],
+      "cookies": [
+        "_cs_id",
+        "_cs_s"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Criteo",
+      "slug": "criteo",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "criteo.net",
+        "gum.criteo.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Datadog Browser SDK",
+      "slug": "datadog-browser-sdk",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "datadoghq-browser-agent.com"
+      ],
+      "cookies": [
+        "_dd_s",
+        "_dd_s_v2"
+      ],
+      "detail": "Browser library or session key. Check intake separately."
+    },
+    {
+      "name": "Datadog Logs",
+      "slug": "datadog-logs",
+      "group": "review",
+      "purpose": "review",
+      "domains": [],
+      "cookies": [],
+      "detail": "Datadog intake · /api/v2/logs"
+    },
+    {
+      "name": "Datadog RUM",
+      "slug": "datadog-rum",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "browser-intake-datadoghq.com",
+        "browser-intake-datadoghq.eu",
+        "browser-intake-us3-datadoghq.com",
+        "browser-intake-us5-datadoghq.com",
+        "browser-intake-ap1-datadoghq.com",
+        "browser-intake-ap2-datadoghq.com",
+        "browser-intake-ddog-gov.com"
+      ],
+      "cookies": [],
+      "detail": "Datadog intake · /api/v2/rum"
+    },
+    {
+      "name": "Datadog Session Replay",
+      "slug": "datadog-session-replay",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [],
+      "cookies": [],
+      "detail": "Datadog intake · /api/v2/replay"
+    },
+    {
+      "name": "Disqus",
+      "slug": "disqus",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "disqus.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Dynatrace",
+      "slug": "dynatrace",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "js-cdn.dynatrace.com",
+        "bf.dynatrace.com"
+      ],
+      "cookies": [
+        "dtCookie",
+        "dtPC",
+        "dtSa",
+        "rxVisitor",
+        "rxvt",
+        "dtLatC"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Elastic APM",
+      "slug": "elastic-apm",
+      "group": "review",
+      "purpose": "review",
+      "domains": [],
+      "cookies": [],
+      "detail": "Any host · /intake/v2/rum/events or /intake/v3/rum/events"
+    },
+    {
+      "name": "Fathom",
+      "slug": "fathom",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cdn.usefathom.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "FullStory",
+      "slug": "fullstory",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "rs.fullstory.com",
+        "edge.fullstory.com"
+      ],
+      "cookies": [
+        "fs_uid"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Google Ads",
+      "slug": "google-ads",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "doubleclick.net",
+        "googleadservices.com",
+        "googlesyndication.com",
+        "googletraveladservices.com"
+      ],
+      "cookies": [
+        "_gcl_"
+      ],
+      "detail": "Also matches AW- tag IDs and www.google.com/pagead/1p-conversion/."
+    },
+    {
+      "name": "Google Analytics",
+      "slug": "google-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "google-analytics.com",
+        "analytics.google.com"
+      ],
+      "cookies": [
+        "_ga",
+        "_gid",
+        "_gat"
+      ],
+      "detail": "GA4 · also matches /gtag/js with a G- measurement ID."
+    },
+    {
+      "name": "Google Maps",
+      "slug": "google-maps",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "maps.googleapis.com",
+        "maps.google.com"
+      ],
+      "cookies": [],
+      "detail": "Also matches www.google.com/maps/embed."
+    },
+    {
+      "name": "Google Tag Manager",
+      "slug": "google-tag-manager",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "googletagmanager.com"
+      ],
+      "cookies": [],
+      "detail": "GTM · tag loader. Inspect the tags it starts separately."
+    },
+    {
+      "name": "Grafana Faro",
+      "slug": "grafana-faro",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "faro-collector-prod-eu-west-0.grafana.net",
+        "faro-collector-prod-us-central-0.grafana.net"
+      ],
+      "cookies": [],
+      "detail": "Includes regional faro-collector-prod hosts on grafana.net."
+    },
+    {
+      "name": "Heap",
+      "slug": "heap",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "heapanalytics.com",
+        "heap-api.com"
+      ],
+      "cookies": [
+        "_hp2_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Hotjar",
+      "slug": "hotjar",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "hotjar.com",
+        "hotjar.io"
+      ],
+      "cookies": [
+        "_hj"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "HubSpot Analytics",
+      "slug": "hubspot-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "hs-analytics.net",
+        "track.hubspot.com"
+      ],
+      "cookies": [
+        "hubspotutk",
+        "__hstc"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Intercom",
+      "slug": "intercom",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "widget.intercom.io",
+        "js.intercomcdn.com",
+        "api-iam.intercom.io",
+        "api-iam.eu.intercom.io",
+        "api-iam.au.intercom.io"
+      ],
+      "cookies": [
+        "intercom-session-"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Klaviyo",
+      "slug": "klaviyo",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "static.klaviyo.com",
+        "a.klaviyo.com"
+      ],
+      "cookies": [
+        "__kla_id"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "LinkedIn Insight",
+      "slug": "linkedin-insight",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "snap.licdn.com",
+        "px.ads.linkedin.com"
+      ],
+      "cookies": [
+        "li_fat_id"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "LogRocket",
+      "slug": "logrocket",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "lr-ingest.io",
+        "lr-in.com",
+        "cdn.logrocket.io"
+      ],
+      "cookies": [
+        "_lr_hb_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Matomo Cloud",
+      "slug": "matomo-cloud",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "matomo.cloud"
+      ],
+      "cookies": [
+        "_pk_id.",
+        "_pk_ses."
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Meta Pixel",
+      "slug": "meta-pixel",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "connect.facebook.net",
+        "www.facebook.com"
+      ],
+      "cookies": [
+        "_fbp",
+        "_fbc"
+      ],
+      "detail": "Facebook /tr, fbevents.js or signals requests."
+    },
+    {
+      "name": "Mews Booking Engine",
+      "slug": "mews-booking-engine",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "booking.mews.com",
+        "api.mews.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Microsoft Ads",
+      "slug": "microsoft-ads",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "bat.bing.com"
+      ],
+      "cookies": [
+        "_uetvid",
+        "_uetsid"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Microsoft Clarity",
+      "slug": "microsoft-clarity",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "clarity.ms"
+      ],
+      "cookies": [
+        "_clck",
+        "_clsk"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Mixpanel",
+      "slug": "mixpanel",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "mixpanel.com"
+      ],
+      "cookies": [
+        "mp_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Mouseflow",
+      "slug": "mouseflow",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "mouseflow.com"
+      ],
+      "cookies": [
+        "mf_user"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "New Relic Browser",
+      "slug": "new-relic-browser",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "nr-data.net",
+        "js-agent.newrelic.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Pinterest Tag",
+      "slug": "pinterest-tag",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "ct.pinterest.com",
+        "s.pinimg.com"
+      ],
+      "cookies": [
+        "_pin_unauth"
+      ],
+      "detail": "Only /ct/ on s.pinimg.com."
+    },
+    {
+      "name": "Plausible",
+      "slug": "plausible",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "plausible.io"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "PostHog",
+      "slug": "posthog",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "posthog.com",
+        "posthog.net"
+      ],
+      "cookies": [
+        "ph_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "PostHog Session Replay",
+      "slug": "posthog-session-replay",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [],
+      "cookies": [],
+      "detail": "PostHog hosts · /s/"
+    },
+    {
+      "name": "Reddit Pixel",
+      "slug": "reddit-pixel",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "alb.reddit.com",
+        "www.redditstatic.com"
+      ],
+      "cookies": [],
+      "detail": "Only /ads/pixel.js on www.redditstatic.com."
+    },
+    {
+      "name": "Rollbar",
+      "slug": "rollbar",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "api.rollbar.com",
+        "cdn.rollbar.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Segment",
+      "slug": "segment",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "segment.com",
+        "segment.io"
+      ],
+      "cookies": [
+        "ajs_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Sentry",
+      "slug": "sentry",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "ingest.sentry.io",
+        "ingest.us.sentry.io",
+        "ingest.de.sentry.io",
+        "browser.sentry-cdn.com",
+        "js.sentry-cdn.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "SiteMinder",
+      "slug": "siteminder",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "direct-book.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Smartlook",
+      "slug": "smartlook",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "rec.smartlook.com",
+        "web-sdk.smartlook.com"
+      ],
+      "cookies": [
+        "SL_C_"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Snap Pixel",
+      "slug": "snap-pixel",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "tr.snapchat.com",
+        "sc-static.net"
+      ],
+      "cookies": [
+        "_scid"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Sojern",
+      "slug": "sojern",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "beacon.sojern.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Spotify",
+      "slug": "spotify",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "open.spotify.com"
+      ],
+      "cookies": [],
+      "detail": "Audio embeds under /embed/ only."
+    },
+    {
+      "name": "SynXis Booking Engine",
+      "slug": "synxis-booking-engine",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "be.synxis.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Taboola",
+      "slug": "taboola",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "trc.taboola.com",
+        "cdn.taboola.com"
+      ],
+      "cookies": [
+        "_taboola"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "The Trade Desk",
+      "slug": "the-trade-desk",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "insight.adsrvr.org",
+        "js.adsrvr.org"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "TikTok Pixel",
+      "slug": "tiktok-pixel",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "analytics.tiktok.com"
+      ],
+      "cookies": [
+        "_ttp",
+        "_tt_enable_cookie"
+      ],
+      "detail": ""
+    },
+    {
+      "name": "Typeform",
+      "slug": "typeform",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "embed.typeform.com",
+        "form.typeform.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Umami",
+      "slug": "umami",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cloud.umami.is",
+        "analytics.umami.is"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "Vimeo",
+      "slug": "vimeo",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "player.vimeo.com"
+      ],
+      "cookies": [],
+      "detail": "Player embeds under /video/ only."
+    },
+    {
+      "name": "X Ads",
+      "slug": "x-ads",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "static.ads-twitter.com",
+        "analytics.twitter.com"
+      ],
+      "cookies": [],
+      "detail": ""
+    },
+    {
+      "name": "YouTube",
+      "slug": "youtube",
+      "group": "embed",
+      "purpose": "review",
+      "domains": [
+        "youtube.com",
+        "youtube-nocookie.com"
+      ],
+      "cookies": [],
+      "detail": "Video embeds under /embed/ only."
+    },
+    {
+      "name": "Zendesk",
+      "slug": "zendesk",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "static.zdassets.com"
+      ],
+      "cookies": [
+        "__zlcmid"
+      ],
+      "detail": ""
+    }
+  ]
+}
