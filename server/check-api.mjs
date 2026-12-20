@@ -3,6 +3,20 @@ import { createClient } from "./smart-router.mjs";
 import { guidance } from "./check-guidance.mjs";
 import { inspectSite, target } from "./check-browser.mjs";
 
+export const reportPath = /^\/checker\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
+
+async function saveReport(db, report) {
+  // Save only server-generated evidence. Never accept a client-supplied report.
+  const { origin, results, suggestions, profile, network, skipped, ai, device } = report;
+  const created = Date.now(), expires = created + 86400000;
+  const payload = JSON.stringify({origin, results, suggestions, profile, network, skipped, ai, device, created, expires});
+  if (new TextEncoder().encode(payload).length > 512000) return null;
+  const id = crypto.randomUUID();
+  await db.prepare("DELETE FROM checker_reports WHERE expires<=?").bind(created).run();
+  await db.prepare("INSERT INTO checker_reports(id,expires,payload) VALUES(?,?,?)").bind(id,expires,payload).run();
+  return {id, created, expires};
+}
+
 export async function checker(req, env, adapter) {
   const origin = req.headers.get("origin"),
     base = new URL(req.url).origin;
@@ -19,6 +33,15 @@ export async function checker(req, env, adapter) {
   if (origin && !allowed.includes(origin))
     return fail("Unrecognized checker origin.", 403);
   if (origin) headers["access-control-allow-origin"] = origin;
+  if (new URL(req.url).pathname.startsWith("/api/check/reports/")) {
+    const id = reportPath.exec(new URL(req.url).pathname.replace("/api/check/reports/", "/checker/"))?.[1];
+    headers["x-robots-tag"] = "noindex, nofollow";
+    if (req.method !== "GET" || !id || !env.DB) return fail("Report unavailable.", 404);
+    try {
+      const row = await env.DB.prepare("SELECT payload FROM checker_reports WHERE id=? AND expires>?").bind(id, Date.now()).first();
+      return row ? reply(JSON.parse(row.payload)) : fail("Report unavailable.", 404);
+    } catch { return fail("Report unavailable.", 503); }
+  }
   const siteKey = env.TURNSTILE_SITE_KEY || null;
   if (!!siteKey !== !!env.TURNSTILE_SECRET)
     return fail("Incomplete verification configuration.", 503);
@@ -77,6 +100,7 @@ export async function checker(req, env, adapter) {
       raw += decoder.decode(value, { stream: true });
     }
     data = JSON.parse(raw + decoder.decode());
+    if (data.share !== undefined && typeof data.share !== "boolean") return fail("Invalid sharing option.",400);
     if (data.ai !== undefined && typeof data.ai !== "boolean") return fail("Invalid AI option.",400);
     if (data.runner !== undefined && !runners.includes(data.runner))
       return fail("Choose an available network runner.", 400);
@@ -153,6 +177,9 @@ export async function checker(req, env, adapter) {
     adapter.release?.();
     released=true;
     if(controls) report.ai=await guidance(env,report,controls);
+    if (data.share === true) {
+      report.share = env.DB ? await saveReport(env.DB, report).catch(() => null) : null;
+    }
     return reply(report);
   } catch (error) {
     console.warn(

@@ -61,6 +61,7 @@ const schemas = {
       approved: { const: true },
       ai: bool,
       journey: bool,
+      share: bool,
       runner: oneOf(["eu","asia","us"]),
       region: oneOf(Object.keys(profiles)),
       gpc: bool,
@@ -89,6 +90,7 @@ const schemas = {
   CheckReport: object(
     {
       origin: str,
+      share: {oneOf:[object({id:{...str,format:"uuid"},created:{type:"integer"},expires:{type:"integer"}}),{type:"null"}]},
       ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str)}),
       results: array(ref("Observation")),
       skipped: { type: "integer" },
@@ -110,6 +112,8 @@ const schemas = {
   ),
   CheckError: object({ error: str }),
 };
+const { screenshots, share, ...savedFields } = schemas.CheckReport.properties;
+schemas.SavedReport = object({...savedFields,created:{type:"integer"},expires:{type:"integer"}},["origin","results","skipped","suggestions","created","expires"]);
 const json = (name) => ({ "application/json": { schema: ref(name) } });
 const responses = (name) => ({
   200: { description: "Success", content: json(name) },
@@ -120,6 +124,14 @@ const contract = {
   openapi: "3.1.0",
   info: { title: "ConsentUI browser checker", version },
   paths: {
+    "/api/check/reports/{id}": {
+      get: {
+        operationId: "savedReport",
+        description: "Read an opt-in report by link for 24 hours. Screenshots are omitted.",
+        parameters: [{name:"id",in:"path",required:true,schema:{type:"string",format:"uuid"}}],
+        responses: responses("SavedReport"),
+      },
+    },
     [path]: {
       get: {
         operationId: "checkerConfig",
@@ -176,8 +188,8 @@ export function checkSite(input: CheckInput, signal?: AbortSignal) {
   if (url.protocol !== "https:" || url.port || url.username || url.password)
     throw new Error("Expected a public HTTPS site");
   url.search = url.hash = "";
-  const { approved, region, runner, gpc, token, ai, journey = true } = input;
-  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, journey}, signal);
+  const { approved, region, runner, gpc, token, ai, share, journey = true } = input;
+  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, journey}, signal);
 }
 `;
 for (const [file, source] of [

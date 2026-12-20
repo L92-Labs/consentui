@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import ipaddr from "ipaddr.js";
 import { chromium } from "playwright";
-import { checker } from "./check-api.mjs";
+import { checker, reportPath } from "./check-api.mjs";
 
 export function publicAddress(address) {
   const ip = ipaddr.parse(address);
@@ -133,9 +133,15 @@ export function scanner(env = process.env) {
       busy = false;
     },
   };
-  let sqlite;
-  if (env.AI_DB_PATH && env.AI_DB_PATH!==":memory:") {
-    sqlite=new DatabaseSync(env.AI_DB_PATH);
+  let sqlite, cleanup;
+  const dbPath = env.CHECK_DB_PATH || env.AI_DB_PATH;
+  if (dbPath && dbPath!==":memory:") {
+    sqlite=new DatabaseSync(dbPath);
+    sqlite.exec(readFileSync(new URL("check-reports.sql",import.meta.url),"utf8"));
+    const purge = () => sqlite.prepare("DELETE FROM checker_reports WHERE expires<=?").run(Date.now());
+    purge();
+    cleanup = setInterval(purge, 3600000);
+    cleanup.unref();
     sqlite.exec(readFileSync(new URL("assistant.sql",import.meta.url),"utf8"));
     env={...env, DB:{prepare(sql){
       const stmt=sqlite.prepare(sql);
@@ -171,7 +177,14 @@ export function scanner(env = process.env) {
       }
       if (req.method !== "GET" && req.method !== "HEAD")
         return res.writeHead(405).end();
-      const path = url.pathname === "/" ? "/checker.html"
+      const shared = reportPath.test(url.pathname);
+      if (shared) {
+        res.setHeader("Referrer-Policy","no-referrer");
+        res.setHeader("X-Robots-Tag","noindex, nofollow");
+        res.setHeader("Cache-Control","no-store");
+      }
+      const path = shared || url.pathname === "/" || url.pathname === "/checker/" ? "/checker.html"
+        : /^\/checker\/[a-z0-9.-]+$/.test(url.pathname) ? url.pathname.slice(8)
         : url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname;
       const match =
         /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|js|json|svg|woff2)$/i.exec(
@@ -222,7 +235,7 @@ export function scanner(env = process.env) {
       res.writeHead(e.code === "ENOENT" ? 404 : 400).end();
     }
   });
-  server.on("close",()=>sqlite?.close());
+  server.on("close",()=>{ clearInterval(cleanup); sqlite?.close(); });
   return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

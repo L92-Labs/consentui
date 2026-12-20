@@ -577,8 +577,9 @@
           sample ? [el("span", { class: "cr-tag cr-tag-sample" }, "Synthetic sample"), el("span", null, host)] : el("span", { class: "cr-tag" }, "Hosted scan"),
           el("span", null, results.length + " scenarios"),
           el("span", null, vendors.length + (vendors.length === 1 ? " service recognized" : " services recognized")),
-          profile && el("span", { class: "cr-tag cr-tag-profile" }, "Browser profile: " + (profile.label || profile.locale || profile.timezoneId || "custom")),
         ),
+        (profile || data.network) && el("details", {class:"cr-environment"},
+        el("summary", null, "Browser profile · " + (profile?.label || profile?.locale || "Details")),
         profile && el(
           "dl",
           { class: "cr-profile", "aria-label": "Simulated browser profile" },
@@ -588,6 +589,7 @@
         ),
         profile && el("p", { class: "cr-profilenote" }, "Simulated in the browser: language, time zone and the GPC signal. Notices chosen by IP geolocation may differ."),
         data.network && el("p", {class:"cr-profilenote"}, "Network runner · " + data.network.runner.toUpperCase() + " · Cloudflare trace location " + (data.network.colo || "unknown") + ". This probe cannot confirm the location seen by the target site."),
+        ),
       ),
     );
     // ---------- verdict ----------
@@ -709,7 +711,7 @@
     const printHead = el("div", { class: "cr-printhead", "aria-hidden": "true" },
       el("img", { src: "mark.svg", alt: "", width: "28", height: "28" }),
       el("div", null, el("b", null, "ConsentUI · Technical consent report"),
-        el("span", null, (sample ? "Synthetic sample · " : "") + String(data.origin).slice(0, 200) + " · " + new Date().toISOString().slice(0, 10))));
+        el("span", null, (sample ? "Synthetic sample · " : "") + String(data.origin).slice(0, 200) + " · " + new Date(data.created || Date.now()).toISOString().slice(0, 10))));
 
     // ---------- findings ----------
     const fixes = [];

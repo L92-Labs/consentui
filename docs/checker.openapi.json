@@ -5,6 +5,45 @@
     "version": "2.0.0-alpha.4"
   },
   "paths": {
+    "/api/check/reports/{id}": {
+      "get": {
+        "operationId": "savedReport",
+        "description": "Read an opt-in report by link for 24 hours. Screenshots are omitted.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/check": {
       "get": {
         "operationId": "checkerConfig",
@@ -492,6 +531,9 @@
           "journey": {
             "type": "boolean"
           },
+          "share": {
+            "type": "boolean"
+          },
           "runner": {
             "type": "string",
             "enum": [
@@ -722,6 +764,33 @@
           "origin": {
             "type": "string"
           },
+          "share": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "created": {
+                    "type": "integer"
+                  },
+                  "expires": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "created",
+                  "expires"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ai": {
             "type": "object",
             "properties": {
@@ -903,6 +972,170 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "SavedReport": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string"
+          },
+          "ai": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "assisted",
+                  "unavailable",
+                  "unused"
+                ]
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tips": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "status",
+              "actions",
+              "tips"
+            ]
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            }
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "network": {
+            "type": "object",
+            "properties": {
+              "runner": {
+                "type": "string",
+                "enum": [
+                  "eu",
+                  "asia",
+                  "us"
+                ]
+              },
+              "colo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "runner",
+              "colo"
+            ]
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "timezoneId": {
+                "type": "string"
+              },
+              "gpc": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "locale",
+              "timezoneId",
+              "gpc"
+            ]
+          },
+          "suggestions": {
+            "type": "object",
+            "properties": {
+              "vendors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "purpose"
+                  ]
+                }
+              },
+              "cookies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "vendor": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "vendor",
+                    "purpose"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "vendors",
+              "cookies"
+            ]
+          },
+          "created": {
+            "type": "integer"
+          },
+          "expires": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "origin",
+          "results",
+          "skipped",
+          "suggestions",
+          "created",
+          "expires"
         ]
       }
     }

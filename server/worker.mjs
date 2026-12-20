@@ -1,3 +1,4 @@
+import { reportPath } from "./check-api.mjs";
 import {checkWorker} from "./check-worker.mjs";
 import { deliverAgency } from "./agency.mjs";
 import puppeteer from "@cloudflare/puppeteer";
@@ -6,6 +7,14 @@ import { refreshReports } from "./reports.mjs";
 import { api } from "./api.mjs";
 export default {
   async fetch(req, env, ctx) {
+    if (reportPath.test(new URL(req.url).pathname)) {
+      const shell = await env.ASSETS.fetch(new Request(new URL("/checker/", req.url)));
+      const response = new Response(req.method === "HEAD" ? null : shell.body, shell);
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      response.headers.set("Cache-Control", "no-store");
+      return response;
+    }
     if (!new URL(req.url).pathname.startsWith("/api/"))
       return env.ASSETS.fetch(req);
     if (
@@ -30,7 +39,7 @@ export default {
     const path = new URL(req.url).pathname;
     if (["consentui-alpha","consentui-beta"].some(name=>env.PUBLIC_URL==="https://"+name+".loiu92.workers.dev"))
       env={...env,AI_PROVIDER:"l92",AI_PROVIDERS:"l92"};
-    if (path === "/api/check" || path === "/api/check/challenge") return checkWorker(req,env);
+    if (path === "/api/check" || path.startsWith("/api/check/reports/") || path === "/api/check/challenge") return checkWorker(req,env);
     if (
       req.method === "GET" &&
       ["/api/regions", "/api/bulletins"].includes(path)
@@ -48,6 +57,8 @@ export default {
     return api(req, env);
   },
   async scheduled(event, env) {
+    await env.DB.prepare("DELETE FROM checker_reports WHERE expires<=?").bind(event.scheduledTime).run()
+      .catch(() => console.error("Report cleanup unavailable"));
     if (event.cron === "27 */6 * * *") {
       await Promise.all(
         ["regions", "bulletins"].map((group) => refreshReports(env, group)),

@@ -113,6 +113,8 @@
                 evidence, and never changes the score. If no provider is set up, the standard checks run alone.
               </p>
             </div>
+            <label class="cs-line"><input type="checkbox" id="scan-share" aria-describedby="share-help" />Create a 24-hour report link</label>
+            <p class="cs-ai-help" id="share-help">Anyone with the link can read the domain, findings and replay. Screenshots stay out of the saved report.</p>
             <details class="disclosure cs-disclosure" id="scan-disclosure">
               <summary>What the scanner sends and checks</summary>
               <p>We send the address without its query or fragment to
@@ -168,6 +170,13 @@
         <a href="#evidence-title">Evidence tools</a>
       </nav>
 
+      <dialog id="scan-progress" aria-labelledby="progress-title" aria-describedby="progress-detail">
+        <div class="progress-top"><strong>Consent Inspector</strong><time id="scan-elapsed">0:00</time></div>
+        <h2 id="progress-title">Checking <span id="progress-host"></span></h2>
+        <div class="progress-track" role="progressbar" aria-label="Scan in progress"></div>
+        <p id="progress-detail">Testing desktop and phone visits, from first load through rejection, acceptance, withdrawal and analytics only.</p>
+        <div class="progress-bottom"><span>Usually under a minute</span></div>
+      </dialog>
       <section id="scan-results" class="scan-results" hidden></section>
 
       <details class="local" id="local">

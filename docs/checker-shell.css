@@ -627,3 +627,44 @@
   }
   .topbar.cs-top nav a { display:flex; align-items:center; min-height:40px; font-size:clamp(11px,3.4vw,14px); }
 }
+
+/* A live clock, never a guessed completion percentage. */
+#scan-progress {
+  box-sizing: border-box;
+  width: min(490px, calc(100% - 28px));
+  color: var(--ink);
+  background: var(--cs-band);
+  padding: clamp(20px,5vw,36px);
+  font: 16px/1.55 var(--cs-font);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  box-shadow: 0 24px 72px #14131338;
+}
+#scan-progress::backdrop { background: rgb(18 20 19 / 58%); backdrop-filter: blur(5px); }
+body:has(#scan-progress[open]) { overflow:hidden }
+.progress-top,.progress-bottom,.report-strip {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+  font: 500 14px/1.5 var(--cs-font);
+}
+.progress-top {color: var(--cs-red)}
+#scan-elapsed {font-variant-numeric:tabular-nums}
+#scan-progress h2 {margin:24px 0 18px; font:720 clamp(25px,4vw,34px)/1.12 var(--cs-font); letter-spacing:-.035em; overflow-wrap:anywhere}
+#progress-detail {margin:18px 0 24px; color:var(--ink-2)}
+.progress-track {height:5px; border-radius:4px; background:var(--cs-tick); overflow:hidden}
+.progress-track::before {content:"";display:block;width:38%;height:100%;background:var(--cs-red);border-radius:inherit}
+@media (prefers-reduced-motion:no-preference) {
+  .progress-track::before {animation:inspect 1.65s ease-in-out infinite alternate}
+  @keyframes inspect {to {transform:translateX(164%)}}
+}
+#scan-results {scroll-margin-top:24px}
+.report-strip {padding:14px 0; border-block:1px solid var(--rule); margin-bottom:18px;justify-content:flex-start}
+.report-strip strong {margin-right:auto;font-size:16px}
+.checker .report-strip span {color:var(--ink-2); overflow-wrap:anywhere; font:400 13px/1.45 var(--cs-font);margin:0}
+.checker .report-strip button,#scan-progress button {
+  display:inline-flex;align-items:center;justify-content:center;width:auto; min-height:44px;
+  padding:8px 15px; border:1px solid var(--cs-tick);border-radius:9px;
+  background:transparent;color:inherit;font:650 14px var(--cs-font);cursor:pointer
+}
+.checker .report-strip button:first-of-type:not(:last-child) {background:var(--cs-red);color:var(--cs-on-red);border-color:var(--cs-red)}
+.checker .report-strip button:hover,#scan-progress button:hover {border-color:var(--cs-red);text-decoration:underline}
+@media print { .report-strip {display:none} }

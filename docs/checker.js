@@ -770,6 +770,7 @@ import { profiles } from "./check-profiles.js";
       signal.addEventListener("abort", onAbort, { once: true });
       box.append(frame);
       box.hidden = false;
+      box.scrollIntoView({block:"center"});
       status("Waiting for the human check…");
     });
   }
@@ -969,7 +970,7 @@ import { profiles } from "./check-profiles.js";
       link.hidden = false;
       link.textContent = sample ? "View a sample report ↓" : "View scan results ↓";
     }
-    if (!sample) $("scan-results-title")?.focus();
+
   }
 
   // Illustrative data only. Never send the example through the scanner or handoff.
@@ -1043,12 +1044,90 @@ import { profiles } from "./check-profiles.js";
     status("Downloaded consentui-scan-suggestions.json.");
   });
 
+  const progress = $("scan-progress");
+  const cancel = $("scan-cancel");
+  const bar = cancel.parentElement;
+  let clock;
+  progress.oncancel = (e) => { e.preventDefault(); controller?.abort(); };
+  function startProgress(url) {
+    $("progress-host").textContent = new URL(url).host;
+    progress.querySelector(".progress-bottom").append(cancel);
+    const start = performance.now();
+    const tick = () => {
+      const seconds = Math.floor((performance.now() - start) / 1000);
+      $("scan-elapsed").textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    };
+    tick();
+    clock = setInterval(tick, 1000);
+    progress.showModal();
+  }
+  function stopProgress() {
+    clearInterval(clock);
+    if (progress.open) progress.close();
+    if (cancel.parentElement !== bar) bar.append(cancel);
+  }
+  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  const reportId = location.pathname.match(/^\/checker\/([^/]+)$/)?.[1];
+  function showReport(data, ai, share, saved = false) {
+    render(data, false, ai);
+    const observed = data.results.filter(r => r.observed).length;
+    const count = observed + " of " + data.results.length + " scenarios observed";
+    const strip = el("div", {class:"report-strip"}, el("strong",{},count));
+    if (uuid.test(share?.id) && Number.isFinite(share.expires)) {
+      const href = location.origin + "/checker/" + share.id;
+      if (!saved) history.replaceState(null, "", href);
+      const copy = el("button", {type:"button"}, "Copy report link");
+      const note = el("span", {role:"status"}, (saved ? "Saved report without screenshots. " : "") +
+        "Link expires " + new Date(share.expires).toLocaleString());
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(href); copy.textContent = "Link copied"; }
+        catch { note.textContent = href; }
+      };
+      strip.append(note, copy);
+    } else if (share === null) strip.append(el("span",{}, "Link unavailable. This report is only in this tab."));
+    const again = el("button", {type:"button"}, "New scan");
+    again.onclick = () => {
+      $("scan-url").focus({preventScroll:true});
+      $("scan-form").scrollIntoView({block:"center"});
+    };
+    strip.append(again);
+    const root = $("scan-results");
+    root.prepend(strip);
+    $("scan-results-title").focus({preventScroll:true});
+    root.scrollIntoView({block:"start", behavior:"instant"});
+  }
+  async function restoreReport(id) {
+    const root = $("scan-results");
+    root.hidden = false;
+    document.querySelector(".cs-sample").hidden = true;
+    root.textContent = "Opening saved report…";
+    root.scrollIntoView({block:"start"});
+    const signal = AbortSignal.timeout(12000);
+    const attempt = controller = new AbortController();
+    try {
+      const response = await fetch(api + "/api/check/reports/" + id, {
+        signal:AbortSignal.any([attempt.signal,signal]), credentials:"omit",cache:"no-store",
+      });
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (!valid(data, data.origin, data.profile || profiles.default) || !(data.expires > Date.now())) throw Error();
+      if (controller !== attempt) return;
+      showReport(data, aiView(!!data.ai, {ai:AI_PROVIDERS.includes(data.ai?.provider) ? data.ai : null}, data), {id, expires:data.expires}, true);
+    } catch {
+      if (controller !== attempt) return;
+      root.replaceChildren(el("p",{role:"alert"},"This report has expired or is unavailable. Start a new scan above."));
+    } finally {
+      if (controller === attempt) controller = null;
+    }
+  }
+
   // ---------- form ----------
   function busy(on) {
     $("scan-region").disabled = on;
     $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
     $("scan-ai").disabled = on;
+    $("scan-share").disabled = on;
     $("scan-url").readOnly = on;
     $("scan-approved").disabled = on;
     $("scan-start").disabled = on;
@@ -1057,12 +1136,13 @@ import { profiles } from "./check-profiles.js";
   }
   $("scan-url").addEventListener("input", () => {
     $("scan-approved").checked = false;
+    $("scan-share").checked = false;
     $("scan-url").removeAttribute("aria-invalid");
   });
   $("scan-cancel").addEventListener("click", () => controller?.abort());
   $("scan-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (controller) return;
+    if ($("scan-start").disabled) return;
     const url = target($("scan-url").value);
     $("scan-url").setAttribute("aria-invalid", String(!url));
     if (!url) return status("Enter a public HTTPS address, such as https://www.example.com/.");
@@ -1070,6 +1150,9 @@ import { profiles } from "./check-profiles.js";
     const region = $("scan-region").value;
     const runner = $("scan-runner").value || undefined;
     const gpc = $("scan-gpc").checked;
+    controller?.abort();
+    if (uuid.test(location.pathname.split("/").pop())) history.replaceState(null,"","/checker/");
+    const share = $("scan-share").checked;
     const wantAi = $("scan-ai").checked;
     controller = new AbortController();
     const { signal } = controller;
@@ -1087,12 +1170,13 @@ import { profiles } from "./check-profiles.js";
       if (runner && !cfg.runners?.includes(runner)) throw Error("This network runner is unavailable.");
       const token = cfg.siteKey ? await challenge(signal) : "";
       status("Scanning " + new URL(url).host + " in the cloud. This usually takes under a minute…");
+      startProgress(url);
       submitted = true;
       const res = await fetch(api + "/api/check", {
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(wantAi && cfg.ai ? { ai: true } : {}) }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
         signal,
       });
       const data = await res.json().catch(() => null);
@@ -1103,7 +1187,9 @@ import { profiles } from "./check-profiles.js";
         throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));
       }
       const ai = aiView(wantAi, cfg, data);
-      render(data, false, ai);
+      stopProgress();
+      showReport(data, ai, share ? data.share ?? null : undefined);
+      $("scan-share").checked = false;
       const done = data.results.filter((r) => r.observed).length;
       status("Scan finished: " + done + " of " + data.results.length + " scenarios observed." +
         (ai && ai.status !== "assisted" ? " AI guidance was unavailable, so only the standard checks ran." : ""));
@@ -1117,10 +1203,17 @@ import { profiles } from "./check-profiles.js";
             : err.message || "The scan failed.",
       );
     } finally {
+      stopProgress();
+      if (!scan) {
+        $("scan-status").scrollIntoView({block:"center"});
+        $("scan-status").tabIndex = -1;
+        $("scan-status").focus({preventScroll:true});
+      }
       clearTimeout(timer);
       controller = null;
       busy(false);
     }
   });
-  render(example(), true);
+  if (uuid.test(reportId)) restoreReport(reportId);
+  else render(example(), true);
 })();

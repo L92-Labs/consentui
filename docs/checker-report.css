@@ -1113,3 +1113,10 @@ line.cr-tl-ok {
   .cr .cr-aiacts { display: none; }
   .cr .cr-ai { break-inside: avoid; }
 }
+
+.cr .cr-fav {align-self:flex-start}
+.cr .cr-environment {margin-top:6px; font-size:14px}
+.cr .cr-environment summary {cursor:pointer; color:var(--cr-muted); padding-block:8px; font-weight:600}
+.cr .cr-environment summary:hover {color:var(--cr-red-ink)}
+#scan-results-title:focus {outline:0; text-decoration:underline; text-underline-offset:5px; text-decoration-color:var(--cs-red); text-decoration-thickness:2px}
+@media print { .cr-environment > * {display:block} }
