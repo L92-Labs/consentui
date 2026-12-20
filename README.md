@@ -5,7 +5,7 @@
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 33 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
 
-[Try 12 interactive banners](https://consentui-beta.loiu92.workers.dev/banners) · [Markets and analytics](INSIGHTS.md) · [Client handoff](OPERATIONS.md) · [Integrations](INTEGRATIONS.md)
+[Try 13 interactive banners](https://consentui-beta.loiu92.workers.dev/banners) · [Markets and analytics](INSIGHTS.md) · [Client handoff](OPERATIONS.md) · [Integrations](INTEGRATIONS.md)
 
 **1.6.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
 [Compare editions](https://consentui-beta.loiu92.workers.dev/editions) · [Use an existing CMP](TCF.md#using-a-clients-existing-cmp-in-15) · [Agency setup](AGENCY.md)

@@ -1,3 +1,4 @@
+import { orselle } from "./looks.js";
 import { builder } from "./builder.js";
 import { setupAgency } from "./agency.js";
 import { compareNotices } from "./compare.js";
@@ -791,7 +792,9 @@ $("sample").onclick = () => {
       revision: 1,
       config: {
         ...base,
-        name: "Fold Press",
+        name: "Villa Orselle",
+        theme: orselle.theme,
+        brand: orselle.brand,
         origin: "https://consent-demo.loiu92.com",
         privacyUrl: "https://consent-demo.loiu92.com/#privacy",
         vendors: "Local shop event simulation. No third-party tracking.",

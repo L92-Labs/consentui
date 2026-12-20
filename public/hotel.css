@@ -21,7 +21,7 @@ section small {
 }
 section {
   height: calc(100dvh - 74px);
-  background: url(/riviera.svg) center/cover;
+  background: url(/orselle.svg) center/cover;
   box-sizing: border-box;
   padding: 9vh 6%;
 }

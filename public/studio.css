@@ -1,0 +1,839 @@
+/*Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk) SchibstedGrotesk-Italic[wght].ttf: Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+*/
+@font-face {
+  font-family: Schibsted;
+  src: url(/schibsted.woff2) format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+:root {
+  --sans: Schibsted, system-ui, sans-serif;
+  --serif: var(--sans);
+  --paper: #f2f0eb;
+  --sheet: #fffefa;
+  --sheet-2: #faf9f5;
+  --ink: #1d1c19;
+  --ink-2: #514f4b;
+  --ink-3: #66635f;
+  --rule: #d5d2cc;
+  --rule-2: #e7e4dd;
+  --accept: #c92e15;
+  --accept-wash: #fce9e2;
+  --forest: #70200f;
+  --wash: #f2f0eb;
+  --custom: #e28e77;
+  --reject: #e6d9d3;
+  --field-hover: #faf8f4;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --code-bg: #22211f;
+  --code-ink: #fdfaf6;
+}
+html:has(> body.night),
+body.night {
+  --paper: #191816;
+  --sheet: #23221f;
+  --sheet-2: #2b2926;
+  --ink: #fffdf7;
+  --ink-2: #e0ddd5;
+  --ink-3: #b9b6ae;
+  --rule: #48453f;
+  --rule-2: #383632;
+  --accept: #ff957d;
+  --accept-ink: #260d08;
+  --accept-wash: #4c2920;
+  --forest: #ffbbaa;
+  --wash: #302e29;
+  --field: #1d1b19;
+  --field-hover: #302e29;
+  --custom: #b06553;
+  --reject: #684138;
+  --code-bg: #121110;
+  --code-ink: #f5f3ea;
+}
+.mark {
+  transform: none;
+  background: var(--accept);
+  mask: url(/mark.svg) center/contain no-repeat;
+  box-shadow: none;
+}
+.mark svg {
+  display: none;
+}
+.topbar {
+  border-color: var(--ink);
+}
+#projectsView :is(button, select, input, textarea) {
+  border-radius: 3px;
+  box-shadow: none;
+}
+#projectsView button:focus-visible,
+#settings #gNotice button:focus-visible {
+  outline: 2px solid var(--accept);
+  outline-offset: 2px;
+}
+#projectsView #chooseSite {
+  font: 600 17px var(--sans);
+  letter-spacing: -0.4px;
+}
+#projectsView #subtitle {
+  font-size: 12px;
+}
+#projectsView .workspace {
+  background: var(--sheet);
+}
+#canvasStage {
+  background: var(--paper);
+  border: 0;
+  padding: 0 22px;
+}
+#gScreen {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+#gScreen:has(#siteControls[hidden]) .address {
+  display: none;
+}
+#gScreen:has(#siteControls[hidden]) {
+  grid-template-rows: minmax(0, 1fr);
+}
+#hills {
+  background: url(/orselle.svg) center/cover;
+}
+.samplePage {
+  inset: 0 0 auto;
+  background: #faf1df;
+  color: #211b16;
+  height: clamp(42px, 6cqw, 62px);
+  padding: 0 4%;
+  border: 0;
+  justify-content: space-between;
+  font: 10px var(--sans);
+  text-transform: uppercase;
+}
+.samplePage:before {
+  content: "Menu";
+}
+.samplePage span {
+  border: 1px solid;
+  padding: 8px 12px;
+}
+#gScreen #masthead {
+  font:
+    400 clamp(18px, 3cqw, 27px) Georgia,
+    serif;
+}
+.sampleTitle {
+  display: block;
+  top: 18%;
+  left: 7%;
+  color: #fff;
+  text-shadow: 0 1px 12px #23190766;
+  font:
+    400 clamp(34px, 7.5cqw, 76px)/0.94 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.sampleTitle small {
+  display: block;
+  font: 550 11px var(--sans);
+  letter-spacing: 0.16em;
+  margin-bottom: 2.5cqw;
+}
+#canvasPane .canvasFoot {
+  width: 100%;
+  text-align: left;
+  padding: 8px 0;
+  font: 12px/1.4 var(--sans);
+}
+#canvasFacts {
+  float: right;
+}
+#settings .canvasBar {
+  gap: 8px;
+  align-items: center;
+  background: var(--paper);
+}
+#settings .canvasBar strong {
+  font: 680 21px var(--sans);
+  letter-spacing: -0.7px;
+  margin: 0 8px 0 0;
+}
+#settings .builder-tools {
+  display: contents;
+}
+#settings .canvasBar button {
+  white-space: nowrap;
+  min-height: 36px;
+  font: 550 13px var(--sans);
+  padding: 0 10px;
+  color: var(--ink);
+}
+#settings .canvasBar #browseLooks {
+  margin: 0;
+}
+#settings .canvasBar #browseLooks:after {
+  margin-left: 4px;
+}
+#settings .canvasBar :is(#undoStyle, #redoStyle) {
+  order: 3;
+  background: none;
+  border: 0;
+  font-size: 20px;
+  padding: 0 6px;
+}
+#settings .canvasBar #preview {
+  order: 4;
+}
+#deviceButtons {
+  display: flex;
+  margin-inline: auto;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--sheet);
+}
+#settings #deviceButtons button {
+  border: 0;
+  min-height: 34px;
+  padding: 0 11px;
+}
+#settings #deviceButtons button[aria-pressed="true"],
+#quickDesign .segmented input:checked + span {
+  background: var(--ink);
+  color: var(--sheet);
+}
+#deviceButtons .i {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+#settings .canvasBar #viewport {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  min-width: 1px;
+  overflow: hidden;
+  height: 1px;
+  padding: 0;
+}
+#settings .canvasBar #viewport:focus-visible {
+  clip-path: none;
+  width: 130px;
+  height: 38px;
+  z-index: 5;
+}
+#projectsView .editor-main {
+  background: var(--sheet);
+  scrollbar-width: thin;
+  padding-inline: 20px;
+  scroll-padding-top: 130px;
+}
+#inspectorHead {
+  position: sticky;
+  top: 0;
+  background: var(--sheet);
+  z-index: 3;
+  padding-top: 16px;
+}
+#inspectorHead strong {
+  font: 720 21px var(--sans);
+  letter-spacing: -0.5px;
+}
+.partLinks {
+  display: flex;
+  gap: 5px;
+  border-bottom: 1px solid var(--rule);
+  margin-top: 10px;
+}
+#settings .partLinks button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink);
+  font: 550 12px var(--sans);
+  padding: 9px 0 12px;
+}
+#settings .partLinks button[aria-pressed="true"] {
+  color: var(--accept);
+  border-color: currentColor;
+}
+#settings .partLinks button:hover {
+  background: var(--wash);
+}
+#quickDesign {
+  display: grid;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#settings #chooseDesign {
+  width: 100%;
+  background: var(--paper);
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  gap: 12px;
+  font-size: 13px;
+}
+#chooseDesign b {
+  margin-right: auto;
+  font-weight: 550;
+}
+#chooseDesign span {
+  width: 80px;
+  height: 48px;
+  background:
+    linear-gradient(#999, #999) 12px 25px/22px 2px no-repeat,
+    linear-gradient(#ccc, #ccc) 12px 30px/29px 2px no-repeat,
+    linear-gradient(var(--tone), var(--tone)) 9px 36px/36px 5px no-repeat,
+    linear-gradient(white, white) 9px 21px/36px 20px no-repeat,
+    linear-gradient(140deg, #b6cde1, #3c5977);
+  border-radius: 3px;
+}
+#settings #quickDesign :is(fieldset, label, legend, input) {
+  margin: 0;
+  min-width: 0;
+}
+#settings #quickDesign :is(label, legend) {
+  color: var(--ink-2);
+  font: 500 13px/1.4 var(--sans);
+  display: block;
+}
+#settings #quickDesign fieldset {
+  border: 0;
+  padding: 0;
+}
+#settings #quickDesign .segmented {
+  display: flex;
+  margin-top: 8px;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: 4px;
+}
+#quickDesign .segmented label {
+  flex: 1;
+}
+#quickDesign .segmented span {
+  border: 0;
+  min-height: 34px;
+  font: 550 12px var(--sans);
+  border-radius: 2px;
+}
+#quickDesign .pos {
+  display: none;
+}
+#settings #quickDesign output {
+  float: right;
+  font: 560 13px var(--sans);
+  color: var(--ink);
+}
+#settings #quickDesign [type="range"] {
+  display: block;
+  width: 100%;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  margin: 6px 0 0;
+  accent-color: var(--accept);
+  cursor: pointer;
+}
+.inkPair,
+.inkActions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.inkPair label {
+  position: relative;
+  flex: 1;
+}
+#settings #quickDesign .inkPair input {
+  display: block;
+  width: 100%;
+  padding: 4px 5px;
+  margin-top: 6px;
+  height: 38px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.inkPair input::-webkit-color-swatch-wrapper {
+  width: 26px;
+  padding: 1px;
+}
+.inkPair label:after {
+  content: var(--hex);
+  position: absolute;
+  left: 38px;
+  bottom: 10px;
+  font: 12px var(--mono);
+  color: var(--ink);
+  pointer-events: none;
+}
+.inkActions {
+  justify-content: space-between;
+  margin-top: -14px;
+  font-size: 12px;
+}
+#settings #autoInk {
+  border: 0;
+  text-decoration: underline;
+  background: transparent;
+  font: 12px var(--sans);
+  padding: 0;
+  min-height: 28px;
+}
+#inkCheck.low {
+  color: var(--alert);
+  font-weight: 650;
+}
+@media (min-width: 901px) {
+  #projectsView .workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 410px);
+    grid-template-rows: 58px 60px minmax(0, 1fr) 44px;
+  }
+  #projectsView .top {
+    grid-area: 1/1/2/3;
+    padding: 5px 22px;
+    justify-content: start;
+  }
+  #projectsView .top-id {
+    flex: 0 1 auto;
+    max-width: calc(var(--rail-width) - 175px);
+  }
+  #app:has(#projectsView:not([hidden])) .headline {
+    height: 58px;
+  }
+  #projectsView #publishBar {
+    grid-area: 1/1/2/3;
+    justify-self: end;
+    max-width: calc(100% - var(--rail-width));
+    padding: 0 18px;
+    border: 0;
+  }
+  #projectsView #publishBar button {
+    min-height: 36px;
+  }
+  #settings .canvasBar {
+    grid-area: 2/1;
+    padding: 0 22px;
+    justify-self: stretch;
+  }
+  #settings .canvasBar strong {
+    display: block;
+  }
+  #settings #canvasStage {
+    grid-area: 3/1;
+  }
+  #projectsView .editor-main {
+    grid-area: 2/2/5/3;
+    border-left: 1px solid var(--rule);
+  }
+  #projectsView #tabs,
+  #projectsView:not([data-section="settings"]) #tabs {
+    grid-area: 4/1;
+    justify-content: start;
+    gap: 16px;
+    padding: 0 20px;
+  }
+  #projectsView .pane {
+    grid-area: 2/1/4/3;
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  #settings .canvasBar strong {
+    display: none;
+  }
+  #settings .canvasBar #preview {
+    font-size: 0;
+    gap: 0;
+  }
+  #settings .canvasBar {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 900px) {
+  #inspectorHead {
+    padding-top: 0;
+  }
+  #inspectorHead strong {
+    display: none;
+  }
+  .partLinks {
+    margin: 0;
+  }
+  #settings .partLinks button {
+    flex-direction: row;
+    min-height: 42px;
+    padding: 5px 0;
+  }
+  #quickDesign {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #quickDesign .inkPair,
+  #quickDesign .inkActions {
+    grid-column: 1/-1;
+  }
+  #quickDesign > label:last-child {
+    grid-column: 1/-1;
+  }
+  #settings #chooseDesign span {
+    display: none;
+  }
+  #settings .canvasBar :is(#undoStyle, #redoStyle) {
+    display: none;
+  }
+  #settings .canvasBar #preview {
+    font-size: 0;
+    gap: 0;
+  }
+  #settings .canvasBar #preview .i {
+    display: block;
+  }
+  #settings #deviceButtons button {
+    padding: 0 7px;
+  }
+  #canvasStage {
+    padding: 4px 12px 0;
+  }
+  #settings .canvasBar {
+    gap: 4px;
+  }
+  #settings .canvasBar #browseLooks {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  #settings .canvasBar {
+    background: none;
+  }
+}
+@media (max-width: 599px) {
+  #settings #canvasToggle {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  #settings #deviceButtons button {
+    padding: 0 5px;
+  }
+  #settings .partLinks .i {
+    display: none;
+  }
+  #settings #quickDesign .segmented span {
+    font-size: 11px;
+    padding: 0 2px;
+  }
+  #settings #quickDesign .segmented label {
+    min-width: 0;
+  }
+  #settings #quickDesign fieldset {
+    min-width: 0;
+  }
+  #settings #chooseDesign {
+    align-self: end;
+    min-height: 38px;
+  }
+  #settings #canvasStage {
+    padding: 0 9px;
+  }
+  #canvasFacts {
+    display: none;
+  }
+}
+#settings #chooseDesign:after,
+#settings .canvasBar #browseLooks:after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.samplePage:before {
+  content: "Menu";
+  padding-left: 22px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 35%/14px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 65%/14px 1px no-repeat;
+}
+#settings #gScreen[data-layout="concierge"] .canvasActions button {
+  padding: 13px 3px;
+  background: var(--action);
+  color: white;
+  border: 0;
+  border-inline-end: 1px solid #ffffff54;
+  font-weight: 500;
+  font-size: 12px;
+}
+#settings #gScreen[data-layout="concierge"] [data-edit="copyTitle"] {
+  font: 630 20px/1.25 var(--sans);
+  letter-spacing: -0.03em;
+}
+#settings #gScreen[data-layout="concierge"] [data-edit="privacyUrl"] {
+  margin-bottom: 0;
+}
+#inspectorHead > button {
+  display: none;
+}
+@media (max-width: 900px) {
+  #settings #inspectorHead {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .partLinks {
+    flex: 1;
+    min-width: 0;
+  }
+  #settings #inspectorHead > button {
+    display: inline-flex;
+    padding: 0 6px;
+    min-height: 34px;
+    background: none;
+    border: 0;
+  }
+  #settings #gScreen[data-layout="concierge"] .canvasActions button {
+    padding-block: 9px;
+  }
+  #settings #gScreen[data-layout="concierge"] [data-edit="copyTitle"] {
+    font-size: 16px;
+  }
+}
+@media (max-width: 599px) {
+  #settings #canvasToggle {
+    align-items: center;
+    display: inline-flex;
+  }
+  #settings #inspectorHead > button {
+    padding: 0 3px;
+  }
+  #settings #inspectorHead > button .i {
+    width: 14px;
+  }
+  #settings .partLinks button {
+    font-size: 11px;
+  }
+  #settings #gScreen[data-layout="concierge"] #gNotice {
+    padding: 14px !important;
+  }
+  #settings #gScreen[data-layout="concierge"] .canvasActions {
+    gap: 0;
+  }
+  #settings #gScreen[data-layout="concierge"] .canvasActions button {
+    font-size: 11px;
+  }
+  #settings .canvasBar {
+    padding-inline: 7px;
+  }
+  #settings #gScreen .samplePage {
+    height: 38px;
+    font-size: 9px;
+  }
+  #settings .sampleTitle {
+    top: 15%;
+    font-size: 30px;
+  }
+  #settings .sampleTitle small {
+    display: none;
+  }
+}
+@media (max-width: 599px) and (min-height: 755px) {
+  #projectsView
+    .workspace:has(
+      #settings:not([hidden]) #canvasPane:not(.fieldFocus, .expanded)
+    ) {
+    grid-template-rows: 52px 44px minmax(0, 54%) minmax(0, 1fr) 44px;
+  }
+  #settings #canvasPane:not(.fieldFocus, .expanded) {
+    display: grid;
+    grid-template-rows: 44px minmax(0, 1fr);
+  }
+  #settings #canvasPane:not(.fieldFocus, .expanded) #canvasStage {
+    display: grid;
+  }
+  #settings #canvasPane:not(.fieldFocus, .expanded) .land {
+    padding: 8px !important;
+  }
+  #settings #canvasPane:not(.fieldFocus, .expanded) .canvasFoot {
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  #settings #canvasPane:not(.fieldFocus, .expanded) #gNotice {
+    font-size: 12px;
+  }
+  #settings
+    #canvasPane:not(.fieldFocus, .expanded)
+    #gScreen[data-layout="concierge"]
+    #gNotice {
+    padding: 10px 14px 14px !important;
+  }
+}
+#projectsView #tabs button {
+  font-weight: 600;
+}
+@media (min-width: 901px) {
+  #projectsView #tabs button {
+    min-width: 86px;
+  }
+}
+#settings .canvasBar #browseLooks:after {
+  display: inline-block;
+  flex: none;
+  position: static;
+}
+#settings .canvasBar #browseLooks {
+  display: inline-flex;
+  gap: 6px;
+}
+@media (max-width: 599px) {
+  #settings .canvasBar #browseLooks:after {
+    display: none;
+  }
+}
+.screen[data-width] .consentui[data-width] dialog {
+  max-width: calc(100% - 2 * var(--edge, 1rem));
+}
+#settings #gScreen[data-layout="concierge"] .canvasActions {
+  margin: 16px calc(-1 * var(--inset)) calc(-1 * var(--inset));
+}
+@media (max-width: 900px) {
+  #settings #gScreen[data-layout="concierge"] .canvasActions {
+    margin: 10px -14px -14px;
+  }
+}
+#projectsView #chooseSite #projectTitle {
+  font: 600 17px/1.25 var(--sans);
+}
+#settings .canvasBar #browseLooks::after {
+  height: 6px;
+  min-height: 0;
+  border-width: 0 1px 1px 0;
+}
+#settings .canvasBar #viewport:focus-visible {
+  min-height: 36px;
+}
+#settings
+  #gScreen[data-layout="concierge"]
+  .canvasActions
+  button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+#settings .partLinks button:focus-visible,
+#settings #deviceButtons button:focus-visible {
+  outline: 2px solid var(--accept);
+  outline-offset: -2px;
+}
+#settings #quickDesign input[type="radio"]:focus-visible + span {
+  outline: 2px solid var(--accept);
+  outline-offset: -2px;
+}
+@media (max-width: 599px) {
+  #settings #canvasToggle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+}

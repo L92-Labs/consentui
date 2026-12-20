@@ -99,6 +99,11 @@ function config(d) {
           brand: {
             accent: d.brand.accent,
             radius: d.brand.radius,
+            ...(d.brand.width !== undefined ? { width: d.brand.width } : {}),
+            ...(d.brand.margin !== undefined ? { margin: d.brand.margin } : {}),
+            ...(d.brand.surface
+              ? { surface: d.brand.surface, ink: d.brand.ink }
+              : {}),
             font: d.brand.font,
             layout: d.brand.layout,
             ...(d.brand.order ? { order: d.brand.order } : {}),

@@ -246,6 +246,10 @@ Back up D1, then apply `server/upgrade-16.sql` before deploying the Worker. Heal
 
 ### Design and preview
 
+In **Projects → Notice**, the preview sits beside the Design inspector on desktop and above it on tablets and tall phones. Use **Show canvas** on shorter screens. Select an element on the preview or choose **Title**, **Text** or **Buttons** to focus its control. **Banner** returns to layout settings. The sample starts with the Orselle template. Existing sites keep their saved styles.
+
+Width accepts 300–760 px and margin accepts 0–40 px. Mobile screens constrain both to fit. Drawers and ribbons keep their fixed placement, and modals remain centered. Custom background and text colors apply across themes. Choose **Use theme colors** to restore automatic colors. Publishing requires 4.5:1 contrast between text and surface, and between white action labels and the action color.
+
 Try **Banner gallery** without signing in. The fictional hotel loads only local assets. Its consent settings are temporary. Download a design and import it in **Projects → Appearance & layout → Reuse a template**. For an existing brand, use **Banner templates** in the editor to preserve the current logo and block order. Undo and redo cover appearance changes within the open project. Reorder the heading, disclosure and privacy link with drag or keyboard buttons. Select **All devices** in the comparison dialog to check the draft at three widths.
 
 On a saved site, use **Scan saved site for vendors and style** only with permission. This checks the published homepage in the isolated preview browser. Requests are restricted, so detection is incomplete. It reports known vendor names, a font category and an optional color. Confirm disclosures and tags separately. Use the [local scanner](SCANNING.md) for browser storage and pre-consent evidence. Scanning does not publish changes.

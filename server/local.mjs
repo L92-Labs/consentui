@@ -102,7 +102,7 @@ export function local(env = process.env) {
         return;
       }
       const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-      if (!/^[a-z-]+\.(html|js|css|svg)$/.test(name)) {
+      if (!/^[a-z-]+\.(html|js|css|svg|woff2)$/.test(name)) {
         res.writeHead(404).end();
         return;
       }
@@ -115,6 +115,7 @@ export function local(env = process.env) {
               html: "text/html",
               css: "text/css",
               svg: "image/svg+xml",
+              woff2: "font/woff2",
             }[name.split(".").pop()] + "; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
           "Cache-Control": "no-cache, no-transform",

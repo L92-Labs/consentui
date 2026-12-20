@@ -45,6 +45,23 @@ export function mountConsent(
     root.style.setProperty("--cu-brand", b.accent);
     root.style.setProperty("--cu-brand-text", "#fff");
     root.style.setProperty("--cu-radius", b.radius + "px");
+    if (b.surface && b.ink) {
+      root.style.setProperty("--cu-bg", b.surface);
+      root.style.setProperty("--cu-fg", b.ink);
+      root.style.setProperty("--cu-accent", b.ink);
+      root.style.setProperty(
+        "--cu-line",
+        "color-mix(in srgb, var(--cu-fg) 32%, var(--cu-bg))",
+      );
+    }
+    if (b.width !== undefined) {
+      root.dataset.width = "custom";
+      root.style.setProperty("--cu-width", b.width + "px");
+    }
+    if (b.margin !== undefined) {
+      root.dataset.margin = "custom";
+      root.style.setProperty("--cu-margin", b.margin + "px");
+    }
     root.dataset.layout = b.layout;
     if (b.spacing) root.dataset.spacing = b.spacing;
     if (b.shadow) root.dataset.shadow = b.shadow;

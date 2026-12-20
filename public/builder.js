@@ -44,7 +44,8 @@ export function builder(design, field, changed) {
   }
   $("undoStyle").onclick = () => step(-1);
   $("redoStyle").onclick = () => step(1);
-  $("appearance").addEventListener("change", remember);
+  for (const id of ["quickDesign", "appearance"])
+    $(id).addEventListener("change", remember);
   $("appearance").addEventListener("input", (e) => {
     if (e.target.id === "layout") remember();
   });

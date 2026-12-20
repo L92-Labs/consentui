@@ -1,3 +1,4 @@
+import { inspector } from "./inspector.js";
 import { resolveLocale, resolvePolicy, translations } from "./index.js";
 const $ = (id) => document.getElementById(id);
 export function projectCanvas(field, extra, api) {
@@ -48,15 +49,24 @@ export function projectCanvas(field, extra, api) {
       option.textContent[0].toUpperCase() + option.textContent.slice(1);
   }
   let lang, policy;
+  const split = matchMedia("(max-width:599px) and (min-height:755px)");
   function toggle(show) {
-    background.show(show);
+    if (show) pane.classList.remove("fieldFocus");
+    const stacked = split.matches && !pane.classList.contains("fieldFocus");
+    background.show(show || stacked);
     pane.classList.toggle("expanded", show);
-    $("canvasToggle").textContent = show ? "Edit fields" : "Show canvas";
-    $("canvasToggle").setAttribute("aria-expanded", String(show));
+    $("canvasToggle").textContent = show
+      ? "Edit fields"
+      : stacked
+        ? "Expand"
+        : "Show canvas";
+    $("canvasToggle").setAttribute("aria-expanded", String(show || stacked));
   }
+  split.onchange = () => toggle(pane.classList.contains("expanded"));
   $("canvasToggle").onclick = () =>
     toggle(!pane.classList.contains("expanded"));
   function reveal(target) {
+    pane.classList.add("fieldFocus");
     toggle(false);
     for (
       let parent = target.parentElement;
@@ -73,6 +83,10 @@ export function projectCanvas(field, extra, api) {
     editor.scrollTop +=
       rect.top - bounds.top - (bounds.height - rect.height) / 2;
   }
+  const panel = inspector(editor, screen, notice, () => {
+    pane.classList.remove("fieldFocus");
+    toggle(false);
+  });
   let validating = false;
   $("settings").addEventListener(
     "invalid",
@@ -190,9 +204,11 @@ export function projectCanvas(field, extra, api) {
       "system-ui";
     notice.style.padding =
       { compact: "12px", airy: "28px" }[$("spacing").value] || "20px";
+    notice.style.setProperty("--inset", notice.style.padding);
     notice.style.boxShadow =
       { none: "none", deep: "0 14px 42px #0006" }[$("shadow").value] ||
       "0 5px 20px #0002";
+    panel.render();
     const count = policy.purposes?.length;
     $("canvasFacts").textContent =
       warning ||
@@ -208,7 +224,6 @@ export function projectCanvas(field, extra, api) {
   }
   function reset(project, sample) {
     background.reset(sample ? null : project);
-    toggle(false);
     for (const group of groups) {
       group.removeAttribute("name");
       group.open = false;
@@ -222,8 +237,11 @@ export function projectCanvas(field, extra, api) {
     $("draftLink").hidden = $("historyLink").hidden = $("versions").hidden;
     $("draftLink").disabled = $("saveDraft").disabled;
     editor.scrollTop = 0;
-    if (!project) editor.prepend($("g-site"));
+    if (!project) $("inspectorHead").after($("g-site"));
     else $("regional").after($("g-site"));
+    pane.classList.toggle("fieldFocus", !project);
+    toggle(false);
+    panel.reset();
   }
   return {
     render,
@@ -233,69 +251,6 @@ export function projectCanvas(field, extra, api) {
     clear: () => background.reset(null),
   };
 }
-
-const canvas = $("hills"),
-  ctx = canvas.getContext("2d");
-function landscape() {
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight;
-  if (!w || !h) return;
-  if (!ctx) return;
-  canvas.width = w * 2;
-  canvas.height = h * 2;
-  ctx.scale(2, 2);
-  let seed = 1416;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  ctx.fillStyle = "#dfdfcb";
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#c27d52";
-  ctx.beginPath();
-  ctx.arc(w * 0.766, h * 0.285, Math.min(w * 0.081, h * 0.112), 0, Math.PI * 2);
-  ctx.fill();
-  ["#b1bca5", "#899e87", "#607f70", "#436554", "#254c42", "#193a33"].forEach(
-    (color, k) => {
-      const hills = [];
-      let noise = 0;
-      for (let x = 0; x <= w + 2; x++) {
-        const t = x / w;
-        noise = 0.95 * noise + (rand() - 0.5) * 1.7;
-        hills.push(
-          h *
-            (0.405 +
-              k * 0.096 +
-              0.068 * Math.sin(t * 5.8 + k * 2.64) +
-              0.035 * Math.sin(t * 11 + k * 5) +
-              0.012 * Math.sin(t * 34 + 6 * k)) +
-            noise,
-        );
-      }
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      hills.forEach((y, x) => ctx.lineTo(x, y));
-      ctx.lineTo(w, h);
-      ctx.fill();
-      ctx.lineWidth = 0.6;
-      ctx.strokeStyle = "#e0e4ce44";
-      for (let j = 1; j < 65; j++) {
-        ctx.beginPath();
-        for (let x = 0; x <= w; x += 2)
-          ctx.lineTo(
-            x,
-            hills[x] + j * 3.1 + Math.sin(x * 0.035 + j * 0.18) * j * 0.27,
-          );
-        ctx.stroke();
-      }
-    },
-  );
-  const pixels = ctx.getImageData(0, 0, w * 2, h * 2);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const noise = (rand() - 0.5) * 24;
-    for (let j = 0; j < 3; j++) pixels.data[i + j] += noise;
-  }
-  ctx.putImageData(pixels, 0, 0);
-}
-new ResizeObserver(landscape).observe(canvas);
 
 // One ephemeral image for the active project. No screenshot URL or pixels enter storage.
 function websitePreview(api) {

@@ -525,3 +525,18 @@
 @media(max-width:420px){
  .consentui[data-layout="concierge"] .cu-actions {grid-template-columns:1fr;grid-auto-rows:1fr}
 }
+
+/* Optional studio dimensions. Edge-to-edge ribbons and drawers retain their geometry. */
+.consentui:is([data-width],[data-margin]):not([data-layout="ribbon"],[data-layout="drawer"]) dialog {
+  --edge: min(var(--cu-margin, 1rem), 8vw);
+  max-width: calc(100vw - 2 * var(--edge));
+  max-height: calc(100dvh - var(--edge) - max(var(--edge),env(safe-area-inset-bottom)));
+}
+.consentui[data-width]:not([data-layout="ribbon"],[data-layout="drawer"]) dialog {
+  width: var(--cu-width);
+}
+.consentui[data-margin]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {
+  bottom: max(var(--edge),env(safe-area-inset-bottom));
+}
+.consentui[data-margin][data-position="left"]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {left:var(--edge)}
+.consentui[data-margin][data-position="right"]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {right:var(--edge)}

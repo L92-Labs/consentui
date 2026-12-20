@@ -27,7 +27,7 @@ function draw() {
     fr = locale === "fr";
   doc.documentElement.lang = locale;
   doc.body.innerHTML =
-    "<header>HÔTEL CALANQUE <small>MENTON · FR</small></header><section><small>CÔTE D’AZUR</small><h1>" +
+    "<header>VILLA ORSELLE <small>ANTIBES · FR</small></header><section><small>CÔTE D’AZUR</small><h1>" +
     (fr ? "La douceur<br><i>du Sud.</i>" : "The quiet<br><i>Riviera.</i>") +
     "</h1></section>";
   $("name").textContent = look.name;

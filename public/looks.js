@@ -131,6 +131,24 @@ export const looks = [
     brand: { layout, accent, radius, font, spacing, shadow },
   }),
 );
+export const orselle = {
+  name: "Orselle",
+  theme: "light",
+  position: "left",
+  brand: {
+    layout: "concierge",
+    accent: "#293b44",
+    width: 460,
+    margin: 22,
+    radius: 0,
+    font: "system",
+    spacing: "regular",
+    shadow: "none",
+    surface: "#ffffff",
+    ink: "#24242a",
+  },
+};
+looks.unshift(orselle);
 export function cards(root, choose) {
   for (const look of looks) {
     const card = document.createElement("button");

@@ -181,6 +181,15 @@ export function editor({ field, run, status, changed }) {
     return {
       accent: $("accent").value,
       radius: Number($("radius").value),
+      ...($("bannerWidth").dataset.custom
+        ? { width: Number($("bannerWidth").value) }
+        : {}),
+      ...($("bannerMargin").dataset.custom
+        ? { margin: Number($("bannerMargin").value) }
+        : {}),
+      ...($("surface").dataset.custom
+        ? { surface: $("surface").value, ink: $("ink").value }
+        : {}),
       font: $("font").value,
       layout: $("layout").value,
       spacing: $("spacing").value,
@@ -208,6 +217,15 @@ export function editor({ field, run, status, changed }) {
   }
   $("appearance").oninput = swatch;
   function apply(b) {
+    for (const [id, key, fallback] of [
+      ["bannerWidth", "width", 448],
+      ["bannerMargin", "margin", 16],
+      ["surface", "surface", "#ffffff"],
+      ["ink", "ink", "#24242a"],
+    ]) {
+      $(id).dataset.custom = b[key] === undefined ? "" : "yes";
+      $(id).value = b[key] ?? fallback;
+    }
     for (const k of [...Object.keys(standard), "logo"])
       $(k).value = b[k] ?? standard[k] ?? "";
     for (const id of b.order || ["heading", "message", "policy"]) {
@@ -257,7 +275,7 @@ export function editor({ field, run, status, changed }) {
       const b = brand();
       if (!validBrand(b))
         throw Error(
-          "Use 4.5:1 contrast or higher and a relative logo path such as /logo.svg.",
+          "Use 4.5:1 contrast for text on the background and white labels on the action color. Use a relative logo path such as /logo.svg.",
         );
       return b;
     },
