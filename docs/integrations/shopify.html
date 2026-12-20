@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on Shopify · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on Shopify. Render a storefront notice from a Liquid snippet in your theme layout.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/shopify.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Commerce &amp; CMS</small>
+<h1>Install ConsentUI on Shopify</h1><p>Render a storefront notice from a Liquid snippet in your theme layout.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a aria-current="page" href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+ <div class="resources"><a href="https://github.com/L92-Labs/consentui/blob/main/integrations/shopify/consentui.liquid">consentui.liquid ↗</a></div>
+ <h2>Install on Shopify</h2>
+ <ol><li>Duplicate the theme for testing. Copy the linked Liquid file into snippets/consentui.liquid.</li><li>Insert the render call inside the head of layout/theme.liquid. Keep any ConsentUI app embed disabled when using the snippet.</li><li>Check the storefront origin registered in ConsentUI. The snippet alone does not control Shopify customer privacy APIs, sandboxed pixels or hosted checkout. Configure those separately.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/shopify/theme-head.liquid">theme-head.liquid ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="theme-head.liquid"><code>&#123;% render 'consentui', project: 'YOUR_PROJECT_UUID' %}</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>Preview product and cart pages on the configured storefront origin. Confirm refusal persists across both pages before publishing the theme.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://shopify.dev/docs/storefronts/themes/architecture/layouts">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

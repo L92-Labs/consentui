@@ -1,6 +1,9 @@
 import { translations } from "./index.js";
 
-const token = location.hash.slice(1);
+const fragment = location.hash.slice(1);
+// 1.9 client access links use #access=<token> and the same POST route.
+const clientView = fragment.startsWith("access=");
+const token = clientView ? fragment.slice(7) : fragment;
 history.replaceState(null, "", location.pathname);
 const content = document.querySelector("#content"),
   status = document.querySelector("#status");
@@ -15,7 +18,12 @@ async function request(action = "", review_id, entry) {
     method: "POST",
     credentials: "omit",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, review_id, ...entry }),
+    body: JSON.stringify({
+      token,
+      review_id,
+      ...(clientView ? { view: "client" } : {}),
+      ...entry,
+    }),
   });
   if (!response.ok) throw Error();
   return response.json();
@@ -120,10 +128,56 @@ function comments(data) {
   return fields;
 }
 
+// White label: the issuer's display name, accent and footer replace link branding.
+function brandPage(data) {
+  const label = data.whitelabel;
+  document.querySelector("#brand").textContent = label?.name || data.brand || "";
+  document.querySelector("header").style.borderColor =
+    label?.color || data.color || "";
+  if (label?.name) document.title = label.name;
+  const foot = label?.footer || (label?.hide_vendor ? "" : "Prepared with ConsentUI");
+  if (foot) add("footer", foot, document.querySelector("main")).className = "portal-credit";
+}
+const states = { healthy: "Healthy", review: "Review", attention: "Attention" };
+function clientPortal(data) {
+  add("h1", data.label);
+  add("small", "Portfolio health · last 30 days · current revisions");
+  for (const client of data.clients) {
+    add("h2", client.name);
+    for (const brand of client.brands) {
+      const box = add("section", "");
+      box.className = "portal-brand";
+      add("h3", brand.name, box);
+      const list = add("ul", "", box);
+      for (const site of brand.sites) {
+        const item = add("li", "", list);
+        add("span", states[site.status], item).className = "chip " + site.status;
+        add("strong", " " + site.name, item);
+        add(
+          "small",
+          site.total +
+            " decisions · " +
+            (site.total ? Math.round((site.granted * 100) / site.total) + "% opted in" : "no decisions yet") +
+            (site.issues.length ? " · " + site.issues.join(" · ") : ""),
+          item,
+        );
+      }
+    }
+  }
+  if (!data.clients.length) add("p", "No sites are shared with this link yet.");
+  add("button", "Print or save PDF").onclick = () => window.print();
+}
+
 try {
   const data = await request();
-  document.querySelector("#brand").textContent = data.brand;
-  document.querySelector("header").style.borderColor = data.color;
+  brandPage(data);
+  if (clientView) {
+    clientPortal(data);
+    content.hidden = false;
+    status.textContent =
+      "Read-only access expires " + new Date(data.expires).toLocaleString() + ".";
+    throw "done";
+  }
   add("h1", data.client);
   const review = data.kind === "review",
     site = review ? data.config : data;
@@ -151,6 +205,7 @@ try {
       "p",
       "Approval records your sign-off on this proposal. The workspace owner must publish separately.",
     );
+    add("button", "Print proposal or save PDF").onclick = () => window.print();
     const button = add("button", "Approve this proposal");
     button.onclick = async () => {
       button.disabled = true;
@@ -181,7 +236,8 @@ try {
   content.hidden = false;
   status.textContent =
     "Private link expires " + new Date(data.expires).toLocaleString() + ".";
-} catch {
-  status.textContent =
-    "This link is unavailable. Reopen the original link or request a new one from the sender.";
+} catch (error) {
+  if (error !== "done")
+    status.textContent =
+      "This link is unavailable. Reopen the original link or request a new one from the sender.";
 }

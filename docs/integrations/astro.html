@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on Astro · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on Astro. Use a shared Astro layout to emit a deferred script without bundling the hosted loader.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/astro.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Frameworks</small>
+<h1>Install ConsentUI on Astro</h1><p>Use a shared Astro layout to emit a deferred script without bundling the hosted loader.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a aria-current="page" href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+ <div class="resources"><a href="https://github.com/L92-Labs/consentui/blob/main/integrations/astro/ConsentUI.astro">ConsentUI.astro ↗</a></div>
+ <h2>Install on Astro</h2>
+ <ol><li>Copy ConsentUI.astro into src/layouts next to your shared layout.</li><li>Merge the import and component into the layout below. Retain your existing head and slot content. The component uses is:inline to preserve the loader URL.</li><li>Use the same layout across the routes sharing this project. Pass src or nonce to the adapter if needed.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/astro/Layout.astro">Layout.astro ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="Layout.astro"><code>---
+import ConsentUI from &quot;./ConsentUI.astro&quot;;
+---
+&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+  &lt;head&gt;
+    &lt;meta charset=&quot;UTF-8&quot; /&gt;
+    &lt;title&gt;Store&lt;/title&gt;
+    &lt;ConsentUI project=&quot;YOUR_PROJECT_UUID&quot; /&gt;
+  &lt;/head&gt;
+  &lt;body&gt;&lt;slot /&gt;&lt;/body&gt;
+&lt;/html&gt;</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>Inspect a production build. Visit two routes and verify one active notice after navigation. If using client routing, check that a saved refusal survives transitions.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://docs.astro.build/en/reference/directives-reference/">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { profiles, journey, compareEvidence } from "./journeys.mjs";
 import { audit, scanOptions } from "./audit.mjs";
 import {
   maxScanPages,
@@ -25,7 +26,7 @@ async function screenshotPaths(env) {
   for (const file of await readdir(dir, { withFileTypes: true })) {
     if (
       !file.isFile() ||
-      !/^consentui-[a-f0-9-]{36}-[1-5]\.png$/.test(file.name)
+      !/^consentui-[a-f0-9-]{36}-[1-5](?:-diff)?\.png$/.test(file.name)
     )
       continue;
     const path = resolve(dir, file.name);
@@ -80,6 +81,22 @@ function uploadEvidence(raw) {
 }
 
 export async function monitor(env, scan = audit, request = fetch) {
+  const matrix = profiles(env);
+  if (!matrix.length) return run(env, scan, request);
+  const runs = [];
+  for (const { runner, browserContext } of matrix) {
+    const result = await run(
+      { ...env, CONSENTUI_RUNNER: runner },
+      scan,
+      request,
+      browserContext,
+    );
+    runs.push({ runner, ...result });
+  }
+  return { ok: runs.every((r) => r.ok), runs };
+}
+
+async function run(env, scan, request, browserContext) {
   const site = new URL(env.CONSENTUI_SITE);
   const project = env.CONSENTUI_PROJECT;
   const base = new URL(
@@ -122,6 +139,11 @@ export async function monitor(env, scan = audit, request = fetch) {
     const assets = await Promise.all(
       [
         "/client.js",
+        "/visitor.js",
+        "/builder3.js",
+        "/builder3.css",
+        "/catalog19.js",
+        "/agency-portfolio.js",
         "/bulletins.js",
         "/consent.js",
         "/center.js",
@@ -175,17 +197,45 @@ export async function monitor(env, scan = audit, request = fetch) {
   } catch {
     checks.accounts = false;
   }
-  let evidence, sanitized;
+  let evidence, sanitized, visual;
+  if (env.CONSENTUI_BASELINE_DIR) checks.visual = false;
   try {
     const options = scanOptions(env);
+    options.browserContext = browserContext;
+    options.journey = journey(env, options);
     if (env.CONSENTUI_EVIDENCE_DIR)
       options.bannerFiles = await screenshotPaths(env);
-    evidence = uploadEvidence(await scan(site.href, options));
+    const raw = await scan(site.href, options);
+    evidence = uploadEvidence(raw);
     sanitized = summary(evidence);
+    if (
+      sanitized &&
+      env.CONSENTUI_BASELINE_DIR &&
+      options.bannerFiles &&
+      raw.pages?.length
+    ) {
+      visual = await compareEvidence(
+        env,
+        options.bannerFiles,
+        raw.pages.map((p) => p.path),
+      );
+      sanitized.visual = visual.counts;
+      checks.visual = !visual.counts.missing && !visual.counts.changed;
+      if (!checks.visual && sanitized.state === "pass")
+        sanitized.state = "review";
+    }
   } catch {
     // The runner may encounter initialization, navigation or browser errors.
   }
   sanitized ??= summary({ unavailable: true });
+  if (checks.visual === false && !visual && sanitized.coverage) {
+    visual = {
+      counts: { changed: 0, compared: 0, missing: sanitized.coverage.pages },
+      details: [],
+    };
+    sanitized.visual = visual.counts;
+    if (sanitized.state === "pass") sanitized.state = "review";
+  }
   checks.browser = sanitized.state === "pass";
   if (project) {
     try {
@@ -203,30 +253,69 @@ export async function monitor(env, scan = audit, request = fetch) {
         },
         body: JSON.stringify({
           origin: site.origin,
+          visual: visual?.counts,
           ...report,
           runner: env.CONSENTUI_RUNNER || undefined,
         }),
       });
       checks.upload = res.status === 201;
+      if (
+        checks.upload &&
+        res.headers.get("content-type")?.includes("application/json")
+      ) {
+        const report = await res.json();
+        if (report?.rateAnomaly === true) {
+          sanitized.rateAnomaly = true;
+          checks.consentRate = false;
+        }
+        if (
+          Number.isSafeInteger(report?.newVendorCount) &&
+          report.newVendorCount > 0 &&
+          report.newVendorCount <= 10000
+        ) {
+          sanitized.newVendorCount = report.newVendorCount;
+          checks.newTrackers = false;
+        }
+        if (
+          (sanitized.rateAnomaly || sanitized.newVendorCount) &&
+          sanitized.state === "pass"
+        )
+          sanitized.state = "review";
+      }
     } catch {
       checks.upload = false;
     }
   }
   const failed = Object.keys(checks).filter((check) => !checks[check]);
   const result = { checks, report: sanitized, ok: failed.length === 0 };
+  if (visual) result.visualEvidence = visual.details;
   if (!failed.length) return result;
   const payload = {
     event: "consentui.monitor.failed",
     failed,
     state: sanitized.state,
-    newVendorCount: sanitized.newVendors?.length ?? 0,
+    newVendorCount: Math.max(
+      sanitized.newVendors?.length ?? 0,
+      sanitized.newVendorCount ?? 0,
+    ),
+    ...(browserContext && { profile: env.CONSENTUI_RUNNER }),
   };
   const message =
     "ConsentUI monitor needs attention. Failed checks: " +
     failed.join(", ") +
     ". Scan: " +
     payload.state +
-    ".";
+    "." +
+    (payload.profile ? " Profile: " + payload.profile + "." : "") +
+    (payload.newVendorCount
+      ? " New or unapproved trackers: " + payload.newVendorCount + "."
+      : "") +
+    (checks.consentRate === false
+      ? " Consent rate changed unexpectedly."
+      : "") +
+    (checks.visual === false
+      ? " Check screenshot differences and baseline availability."
+      : "");
   const deliveries = [
     ["email", env.CONSENTUI_EMAIL_TO],
     [
@@ -236,6 +325,24 @@ export async function monitor(env, scan = audit, request = fetch) {
       env.CONSENTUI_ALERT_SECRET,
     ],
     ["slack", env.CONSENTUI_SLACK_WEBHOOK, { text: message }],
+    [
+      "teams",
+      env.CONSENTUI_TEAMS_WEBHOOK,
+      {
+        type: "message",
+        attachments: [
+          {
+            contentType: "application/vnd.microsoft.card.adaptive",
+            contentUrl: null,
+            content: {
+              type: "AdaptiveCard",
+              version: "1.2",
+              body: [{ type: "TextBlock", text: message, wrap: true }],
+            },
+          },
+        ],
+      },
+    ],
     [
       "discord",
       env.CONSENTUI_DISCORD_WEBHOOK,
@@ -320,6 +427,14 @@ async function notifyFailure(endpoint, request, payload, channel, secret) {
       channel === "discord" &&
       (!["discord.com", "discordapp.com"].includes(url.host) ||
         !url.pathname.startsWith("/api/webhooks/"))
+    )
+      return false;
+    if (
+      channel === "teams" &&
+      (!/\.(?:environment\.api\.powerplatform\.com|logic\.azure\.com|webhook\.office\.com)$/.test(
+        url.host,
+      ) ||
+        url.pathname === "/")
     )
       return false;
     const headers = { "Content-Type": "application/json" };

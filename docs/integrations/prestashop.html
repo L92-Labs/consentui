@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on PrestaShop · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on PrestaShop. Place the loader in a shared Smarty head template while keeping your parent theme untouched.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/prestashop.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Commerce &amp; CMS</small>
+<h1>Install ConsentUI on PrestaShop</h1><p>Place the loader in a shared Smarty head template while keeping your parent theme untouched.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a aria-current="page" href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+
+ <h2>Install on PrestaShop</h2>
+ <ol><li>In a staging shop identify the active theme’s shared head template. In Classic-based shops look for templates/_partials/head.tpl.</li><li>Use the corresponding child theme override. Insert the snippet once inside a rendered head block while preserving existing parent content and hooks. Do not replace the entire template with the snippet.</li><li>Clear the Smarty cache and check any script combining or deferral settings. For multistore setups use the public project for each storefront origin.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/prestashop/head-fragment.tpl">head-fragment.tpl ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="head-fragment.tpl"><code>&lt;script defer src=&quot;https://consentui-beta.loiu92.workers.dev/consent.js&quot; data-project=&quot;YOUR_PROJECT_UUID&quot;&gt;&lt;/script&gt;</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>Inspect the rendered page source across product, cart and order pages. Confirm the loader appears once and refusal prevents optional modules from sending data.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://devdocs.prestashop-project.org/9/themes/reference/template-inheritance/parent-child-feature/">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { annotateRun,validVisual } from "./monitor19.mjs";
 import { countNotice } from "./metrics17.mjs";
 import { agency, portal } from "./agency.mjs";
 import { portfolio } from "./portfolio.mjs";
@@ -16,6 +17,7 @@ import {
   translations,
   resolvePolicy,
   validBrand,
+  cleanBrand,
 } from "../public/index.js";
 import { billing } from "./billing.mjs";
 import { summary } from "./monitor.mjs";
@@ -95,29 +97,7 @@ function config(d) {
     name: text(d.name, 80),
     environment: one(d.environment ?? "production", ["production", "staging"]),
     retentionDays,
-    ...(d.brand
-      ? {
-          brand: {
-            accent: d.brand.accent,
-            radius: d.brand.radius,
-            ...(d.brand.width !== undefined ? { width: d.brand.width } : {}),
-            ...(d.brand.margin !== undefined ? { margin: d.brand.margin } : {}),
-            ...(d.brand.surface
-              ? { surface: d.brand.surface, ink: d.brand.ink }
-              : {}),
-            font: d.brand.font,
-            fontSize: d.brand.fontSize,
-            border: d.brand.border,
-            launcher: d.brand.launcher,
-            centerStyle: d.brand.centerStyle,
-            layout: d.brand.layout,
-            ...(d.brand.order ? { order: d.brand.order } : {}),
-            spacing: d.brand.spacing,
-            shadow: d.brand.shadow,
-            ...(d.brand.logo ? { logo: d.brand.logo } : {}),
-          },
-        }
-      : {}),
+    ...(d.brand ? {brand: cleanBrand(d.brand)} : {}),
     origin,
     privacyUrl: site(d.privacyUrl).href,
     vendors: text(d.vendors, 800),
@@ -242,11 +222,11 @@ async function handle(req, env, identify) {
         check(env.SIGNING_KEY?.length >= 32, 503);
         await sign("readiness", env.SIGNING_KEY);
         const ready = await db(
-          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports','agency_links','agency_revoke','agency_remove_site','agency_remove_workspace','agency_rotate','agency_withdraw','agency_invited','agency_reviewed','agency_mail_counts','agency_mail_limit','agency_mail_count','agency_mail_cleanup','agency_end_invitation','variant_counts','clear_variant_counts','reset_variant_counts','revision_dates','date_publication','clear_revision_dates','agency_folders','agency_clients','agency_kits','agency_domains','agency_unfile','agency_feedback','agency_feedback_link','agency_feedback_project','agency_feedback_issuer','agency_signoff_history','agency_batches','agency_batches_issuer','agency_batch_items','agency_items_batch','agency_stage','agency_draft_edited','agency_draft_removed','agency_draft_submitted','agency_batch_empty','agency_delivery','agency_claim','agency_finish','agency_cancel','agency_forget_grant','agency_forget_site','agency_revision_changed','agency_forget_workspace','agency_reset_host')",
+          "SELECT COUNT(*) AS n FROM sqlite_master WHERE (type=? OR type IN ('trigger','index','view')) AND name IN ('workspaces','projects','history','receipts','audits','decision_ids','created','changed','trim_audits','challenges','passkeys','sessions','enroll','revoke','remove_workspace_access','require_workspace','drafts','discard_draft','published_draft','workspace_members','members_by_workspace','erase_workspace_data','erase_project_data','project_requires_owner','audit_requires_project','rotate_workspace_access','enterprise_grants','gateway_sessions','organization_links','project_controls','proposals','admin_events','enterprise_workspace_cleanup','enterprise_publish','passkey_details','passkey_created','passkey_used','passkey_removed','dashboard_sessions','forget_recovery_session','rotate_recovery_session','agent_enrollments','agent_enroll','notice_counts','clear_notice_counts','reset_notice_counts','service_reports','agency_links','agency_revoke','agency_remove_site','agency_remove_workspace','agency_rotate','agency_withdraw','agency_invited','agency_reviewed','agency_mail_counts','agency_mail_limit','agency_mail_count','agency_mail_cleanup','agency_end_invitation','variant_counts','clear_variant_counts','reset_variant_counts','revision_dates','date_publication','clear_revision_dates','agency_folders','agency_clients','agency_kits','agency_domains','agency_unfile','agency_feedback','agency_feedback_link','agency_feedback_project','agency_feedback_issuer','agency_signoff_history','agency_batches','agency_batches_issuer','agency_batch_items','agency_items_batch','agency_stage','agency_draft_edited','agency_draft_removed','agency_draft_submitted','agency_batch_empty','agency_delivery','agency_claim','agency_finish','agency_cancel','agency_forget_grant','agency_forget_site','agency_revision_changed','agency_forget_workspace','agency_reset_host','agency_brands','agency_brand_sites','agency_brand_sites_brand','agency_access','agency_access_issuer','agency_reminders','agency_reminders_due','agency_whitelabel','agency19_unfile','agency19_unbrand','agency19_forget_grant','agency19_forget_site','agency19_reminder_done','agency19_reminder_signed','agency19_forget_workspace','agency19_rotate','agency19_move','agency19_detach')",
           "table",
         ).first();
-        check(ready?.n === 94, 503);
-        return reply({ status: "ready", version: "1.8.0" });
+        check(ready?.n === 112, 503);
+        return reply({ status: "ready", version: "1.9.0" });
       } catch {
         return reply({ status: "unavailable" }, 503);
       }
@@ -275,6 +255,12 @@ async function handle(req, env, identify) {
         );
         report.runner = input.runner;
       }
+      if(input.visual!==undefined){
+        check(validVisual(input.visual),400);
+        const {compared,changed,missing}=input.visual;
+        report.visual={compared,changed,missing};
+      }
+      await annotateRun(db,id,project.revision,report);
       await db(
         "INSERT INTO audits(project,revision,created,report) VALUES(?,?,?,?)",
         id,

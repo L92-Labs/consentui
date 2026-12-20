@@ -886,3 +886,39 @@ export function renderDecisions(
   };
   draw();
 }
+
+// Loading and error-recovery states for the Overview/Decisions roots. The
+// caller (dashboard.js loadOverview) renders loading before the fetch and the
+// error panel in its catch, passing a retry that re-runs the load.
+export function renderOverviewLoading(root) {
+  root.setAttribute("aria-busy", "true");
+  const sec = node("section", null, "sec overview-loading");
+  sec.setAttribute("aria-label", "Loading overview");
+  for (let i = 0; i < 3; i++) sec.append(node("div", null, "skeleton-row"));
+  root.replaceChildren(sec);
+}
+export function renderOverviewError(root, { message, retry }) {
+  root.removeAttribute("aria-busy");
+  const sec = node("section", null, "sec empty overview-error");
+  sec.setAttribute("role", "alert");
+  sec.append(
+    node("h2", "Overview didn’t load"),
+    node(
+      "p",
+      (message ? message + " " : "") +
+        "Your projects and records are unaffected. Check your connection, then try again.",
+      "hint",
+    ),
+  );
+  if (retry) {
+    const b = node("button", "Try again", "primary");
+    b.type = "button";
+    b.onclick = () => {
+      b.disabled = true;
+      b.textContent = "Retrying…";
+      Promise.resolve(retry()).catch(() => {});
+    };
+    sec.append(b);
+  }
+  root.replaceChildren(sec);
+}

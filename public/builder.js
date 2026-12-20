@@ -1,5 +1,6 @@
 import { cards } from "./looks.js";
 import { plus } from "./builder-plus.js";
+import { builder3 } from "./builder3.js";
 const $ = (id) => document.getElementById(id);
 // Controls that change the preview or a helper, never the saved notice.
 const transient = new Set([
@@ -27,6 +28,7 @@ export function builder(design, field, changed, hooks) {
     at = -1,
     restoring = false,
     typing;
+  const studio3 = builder3({ design, changed, form });
   const tools = full
     ? plus({
         hooks,

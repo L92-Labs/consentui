@@ -1,0 +1,19 @@
+.guidebar,.guidebar nav{display:flex;align-items:center;gap:clamp(12px,3vw,28px);flex-wrap:wrap}
+.guidebar{padding:14px 4%;border-bottom:1px solid var(--rule);background:var(--sheet)}
+.guidebar .brand{margin-right:auto}
+.guidebar a,.reference a{color:var(--accept);text-underline-offset:4px}
+.guidebar a{display:inline-flex;align-items:center;min-height:44px}
+.guidebar #theme{width:44px;height:44px;font-size:22px}
+.reference{width:min(780px,90%);font-size:17px;overflow-wrap:anywhere;padding-block:clamp(36px,6vw,88px)}
+.reference h2{margin-top:36px;font-size:22px}
+.reference .lede{font-size:clamp(18px,2vw,22px)}
+.reference code{display:inline-block;font:14px/1.5 var(--mono);padding:5px 9px;background:var(--wash);max-width:100%;margin-block:4px;border-radius:5px}
+.reference aside,.reference blockquote{margin:36px 0 0;background:var(--sheet);border-inline-start:3px solid var(--accept);padding:clamp(18px,4vw,32px)}
+.reference aside h2{margin-top:0}
+.reference .links,.reference dl{margin-top:32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));column-gap:32px}
+.reference dl div,.reference .links a{display:flex;align-items:center;min-height:56px;justify-content:space-between;border-top:1px solid var(--rule);gap:14px;flex-wrap:wrap;padding:8px 0}
+.reference dd{margin:0}
+.reference dd a{display:inline-flex;min-height:44px;align-items:center}
+.reference .links a::after{content:"→"}
+:focus-visible{outline:3px solid var(--accept);outline-offset:4px}
+@media(max-width:580px){.guidebar nav{order:3;width:100%}}

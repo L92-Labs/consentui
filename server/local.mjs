@@ -30,6 +30,7 @@ export function local(env = process.env) {
   sqlite.exec(readFileSync(new URL("upgrade-16.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("metrics17.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("agency17.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("agency19.sql", import.meta.url), "utf8"));
   sqlite
     .prepare("INSERT OR IGNORE INTO workspaces VALUES(?,?)")
     .run(createHash("sha256").update(admin).digest("hex"), randomUUID());
@@ -104,7 +105,7 @@ export function local(env = process.env) {
         return;
       }
       const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-      if (!/^[a-z-]+\.(html|js|css|svg|woff2)$/.test(name)) {
+      if (!/^(?:[a-z][a-z0-9-]*\.(?:html|js|css|svg|woff2)|b3\/[a-z0-9-]+\.svg)$/.test(name)) {
         res.writeHead(404).end();
         return;
       }

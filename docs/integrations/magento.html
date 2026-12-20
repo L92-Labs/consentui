@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on Magento · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on Magento. Add a storefront block to an Adobe Commerce or Magento Open Source theme using layout XML and a PHTML template.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/magento.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Commerce &amp; CMS</small>
+<h1>Install ConsentUI on Magento</h1><p>Add a storefront block to an Adobe Commerce or Magento Open Source theme using layout XML and a PHTML template.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a aria-current="page" href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+
+ <h2>Install on Magento</h2>
+ <ol><li>Start in app/design/frontend/Vendor/Theme for a storefront using Magento layout XML. Use the Magento_Theme paths below relative to that directory.</li><li>Merge the referenceContainer into the body of an existing default.xml or create the file as shown. Save the PHTML template separately. Confirm the theme defines after.body.start.</li><li>Allow the loader origin in script-src, style-src and connect-src through your store CSP configuration. Keep optional tracking disabled in the head. Run your normal theme deployment and clear layout and full-page caches.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/magento/Magento_Theme/layout/default.xml">Magento_Theme/layout/default.xml ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="Magento_Theme/layout/default.xml"><code>&lt;?xml version=&quot;1.0&quot;?&gt;
+&lt;page xmlns:xsi=&quot;http://www.w3.org/2001/XMLSchema-instance&quot;
+      xsi:noNamespaceSchemaLocation=&quot;urn:magento:framework:View/Layout/etc/page_configuration.xsd&quot;&gt;
+  &lt;body&gt;
+    &lt;referenceContainer name=&quot;after.body.start&quot;&gt;
+      &lt;block class=&quot;Magento\Framework\View\Element\Template&quot;
+             name=&quot;consentui.loader&quot; before=&quot;-&quot;
+             template=&quot;Magento_Theme::consentui.phtml&quot;/&gt;
+    &lt;/referenceContainer&gt;
+  &lt;/body&gt;
+&lt;/page&gt;</code></pre></figure>
+<figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/magento/Magento_Theme/templates/consentui.phtml">Magento_Theme/templates/consentui.phtml ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="Magento_Theme/templates/consentui.phtml"><code>&lt;script defer src=&quot;https://consentui-beta.loiu92.workers.dev/consent.js&quot; data-project=&quot;YOUR_PROJECT_UUID&quot;&gt;&lt;/script&gt;</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>Visit a cached product page, cart and checkout. Inspect the console for CSP blocks. Handle payment pages and headless storefronts separately if they use a different layout.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://developer.adobe.com/commerce/frontend-core/guide/layouts/practice">Platform documentation ↗</a> <a href="https://developer.adobe.com/commerce/php/development/security/content-security-policies">CSP guide ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

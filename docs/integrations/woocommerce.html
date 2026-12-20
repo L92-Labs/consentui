@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on WooCommerce · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on WooCommerce. Keep the cart functional while gating optional analytics on the WooCommerce Blocks add-to-cart event.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/woocommerce.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Commerce &amp; CMS</small>
+<h1>Install ConsentUI on WooCommerce</h1><p>Keep the cart functional while gating optional analytics on the WooCommerce Blocks add-to-cart event.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a aria-current="page" href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+ <p><a href="wordpress.html">Install the WordPress plugin first →</a></p>
+ <div class="resources"><a href="https://github.com/L92-Labs/consentui/blob/main/integrations/wordpress/consentui.php">consentui.php ↗</a></div>
+ <h2>Install on WooCommerce</h2>
+ <ol><li>Follow the WordPress guide to activate the plugin and set the project in Settings → ConsentUI. Use one loader for the entire store.</li><li>Put cart.js in the child theme root. Merge the hook below into its functions.php without repeating the opening PHP tag. Keep the listener ahead of the deferred ConsentUI script.</li><li>Connect your consent-aware analytics handler to the window event store:cart-analytics. The example forwards no cart data and sends no network events. Disable independent pixel plugins or configure them separately.</li></ol>
+
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/woocommerce/functions.inc.php">functions.inc.php ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="functions.inc.php"><code>&lt;?php
+// Merge into the child theme's functions.php.
+add_action('wp_enqueue_scripts', function () {
+    if (class_exists('WooCommerce')) {
+        wp_enqueue_script('store-cart-consent', get_stylesheet_directory_uri() . '/cart.js', [], '1.0', false);
+    }
+});</code></pre></figure>
+<figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/woocommerce/cart.js">cart.js ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="cart.js"><code>// Load once before the WordPress plugin's deferred loader. No cart payloads.
+(() =&gt; {
+  let allowed = false;
+  window.addEventListener(&quot;consentui:change&quot;, ({ detail }) =&gt; {
+    allowed = detail?.analytics === true;
+  });
+  document.addEventListener(&quot;wc-blocks_added_to_cart&quot;, () =&gt; {
+    if (allowed) window.dispatchEvent(new Event(&quot;store:cart-analytics&quot;));
+  });
+})();</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>On a Blocks storefront, watch store:cart-analytics in a test session. Reject, add a product, grant analytics and add again, then withdraw and repeat. Only the middle action should emit the event. Classic cart implementations need their own event binding.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://developer.woocommerce.com/docs/block-development/extensible-blocks/cart-and-checkout-blocks/dom-events/">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

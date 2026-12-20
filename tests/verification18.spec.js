@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { EventEmitter } from "node:events";
-import { vendors } from "../dist/index.js";
+import { scanVendors as vendors } from "../public/signals.js";
 import { audit, requestVendor } from "../tools/audit.mjs";
 import { googleCheck, delivery, observe } from "../tools/verification.mjs";
 import { summary } from "../server/monitor.mjs";
@@ -36,7 +36,7 @@ test("public directory covers the scanner without JavaScript, filters locally an
   await expect(page.getByRole("status")).toContainText("No matches");
   await page.getByText("Clear", { exact: true }).click();
   await page.locator("select").selectOption("booking");
-  await expect(page.locator("article:visible")).toHaveCount(4);
+  await expect(page.locator("article:visible")).toHaveCount(21);
   await page.evaluate(() => (location.hash = "datadog-rum"));
   await expect(page.locator("#datadog-rum")).toBeVisible();
 });

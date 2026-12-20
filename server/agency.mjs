@@ -1,11 +1,12 @@
 import { billing } from "./billing.mjs";
+import { agency19, clientPortal, remindAgency, whitelabelFor } from "./agency19.mjs";
 const day = 86400000;
 const uuid = /^[a-f0-9-]{36}$/;
-const tokenKey = () =>
+export const tokenKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
     v.toString(16).padStart(2, "0"),
   ).join("");
-const label = (v) =>
+export const label = (v) =>
   typeof v === "string" &&
   v.trim() &&
   v.length <= 80 &&
@@ -14,7 +15,7 @@ const email = (v) =>
   typeof v === "string" &&
   v.length <= 254 &&
   /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(v);
-function mailEnabled(env) {
+export function mailEnabled(env) {
   try {
     const url = new URL(env.AGENCY_MAIL_URL),
       site = new URL(env.PUBLIC_URL);
@@ -30,7 +31,7 @@ function mailEnabled(env) {
     return false;
   }
 }
-async function send(env, to, subject, text, id) {
+export async function send(env, to, subject, text, id) {
   if (!mailEnabled(env)) return "disabled";
   try {
     const res = await (env.agencyMailFetch || fetch)(env.AGENCY_MAIL_URL, {
@@ -49,7 +50,7 @@ async function send(env, to, subject, text, id) {
     return "failed";
   }
 }
-async function entitled(env, issuer, origin) {
+export async function entitled(env, issuer, origin) {
   return (
     !env.POLAR_AGENCY_PRODUCT_ID ||
     (await billing(env, issuer, false, env.PUBLIC_URL || origin)).portfolio
@@ -62,7 +63,7 @@ const joins = `JOIN projects p ON p.id=l.project LEFT JOIN proposals a ON a.proj
 async function aggregate(db, where, args, now) {
   const start = (Math.floor(now / day) - 29) * day;
   const row = await db(
-    `SELECT l.brand,l.client,l.color,l.kind,l.expires,l.recipient,
+    `SELECT l.issuer,l.brand,l.client,l.color,l.kind,l.expires,l.recipient,
  json_extract(p.config,'$.name') AS name,json_extract(p.config,'$.origin') AS origin,
  p.revision,count(r.seq) AS total,coalesce(sum(CASE WHEN json_extract(r.payload,'$.choice.analytics')
  OR json_extract(r.payload,'$.choice.preferences') OR json_extract(r.payload,'$.choice.marketing')
@@ -78,7 +79,11 @@ async function aggregate(db, where, args, now) {
 }
 export async function portal({ req, body, db, digest, check, reply, path }) {
   check(req.method === "POST", 405);
-  const { token, review_id, section, message } = await body(req);
+  const data = await body(req);
+  const { token, review_id, section, message } = data;
+  // 1.9 client access shares the allowlisted portal route on verified hosts.
+  if (path === "/api/portal" && data.view === "client")
+    return clientPortal({ db, digest, check, reply }, token);
   check(typeof token === "string" && /^[a-f0-9]{64}$/.test(token), 404);
   const hash = await digest(token),
     now = Date.now();
@@ -134,19 +139,22 @@ export async function portal({ req, body, db, digest, check, reply, path }) {
     return reply({ approved: true });
   }
   const info = await db(
-    `SELECT l.kind,l.brand,l.client,l.color,l.expires,l.review_id,a.config,a.revision,
+    `SELECT l.issuer,l.kind,l.brand,l.client,l.color,l.expires,l.review_id,a.config,a.revision,
  (SELECT json_group_array(json_object('section',section,'message',message,'created',created))
  FROM (SELECT section,message,created FROM agency_feedback WHERE link=l.id ORDER BY seq)) AS feedback
  FROM agency_links l ${joins} WHERE l.kind='review' AND l.token_hash=? AND l.used IS NULL AND l.expires>? AND ${scope} AND ${review}`,
     hash,
     now,
   ).first();
-  if (info)
+  if (info) {
+    const { issuer, ...rest } = info;
     return reply({
-      ...info,
+      ...rest,
+      whitelabel: await whitelabelFor(db, issuer),
       feedback: JSON.parse(info.feedback),
       config: JSON.parse(info.config),
     });
+  }
   const report = await aggregate(
     db,
     "l.kind='report' AND l.token_hash=? AND l.expires>?",
@@ -155,7 +163,9 @@ export async function portal({ req, body, db, digest, check, reply, path }) {
   );
   check(report, 404);
   delete report.recipient;
-  return reply(report);
+  const whitelabel = await whitelabelFor(db, report.issuer);
+  delete report.issuer;
+  return reply({ ...report, whitelabel });
 }
 
 export async function agency(ctx, personal) {
@@ -208,6 +218,8 @@ export async function agency(ctx, personal) {
     );
     return reply({ ok: true });
   }
+  if (path === "/api/agency/v19" || path.startsWith("/api/agency/v19/"))
+    return agency19(ctx, issuer);
   if (path !== "/api/agency" && path !== "/api/agency/drafts")
     return tools(ctx, issuer);
   if (path === "/api/agency" && method === "GET") {
@@ -322,7 +334,7 @@ export async function agency(ctx, personal) {
   }
   return reply({ ...result, link, expires, delivery }, 201);
 }
-async function portalDomain(db, env, issuer) {
+export async function portalDomain(db, env, issuer) {
   const row = await db(
     "SELECT host,challenge FROM agency_domains WHERE issuer=?",
     issuer,
@@ -560,6 +572,14 @@ function nextDue(anchor, interval, now) {
 
 export async function deliverAgency(env, now = Date.now()) {
   if (!mailEnabled(env)) return;
+  try {
+    await deliverReports(env, now);
+  } finally {
+    // 1.9 reminders. Absent migration or gateway errors never block scheduled reports.
+    await remindAgency(env, now).catch(() => {});
+  }
+}
+async function deliverReports(env, now) {
   const db = (q, ...args) => env.DB.prepare(q).bind(...args);
   const { results } = await db(
     `SELECT l.id,l.issuer,l.due,l.interval_days,l.created,coalesce(d.cycle,l.due) AS cycle,coalesce(d.attempt,0) AS attempts

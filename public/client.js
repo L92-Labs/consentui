@@ -1,4 +1,4 @@
-import { mountConsent, resolveLocale } from "./index.js";
+import { mountConsent, resolveLocale } from "./visitor.js";
 export async function connect(
   project,
   onChange,

@@ -19,6 +19,9 @@ function downloadButton(revision, audits, label) {
         dialogQA,
         verification,
         newVendors,
+        visual,
+        rateAnomaly,
+        newVendorCount,
       }) => ({
         created,
         runner,
@@ -28,6 +31,9 @@ function downloadButton(revision, audits, label) {
         dialogQA,
         verification,
         newVendors,
+        visual,
+        rateAnomaly,
+        newVendorCount,
       }),
     );
     const file = new Blob([JSON.stringify({ revision, reports }, null, 2)], {
@@ -80,6 +86,17 @@ export function renderChecks(data, project) {
     };
   });
   const stale = latest && Date.now() - latest.created > 12 * 3600000;
+  const flagged = (report) =>
+    report.state !== "pass" ||
+    changes[data.audits.indexOf(report)].added.length > 0;
+  const recent = data.audits.filter(
+    (a) => a.created >= Date.now() - 7 * 86400000,
+  );
+  const byRunner = new Map();
+  for (const run of recent)
+    if (!byRunner.has(run.runner)) byRunner.set(run.runner, run);
+  const openProfiles = [...byRunner.values()].filter(flagged);
+  const unresolved = byRunner.size > 1 && openProfiles.length > 0;
   get("monitorState").textContent = data.invalid
     ? "Integrity warning. Review unverified records before relying on these results."
     : "Revision " +
@@ -89,23 +106,25 @@ export function renderChecks(data, project) {
     ["Last choice", data.latest ? date(data.latest) : "Waiting"],
     ["Signature errors", String(data.invalid)],
     [
-      "Latest scan",
+      byRunner.size > 1 ? "Runner checks" : "Latest scan",
       latest
         ? stale
           ? "Overdue"
-          : latest.state === "pass"
-            ? changes[0].added.length
-              ? "New vendor detected"
-              : "Passed"
-            : latest.state === "review"
-              ? "Needs review"
-              : "Unavailable"
+          : unresolved
+            ? openProfiles.length + " flagged"
+            : latest.state === "pass"
+              ? changes[0].added.length
+                ? "New vendor detected"
+                : "Passed"
+              : latest.state === "review"
+                ? "Needs review"
+                : "Unavailable"
         : "Not set up",
     ],
   ];
   const scanTone = !latest
     ? "pending"
-    : stale || latest.state !== "pass" || changes[0].added.length
+    : unresolved || stale || latest.state !== "pass" || changes[0].added.length
       ? "bad"
       : "ok";
   const tones = [
@@ -137,10 +156,7 @@ export function renderChecks(data, project) {
       ),
     );
   if (latest) {
-    const recent = data.audits.filter(
-      (a) => a.created >= Date.now() - 7 * 86400000,
-    );
-    const problems = recent.filter((a) => a.state !== "pass");
+    const problems = recent.filter(flagged);
     const week = node("details", "", "run");
     week.append(
       node(
@@ -158,19 +174,30 @@ export function renderChecks(data, project) {
         "Current revision, up to 30 checks. A later pass marks recovery for this check, without proving a permanent fix.",
       ),
     );
+    if (problems.length) week.append(node("h4", "Incident timeline"));
     for (const issue of problems) {
       const recovery = recent.findLast(
         (a) =>
-          a.runner === issue.runner &&
-          a.created > issue.created &&
-          a.state === "pass",
+          a.runner === issue.runner && a.created > issue.created && !flagged(a),
       );
       week.append(
         node(
           "p",
           date(issue.created) +
             " · " +
-            issue.state +
+            (issue.runner ? issue.runner + " · " : "") +
+            [
+              issue.rateAnomaly && "Consent rate change",
+              (issue.newVendorCount ||
+                issue.newVendors?.length ||
+                changes[data.audits.indexOf(issue)].added.length) &&
+                "New tracker",
+              issue.visual?.changed && "Visual change",
+              issue.visual?.missing && "Missing baseline or capture",
+              issue.state,
+            ]
+              .filter(Boolean)
+              .join(" · ") +
             " · " +
             (recovery
               ? "Passed again " + date(recovery.created)
@@ -206,6 +233,32 @@ export function renderChecks(data, project) {
       head,
       downloadButton(project.revision, [report], "Download report (JSON)"),
     );
+    if (report.rateAnomaly)
+      row.append(
+        node(
+          "p",
+          "Consent rate shifted outside the expected range. Check the trend in Insights.",
+        ),
+      );
+    if (report.newVendorCount)
+      row.append(
+        node("p", "New since a comparable scan · " + report.newVendorCount),
+      );
+    if (report.visual) {
+      const { compared, changed, missing } = report.visual;
+      row.append(
+        node(
+          "p",
+          "Visual evidence · " +
+            compared +
+            " compared · " +
+            changed +
+            " changed · " +
+            missing +
+            " missing. Images stay on the runner.",
+        ),
+      );
+    }
     if (report.verification) {
       const v = report.verification;
       const verdict = (checked, failures) =>

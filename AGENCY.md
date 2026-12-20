@@ -1,8 +1,8 @@
-# Agency workflows · 1.7
+# Agency workflows · 1.9
 
 ## Installation
 
-Apply [upgrade-16.sql](server/upgrade-16.sql) after the existing schema, upgrades through 13 and passkey migration. Apply [metrics17.sql](server/metrics17.sql) and [agency17.sql](server/agency17.sql) next, before enabling the 1.7 routes. Both migrations are additive and safe to repeat. Node applies them at startup. Apply both to D1 alongside the other platform migrations. Keep the existing daily Worker cron. No external service is required for manual sharing.
+Apply [upgrade-16.sql](server/upgrade-16.sql) after the existing schema, upgrades through 13 and passkey migration. Apply [metrics17.sql](server/metrics17.sql) and [agency17.sql](server/agency17.sql) next, before enabling the 1.7 routes. Apply [agency19.sql](server/agency19.sql) last, before deploying 1.9. Node applies these additive migrations at startup. Apply them explicitly on D1. Keep the existing daily Worker cron. No external service is required for manual sharing.
 
 ## Connect and review
 
@@ -47,6 +47,34 @@ Invitation, private report and review emails contain the private URL. Scheduled 
 
 Node checks hourly. The Worker checks during daily maintenance. Each run claims up to eight due schedules, rechecks access and uses the original due time for the gateway key. Only scheduled reports retry. A failed attempt becomes eligible after one hour, then after 24 hours. The next maintenance run processes eligible attempts. A claim interrupted for 15 minutes can be reclaimed. After three attempts, the schedule advances to the next interval. Paused deliveries wait for their next interval. Cancel and recreate a schedule to change recipients. Operators with more than eight due schedules per day should increase processing frequency.
 
+## Agency 1.9
+
+Apply [agency19.sql](server/agency19.sql) after agency17.sql. It is additive and safe to repeat. It adds no new HTTP routes outside `/api/agency/v19/*` and reuses `POST /api/portal`, so the portal hostname allowlist above stays unchanged. Static files served on a portal host remain the same five; the dashboard section lives in `/agency-portfolio.js` on the dashboard origin only.
+
+### Clients, brands and sites
+
+A client is an existing client folder. Under **Clients, brands and sites**, add a brand to a client, then assign sites. A site joins a brand only while its workspace is filed under that brand's client and the account still has a grant. Each site belongs to one brand per agency. Removing a folder removes its brands and client access links. Removing a brand unassigns its sites. Disconnecting a grant removes the membership. Reconnecting does not restore it. The hierarchy never grants access.
+
+### Portfolio health
+
+**Portfolio health** groups every assigned site by client and brand. Each site reports 30-day decisions and opt-ins for the current revision, plus these checks: a scan at the current revision, a scan in the last 7 days, a proposal awaiting approval, an unpublished draft and any decisions in 30 days. A site with no scan at the current revision needs attention. Any other open check needs review. Otherwise the site is healthy. **Print or save health PDF** opens a print dialog for a plain-text document with the white-label name, accent and footer. Choose Save as PDF.
+
+### Policy inheritance and rollback
+
+Each brand stores a policy with theme and position. **Apply to brand sites** stages one draft per eligible site in one statement. A site is eligible when it is assigned to the brand, editable by the agency (owned or editor grant) and has no draft. Sites with existing drafts are skipped and listed, never overwritten. The staged drafts are standard 1.7 batch drafts. **Roll back draft** on one site removes only that site's untouched batch draft, under the same rules as batch rollback: any edit, submission, publication or grant change forfeits rollback. Changing a brand policy affects only the next inheritance. Review and publish each site with the existing approval flow.
+
+### Approvals, comments and reminders
+
+**Approvals** lists the latest 100 review links with status: pending, approved, expired or superseded. Pending links accept an agency reply up to 1,000 characters. Replies appear in the client's proposal thread as **Agency reply** and count toward the 50-comment limit. With email delivery configured and a recipient on the link, choose a reminder every 2, 3 or 7 days. Reminders stop after three messages, on sign-off, expiry, revocation or a superseded proposal. Reminder emails never contain the private link and ask the client to use the link they received. Reminders run with scheduled reports (Node hourly, Worker daily), up to eight per run. The idempotency key is `<link>-reminder-<count>`.
+
+### White label and custom hosts
+
+**White label** sets a display name, accent, an optional footer line and whether to hide the ConsentUI credit. Proposal, report and client access pages use it in place of link branding. Values are plain text. No logos or external assets reach the portal. A client access link may use the portal host only when it is verified as described in **Optional portal hostname**. Otherwise links use the dashboard origin.
+
+### Expiring client access
+
+**Expiring client access** creates a read-only link for one client, valid for 7, 30 or 90 days (API: 1–90). The page shows portfolio health for that client's assigned sites only: aggregate counts, check results, site names and origins. It never shows configuration, drafts, comments or other clients. Scope is rechecked on every request against current grants and folder membership. Only the token digest is stored. The token sits in the `#access=` fragment and is sent in the POST body. Revoke a link at any time. Rotating the agency account key revokes all of them. The list shows the last open time.
+
 ## Verification
 
-Run `node_modules/.bin/playwright test tests/agency17.spec.js tests/portal16.spec.js tests/agency.spec.js tests/enterprise.spec.js --output=.wrangler/ag17`. Tests use temporary SQLite databases and an in-process mail stub.
+Run `node_modules/.bin/playwright test tests/agency19.spec.js tests/agency17.spec.js tests/portal16.spec.js tests/agency.spec.js tests/enterprise.spec.js --output=.wrangler/ag19`. Tests use temporary SQLite databases and an in-process mail stub.

@@ -21,7 +21,7 @@ jobs:
       - run: npm run registry:check
       - run: cmp dist/index.js docs/index.js && cmp dist/style.css docs/style.css
       - run: cmp dist/index.js public/index.js && cmp dist/style.css public/style.css
-      - run: cmp dist/tags.js public/tags.js
+      - run: cmp dist/tags.js public/tags.js && cmp dist/visitor.js public/visitor.js
       - run: npm pack --dry-run
       - name: Verify packaged CLI without optional browser dependencies
         run: |

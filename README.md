@@ -1,19 +1,21 @@
 # ConsentUI
 
+[Free consent checker and debugger](https://l92-labs.github.io/consentui/checker.html) · [11 integration guides](https://l92-labs.github.io/consentui/integrations/) · [Regional setup](https://l92-labs.github.io/consentui/markets/) · [Compare](https://l92-labs.github.io/consentui/compare/)
+
 [Search the detection directory](https://l92-labs.github.io/consentui/detectors.html) · [Verify consent and server delivery](SCANNING.md#verification-in-18)
 
 [Try the interactive playground](https://l92-labs.github.io/consentui/) · [Try the Fold Press shop](https://consent-demo.loiu92.com/)
 
 A small, self-hosted consent banner for the web. TypeScript, optional React bindings, 35 interface locales. No runtime dependencies in the core. The standalone SDK sends no telemetry.
 
-[Try 13 interactive banners](https://consentui-beta.loiu92.workers.dev/banners) · [Markets and analytics](INSIGHTS.md) · [Client handoff](OPERATIONS.md) · [Integrations](INTEGRATIONS.md)
+[Try interactive banners](https://consentui-beta.loiu92.workers.dev/banners) · [Markets and analytics](INSIGHTS.md) · [Client handoff](OPERATIONS.md) · [Integrations](INTEGRATIONS.md)
 
 [Visual builder](BUILDER.md) · [International QA](INTERNATIONAL.md) · [Monitoring](MONITORING.md) · [Tracker coverage and gaps](COVERAGE.md) · [Release checks](PRODUCTION.md)
 
-**1.8.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
+**1.9.0** · MIT · [L92 Labs](https://github.com/L92-Labs)
 [Compare editions](https://consentui-beta.loiu92.workers.dev/editions) · [Use an existing CMP](TCF.md#using-a-clients-existing-cmp-in-15) · [Agency setup](AGENCY.md)
 
-[Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-17)
+[Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-19)
 
 [Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md)
 
@@ -40,7 +42,9 @@ Open the [configuration playground](https://l92-labs.github.io/consentui/), sele
 
 ## Install from source
 
-Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.8.0.tgz`. No npm release or hosted service required.
+Download the [1.9.0 SDK and CLI archive](https://consentui-beta.loiu92.workers.dev/downloads/consentui-1.9.0.tgz) or build it locally.
+
+Use Node 24.10+ and npm. Run `npm ci`, then `npm run build` and `npm pack`. Install the resulting tarball in the consuming app with `npm install /path/to/consentui-1.9.0.tgz`. No npm release or hosted service required.
 
 ### React and Next.js
 

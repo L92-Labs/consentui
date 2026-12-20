@@ -3906,3 +3906,45 @@ h1{font-weight:650;letter-spacing:-.045em}
 #overviewView > .panel details:not(#accessPanel details, .fold)[open] > summary {
   margin-bottom: 6px;
 }
+
+/* Audit 2026-12-20: footer links meet the 24px target minimum (WCAG 2.2 2.5.8). */
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.foot a:focus-visible {
+  outline: 2px solid var(--accept, currentColor);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Audit 2026-12-20: Overview loading + error-recovery panels (overview.js). */
+.overview-loading {
+  display: grid;
+  gap: 12px;
+}
+.overview-loading .skeleton-row {
+  height: 56px;
+  border-radius: 10px;
+  background: var(--wash, #f1efe9);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .overview-loading .skeleton-row {
+    animation: overview-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes overview-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.overview-error .primary {
+  margin-top: 8px;
+}
+/* Audit 2026-12-20: signed-out CTA link meets the 24px target minimum. */
+.intro-cta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}

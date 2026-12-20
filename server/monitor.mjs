@@ -1,4 +1,5 @@
-import { vendors, purposes as allowed } from "../public/index.js";
+import { scanVendors as vendors } from "../public/signals.js";
+import { purposes as allowed } from "../public/index.js";
 
 export const scenarios = ["initial", "reject", "accept", "withdraw"];
 export const analyticsOnly = "analytics-only";

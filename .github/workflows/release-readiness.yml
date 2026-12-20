@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "11,41 * * * *"
+    - cron: "9 5 * * 1"
 permissions:
   contents: read
 jobs:
@@ -32,8 +33,18 @@ jobs:
           path: .wrangler/releases/
           if-no-files-found: error
           retention-days: 14
+  recovery:
+    if: github.event.schedule == '9 5 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build && npm run restore:drill
   monitor:
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.CONSENTUI_BASE != ''
+    if: (github.event.schedule == '11,41 * * * *' || github.event_name == 'workflow_dispatch') && vars.CONSENTUI_BASE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

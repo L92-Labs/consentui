@@ -1,9 +1,11 @@
 # Browser scanning
 
+Use the [1.9.0 archive](https://consentui-beta.loiu92.workers.dev/downloads/consentui-1.9.0.tgz) in a separate working directory for a standalone scan.
+
 Use ConsentUI on sites you operate or have approval to test. Build the package with `npm ci`, `npm run build` and `npm pack` in this checkout. Install the resulting archive, Playwright and Chromium in the project that runs the scanner.
 
 ```sh
-npm install -D /path/to/consentui-1.8.0.tgz playwright
+npm install -D /path/to/consentui-1.9.0.tgz playwright
 npx playwright install chromium --only-shell
 npx consentui scan https://www.example.com/
 ```
@@ -138,3 +140,13 @@ Use `blocked` if the relay suppressed the event, `forwarded` after dispatch and 
 ### Maintain the registry
 
 Edit `src/policy.ts` for host and storage metadata, `public/signals.js` for request constraints and `tools/directory.mjs` for examples and explanations. Add a representative fixture and a lookalike test for each new constraint. Run `npm run platform`, `npm run registry` and `npm run registry:check`. Commit both generated directory files with the SDK copies. Push, pull request and Monday CI check the local fixtures and generated catalog. Human review of vendor documentation and observed changes is still required. CI does not scrape sites or auto-approve rules.
+
+## Request diagnostics in 1.9
+
+The [directory](https://l92-labs.github.io/consentui/detectors.html) includes 217 fixture-tested entries, including 21 booking services. Read [catalog evidence and limits](CATALOG19_PROVENANCE.md) before using a suggested description. Inspect a saved scan with the [local evidence checker](https://l92-labs.github.io/consentui/checker.html). Use a temporary project folder for its setup commands.
+
+- Each page's `networkComparison` compares recognized request vendors before a decision with each completed scenario. Missing from a finite observation window is not proof of blocking. In each result, `intelligence.tagManager` counts loader requests and distinct container IDs without keeping the IDs. A repeated loader needs investigation. Review tag triggers in Tag Manager itself.
+- Review `suggestions.unknownHosts` locally. To apply classifications next run, provide `CONSENTUI_HOST_LABELS='{"events.example.org":"analytics"}'`. Values are analytics, marketing, replay, necessary or review. Labels never remove recognized catalog hits. Classifying an unknown host as optional will raise a review outside its allowed purposes.
+- Set `CONSENTUI_CNAME_MAP='{"measure.example.org":"us.i.posthog.com"}'` using approved DNS inventory. The scanner follows up to 12 supplied aliases locally for observed requests and applies path rules. It performs no DNS discovery. The mapping is operator evidence and may be stale.
+- `CONSENTUI_FINGERPRINT_INDICATORS=true` enables diagnostic wrappers in the isolated top document. They record API families only. Three or more different families raise a review. Legitimate graphics, media and font usage can produce the same pattern. Wrapping APIs can affect feature detection. Repeat with this option off. The scanner does not create a fingerprint.
+- Unknown host names and comparisons stay in local scan files. Monitoring sends catalog names, bounded counts and review flags. Import a matching report in Projects to prepare a disclosure for human review. A suggested purpose never activates a service on its own.

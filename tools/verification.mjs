@@ -1,4 +1,4 @@
-import { vendors } from "../dist/index.js";
+import { scanVendors as vendors } from "../public/signals.js";
 import { detectorGroups, requestVendor, fromKey } from "../public/signals.js";
 import { violationsFor } from "../server/monitor.mjs";
 

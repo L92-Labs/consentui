@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI project and workspace API",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "description": "Core routes. Select a membership with X-ConsentUI-Workspace. See ENTERPRISE.md for operation-specific bodies."
   },
   "paths": {

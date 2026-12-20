@@ -1013,3 +1013,12 @@ body.night {
   #projectsView #settings #publishBar #saveState {font-size:11px;overflow-wrap:anywhere}
   #projectsView #settings .canvasBar {padding-right:4px}
 }
+
+/* Audit 2026-12-20: the rail headline overlays .top. At 901px+ the New project
+   button shows its label (~108px), so cap the title block to keep the Draft
+   pill clear of it. */
+@media (min-width: 901px) {
+  #app #projectsView .top .top-id {
+    max-width: calc(var(--rail-width) - 222px);
+  }
+}

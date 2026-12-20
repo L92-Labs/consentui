@@ -141,3 +141,15 @@ body {
     display: none;
   }
 }
+
+/* Agency 1.9: health chips, hierarchy, client portal and print */
+.chip{display:inline-block;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:20px;border:1px solid currentColor}
+.chip.healthy{color:#1d6b46}.chip.review{color:#7a5300}.chip.attention{color:#a12020}
+.agency19-sites,.portal-brand ul{list-style:none;padding:0;margin:4px 0;display:grid;gap:6px}
+.agency19-sites li,.portal-brand li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.agency19-sites small,.portal-brand small{flex-basis:100%;color:#435c55}
+.agency19-brand{border-top:1px solid #cad6d1;padding:8px 0}
+.agency19-approval{display:grid;gap:4px;border-top:1px solid #cad6d1;padding:8px 0}
+.agency19-status:empty{display:none}
+.portal-credit{margin-top:24px;color:#435c55;font-size:13px}
+@media print{body:has(#brand) :is(button,select,textarea,#status){display:none!important}.portal-brand,.proposal-preview{break-inside:avoid}header{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

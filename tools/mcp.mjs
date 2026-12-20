@@ -1,7 +1,12 @@
+import { scanVendors as vendors } from "../public/signals.js";
+import {
+  inspectRepository,
+  proposeInstallation,
+  regression,
+} from "./repository.mjs";
 import { agentTools, runAgent } from "./agent.mjs";
 import { createInterface } from "node:readline";
 import {
-  vendors,
   resolvePolicy,
   purposes,
   markets,
@@ -19,7 +24,32 @@ const policy = JSON.parse(
 );
 const target = process.env.CONSENTUI_SITE;
 const noArgs = { type: "object", properties: {}, additionalProperties: false };
+const repositoryTools = process.env.CONSENTUI_REPOSITORY
+  ? [
+      [
+        "review_repository",
+        "Detect the framework and review selected local source files for consent gates. Returns metadata only.",
+      ],
+      ...(target
+        ? [
+            [
+              "check_consent_regression",
+              "Audit the configured site and review its local checkout. Compare new vendors against the previous audit in this session.",
+            ],
+          ]
+        : []),
+      ...(target && agentTools.length
+        ? [
+            [
+              "propose_installation",
+              "Build an owner-reviewed installation diff for the published project. Never changes source or publishes.",
+            ],
+          ]
+        : []),
+    ]
+  : [];
 const tools = [
+  ...repositoryTools,
   ...agentTools,
   [
     "scan_website",
@@ -104,6 +134,17 @@ const tools = [
 }));
 let last, previous;
 async function call(name, args) {
+  if (name === "review_repository")
+    return (await inspectRepository(process.env, vendors)).report;
+  if (name === "propose_installation") {
+    const installation = await runAgent("get_install", {});
+    if (new URL(target).origin !== installation.site)
+      throw Error("Project and site origins must match.");
+    return proposeInstallation(
+      await inspectRepository(process.env, vendors),
+      installation,
+    );
+  }
   if (name === "setup_guide")
     return {
       enrollment: agentTools.some(([t]) => t === "create_account")
@@ -112,6 +153,7 @@ async function call(name, args) {
           ? "A project credential is configured in read-only mode."
           : "Ask the owner to create a workspace with a passkey and issue a project key, or request an operator reservation. Never ask for the recovery key.",
       siteConfigured: Boolean(target),
+      repositoryTools: repositoryTools.map(([name]) => name),
       steps: [
         "Run scan_website against your configured site. Review suggested vendors, consent purposes and check_regional_coverage.",
         "Use generate_client_report for aggregate findings only.",
@@ -196,11 +238,19 @@ async function call(name, args) {
   }
   if (name === "list_trackers") return vendors;
   if (
-    ["scan_site", "scan_website", "audit_consent", "inventory_site"].includes(
-      name,
-    )
+    [
+      "scan_site",
+      "scan_website",
+      "audit_consent",
+      "inventory_site",
+      "check_consent_regression",
+    ].includes(name)
   ) {
     if (!target) throw Error("Set CONSENTUI_SITE to a site you operate");
+    const repository =
+      name === "check_consent_regression"
+        ? await inspectRepository(process.env, vendors)
+        : null;
     const prior = last;
     last = undefined;
     const report = await audit(target, {
@@ -209,6 +259,7 @@ async function call(name, args) {
     });
     previous = prior;
     last = report;
+    if (repository) return regression(repository.report, last, previous);
     if (name === "scan_website")
       return { ...suggestConfiguration(last), report: clientReport(last) };
     if (name !== "audit_consent") return last;
@@ -249,7 +300,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "1.8.0" },
+      serverInfo: { name: "consentui", version: "1.9.0" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };

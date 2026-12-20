@@ -546,3 +546,90 @@
 .consentui[data-launcher="left"] > button { inset-inline: auto; left: 1rem; margin-inline: 0 }
 .consentui[data-launcher="right"] > button { inset-inline: auto; right: 1rem; margin-inline: 0 }
 .consentui[data-launcher="center"] > button { inset-inline: 0; margin-inline: auto }
+/* 1.9 builder 3.0: illustration, alignment and preference styles. */
+.consentui dialog img.cu-illustration {
+  max-height: 96px;
+  width: auto;
+  margin-bottom: 12px;
+}
+.consentui dialog img[hidden] {
+  display: none;
+}
+.consentui[data-align="center"] dialog > :is(strong, p, a, img) {
+  text-align: center;
+  margin-inline: auto;
+}
+.consentui[data-align="center"] dialog > a {
+  display: block;
+  width: fit-content;
+}
+.consentui[data-pref-columns="2"] .cu-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+.consentui[data-pref-cards="on"] .cu-fields {
+  border-top: 0;
+  display: grid;
+  gap: 8px;
+}
+.consentui[data-pref-cards="on"] .cu-fields[hidden] {
+  display: none;
+}
+.consentui[data-pref-cards="on"] .cu-fields label {
+  border: 1px solid var(--cu-line);
+  border-radius: min(var(--cu-radius, 12px), 14px);
+  padding: 0.75em 0.9em;
+  background: var(--cu-soft, transparent);
+}
+.consentui[data-pref-control="checkbox"] dialog input[type="checkbox"] {
+  width: 24px;
+  min-width: 24px;
+  border-radius: 6px;
+}
+.consentui[data-pref-control="checkbox"] dialog input[type="checkbox"]::before {
+  top: 5px;
+  inset-inline-start: 8px;
+  width: 6px;
+  height: 11px;
+  border-radius: 0;
+  background: none;
+  border: solid transparent;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.consentui[data-pref-control="checkbox"] dialog input[type="checkbox"]:checked::before {
+  inset-inline-start: 8px;
+  border-color: currentColor;
+}
+.consentui[data-pref-control="pill"] .cu-fields:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 0;
+  padding-top: 4px;
+}
+.consentui[data-pref-control="pill"] .cu-fields label {
+  position: relative;
+  border: 1px solid var(--cu-line);
+  border-radius: 999px;
+  padding: 0.5em 1em;
+  min-height: 24px;
+}
+.consentui[data-pref-control="pill"] .cu-fields label:has(:checked) {
+  background: var(--cu-action);
+  color: var(--cu-on-action);
+  border-color: var(--cu-action);
+}
+.consentui[data-pref-control="pill"] .cu-fields input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border-radius: 999px;
+}
+.consentui[data-pref-control="pill"] .cu-fields label:has(:focus-visible) {
+  outline: 2px solid var(--cu-accent);
+  outline-offset: 2px;
+}

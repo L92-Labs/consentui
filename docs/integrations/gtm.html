@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on Google Tag Manager · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on Google Tag Manager. Import the web tag template to set denied defaults and update consent from explicit boolean choices.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/gtm.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Tag management</small>
+<h1>Install ConsentUI on Google Tag Manager</h1><p>Import the web tag template to set denied defaults and update consent from explicit boolean choices.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a aria-current="page" href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+ <div class="resources"><a href="https://github.com/L92-Labs/consentui/blob/main/integrations/gtm/events.html">events.html ↗</a> <a href="https://github.com/L92-Labs/consentui/blob/main/integrations/gtm/template.tpl">template.tpl ↗</a></div>
+ <h2>Install on Google Tag Manager</h2>
+ <ol><li>Paste events.html in the document head before the web container. Insert the loader below after the container. Remove duplicate consent bridges and loaders.</li><li>Import template.tpl under Templates → Tag Templates → New → Import. Review permissions. Create a default-action tag on Consent Initialization – All Pages.</li><li>Create data layer variables for consentui_analytics, consentui_marketing and consentui_preferences. Bind them to the corresponding inputs of a second tag using Update from data layer. Trigger on the custom event consentui_change.</li><li>Configure consent checks on every tag. Gate session recording separately with consentui_replay. If no third-party requests are allowed before a decision, withhold the container itself and use a site-level listener instead.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/gtm/head.html">head.html ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="head.html"><code>&lt;!-- Place events.html first, then your web container, then this loader. --&gt;
+&lt;script defer src=&quot;https://consentui-beta.loiu92.workers.dev/consent.js&quot; data-project=&quot;YOUR_PROJECT_UUID&quot;&gt;&lt;/script&gt;</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>In Preview, verify denied defaults and subsequent updates for refusal, analytics only and withdrawal. Strings such as “true” do not count as boolean grants. Test a return visit before publishing.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://developers.google.com/tag-platform/tag-manager/templates/consent-apis">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

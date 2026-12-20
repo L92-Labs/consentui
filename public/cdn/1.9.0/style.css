@@ -1,0 +1,635 @@
+/* Keep the visitor controls independent of the publisher's form styles. */
+.consentui {
+  color-scheme: light dark;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  --cu-bg: light-dark(#fff, #192521);
+  --cu-fg: light-dark(#192823, #f3faf6);
+  --cu-line: light-dark(#d4ded8, #40574e);
+  --cu-accent: light-dark(#176349, #8cdfbc);
+  --cu-soft: color-mix(in srgb, var(--cu-accent) 7%, var(--cu-bg));
+  --cu-muted: color-mix(in srgb, var(--cu-fg) 78%, var(--cu-bg));
+  --cu-action: var(--cu-brand, var(--cu-accent));
+  --cu-on-action: var(--cu-brand-text, var(--cu-bg));
+  text-align: start;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.consentui[data-theme="light"] {
+  color-scheme: light;
+}
+.consentui[data-theme="dark"] {
+  color-scheme: dark;
+}
+.consentui *,
+[data-consentui-center] .cu-center * {
+  box-sizing: border-box;
+}
+.consentui [hidden],
+.consentui dialog:not([open]) {
+  display: none !important;
+}
+.consentui > button,
+.consentui dialog {
+  position: fixed;
+  inset: auto auto max(1rem, env(safe-area-inset-bottom)) 1rem;
+  z-index: 2147483646;
+  margin: 0;
+  background: var(--cu-bg);
+  color: var(--cu-fg);
+  border: 1px solid var(--cu-line);
+  border-radius: var(--cu-radius, 16px);
+  box-shadow:
+    0 3px 10px #0c261614,
+    0 14px 42px #102b221c;
+  overflow-wrap: anywhere;
+}
+.consentui[data-position="right"] > :is(dialog, button) {
+  left: auto;
+  right: 1rem;
+}
+.consentui[data-position="center"] > :is(dialog, button) {
+  inset-inline: 0;
+  margin-inline: auto;
+}
+.consentui dialog {
+  width: min(28rem, 100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 1rem - max(1rem, env(safe-area-inset-bottom)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--cu-line) transparent;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  font: inherit;
+  text-align: start;
+}
+.consentui[data-layout="bar"] dialog {
+  width: min(65rem, 100vw - 2rem);
+}
+.consentui dialog img {
+  display: block;
+  max-height: 42px;
+  max-width: 100%;
+  margin-bottom: 14px;
+}
+.consentui dialog > strong {
+  display: block;
+  font: inherit;
+  font-weight: 650;
+  font-size: 1.4em;
+  line-height: 1.22;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.consentui dialog p {
+  margin: 0.65em 0;
+  font: inherit;
+  color: var(--cu-muted);
+  text-wrap: pretty;
+}
+.consentui dialog a {
+  color: var(--cu-accent);
+  font-size: 0.94em;
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.consentui dialog .cu-notice {
+  background: var(--cu-soft);
+  color: var(--cu-fg);
+  font-size: 0.94em;
+  padding: 0.75em 1em;
+  border-radius: 8px;
+}
+.consentui .cu-fields {
+  margin-top: 1em;
+  border-top: 1px solid var(--cu-line);
+}
+.consentui dialog label {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.85em 0;
+  border-bottom: 1px solid var(--cu-line);
+  font: inherit;
+  font-size: 0.95em;
+  color: var(--cu-fg);
+  cursor: pointer;
+}
+.consentui dialog label:has(:disabled) {
+  cursor: not-allowed;
+  color: var(--cu-muted);
+}
+.consentui dialog input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  order: 1;
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  flex: none;
+  margin: 0;
+  border: 1px solid currentColor;
+  border-radius: 24px;
+  color: var(--cu-muted);
+  background: var(--cu-bg);
+  cursor: inherit;
+  box-shadow: none;
+}
+.consentui dialog input[type="checkbox"]::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.consentui dialog input[type="checkbox"]:checked {
+  background: var(--cu-action);
+  border-color: var(--cu-action);
+  color: var(--cu-on-action);
+}
+.consentui dialog input[type="checkbox"]:checked::before {
+  inset-inline-start: 19px;
+}
+.consentui dialog input[type="checkbox"]:disabled {
+  opacity: 0.56;
+}
+.consentui .cu-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 1.25em;
+}
+.consentui button {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 0.72em 0.9em;
+  min-height: 44px;
+  background: var(--cu-bg);
+  color: var(--cu-fg);
+  border: 1px solid var(--cu-line);
+  border-radius: min(10px, var(--cu-radius, 10px));
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.consentui > button {
+  width: fit-content;
+  max-width: calc(100vw - 2rem);
+  font-size: 0.94em;
+  border-radius: var(--cu-radius, 2rem);
+  padding-inline: 1.15em;
+}
+.consentui > button::before {
+  content: "";
+  display: inline-block;
+  width: 0.74em;
+  height: 0.74em;
+  margin-inline-end: 0.6em;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  vertical-align: -0.05em;
+  color: var(--cu-accent);
+}
+/* Accept and reject share identical weight, height and interaction states. */
+.consentui .cu-actions button:nth-child(-n + 2) {
+  background: var(--cu-action);
+  border-color: var(--cu-action);
+  color: var(--cu-on-action);
+}
+.consentui .cu-actions button:nth-child(n + 3) {
+  grid-column: 1/-1;
+}
+.consentui button:hover {
+  border-color: var(--cu-accent);
+  background: var(--cu-soft);
+}
+.consentui .cu-actions button:nth-child(-n + 2):hover {
+  filter: brightness(0.93);
+}
+.consentui .cu-actions .cu-cancel,
+.consentui .cu-optout {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-size: 0.94em;
+  font-weight: 500;
+}
+.consentui .cu-optout {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.consentui :focus-visible {
+  outline: 3px solid var(--cu-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 380px) {
+  .consentui .cu-actions {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+  }
+}
+@media (forced-colors: active) {
+  .consentui dialog input[type="checkbox"] {
+    appearance: auto;
+    width: 24px;
+    min-width: 24px;
+  }
+  .consentui dialog input[type="checkbox"]::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .consentui dialog input[type="checkbox"]::before {
+    transition: inset-inline-start 0.14s ease-out;
+  }
+  .consentui dialog input[type="checkbox"],
+  .consentui button {
+    transition:
+      background-color 0.14s,
+      border-color 0.14s;
+  }
+}
+
+/* Optional privacy center. Only target the contents ConsentUI owns. */
+[data-consentui-center] .cu-center {
+  color-scheme: light dark;
+  --center-bg: light-dark(#fff, #192521);
+  --center-ink: light-dark(#192823, #f3faf6);
+  --center-muted: light-dark(#4c6057, #cee0d9);
+  --center-rule: light-dark(#d7e1dc, #3d544a);
+  --center-accent: light-dark(#176349, #8cdfbc);
+  font:
+    15px/1.6 system-ui,
+    sans-serif;
+  color: var(--center-ink);
+  background: var(--center-bg);
+  text-align: start;
+  padding: clamp(16px, 4vw, 36px);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  max-width: 50rem;
+  margin-bottom: 5rem;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+[data-consentui-center] .cu-center[data-theme="light"] {
+  color-scheme: light;
+}
+[data-consentui-center] .cu-center[data-theme="dark"] {
+  color-scheme: dark;
+}
+.cu-center h2,
+.cu-center h3 {
+  color: var(--center-ink);
+  font:
+    600 1.22em/1.25 system-ui,
+    sans-serif;
+  letter-spacing: -0.025em;
+  margin: 1.75em 0 0.65em;
+}
+.cu-center h2 {
+  margin: 0;
+  font-size: 1.75em;
+}
+.cu-center p {
+  font: inherit;
+  color: var(--center-muted);
+  margin: 0.4em 0 0.8em;
+}
+.cu-center a {
+  color: var(--center-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cu-center :is(button, a, select, textarea) {
+  scroll-margin-block: 5rem;
+}
+.cu-center :focus-visible {
+  outline: 3px solid var(--center-accent);
+  outline-offset: 3px;
+}
+.cu-center button,
+.cu-center select,
+.cu-center textarea {
+  color: var(--center-ink);
+  background: var(--center-bg);
+  font: inherit;
+  border-radius: 9px;
+  border: 1px solid var(--center-rule);
+  padding: 10px 14px;
+  min-height: 44px;
+  max-width: 100%;
+}
+.cu-center button {
+  font-weight: 600;
+  font-size: 0.94em;
+  cursor: pointer;
+  width: fit-content;
+  white-space: normal;
+}
+.cu-center button[hidden] {
+  display: none !important;
+}
+.cu-center button:hover {
+  border-color: var(--center-accent);
+}
+.cu-center .cu-center-summary,
+.cu-center .cu-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--center-rule);
+  padding-block: 14px;
+}
+.cu-center .cu-center-summary {
+  padding: 0 0 22px;
+  gap: 20px;
+}
+.cu-center .cu-center-summary p,
+.cu-center .cu-entry p {
+  margin: 4px 0 0;
+}
+.cu-center .cu-entry {
+  font-variant-numeric: tabular-nums;
+}
+.cu-center .cu-entry p {
+  font-size: 0.93em;
+}
+.cu-center .cu-entry > div,
+.cu-center .cu-center-summary > div {
+  min-width: 0;
+}
+.cu-center .cu-entry > :last-child:not(:only-child),
+.cu-center .cu-center-summary button {
+  flex: none;
+}
+.cu-center .cu-center-summary button,
+.cu-center form button {
+  background: var(--center-accent);
+  color: var(--center-bg);
+  border-color: var(--center-accent);
+}
+.cu-center .cu-allowed {
+  color: var(--center-accent);
+  font-weight: 600;
+}
+.cu-center .cu-off {
+  color: var(--center-muted);
+}
+.cu-center .cu-clear {
+  border: 0;
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--center-muted);
+}
+.cu-center form {
+  display: grid;
+  gap: 15px;
+  margin-top: 16px;
+}
+.cu-center label {
+  display: block;
+  font-weight: 550;
+  min-width: 0;
+}
+.cu-center select,
+.cu-center textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.cu-center textarea {
+  resize: vertical;
+}
+@container (width < 31rem) {
+  .cu-center .cu-center-summary,
+  .cu-center .cu-entry:has(button) {
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+  }
+}
+
+.consentui[data-layout="modal"] dialog {
+  inset: 0;
+  margin: auto;
+}
+.consentui dialog::backdrop {
+  background: rgb(8 24 18 / 55%);
+}
+.consentui[data-layout="drawer"] dialog {
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+.consentui[data-layout="drawer"][data-position="left"] dialog {
+  inset: 0 auto 0 0;
+}
+.consentui[data-spacing="compact"] dialog {
+  padding-inline: 1rem;
+  padding-top: 1rem;
+}
+.consentui[data-spacing="airy"] dialog {
+  padding-inline: min(6vw, 2.25rem);
+  padding-top: 2rem;
+}
+.consentui[data-shadow="none"] dialog {
+  box-shadow: none;
+}
+.consentui[data-shadow="soft"] dialog {
+  box-shadow: 0 8px 28px rgb(8 24 18 / 14%);
+}
+.consentui[data-shadow="deep"] dialog {
+  box-shadow: 0 16px 56px rgb(8 24 18 / 32%);
+}
+.cu-debug {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 2147483645;
+  background: #142d25;
+  color: #fff;
+  font: 13px/1.5 monospace;
+  border-radius: 10px;
+  padding: 12px;
+  max-width: 90vw;
+  max-height: 50vh;
+  overflow: auto;
+}
+.cu-debug summary {
+  cursor: pointer;
+}
+
+/* The hospitality layout uses a joined action strip. Both decisions have the
+   same background, border, type and target size even when labels wrap. */
+.consentui[data-layout="concierge"] dialog {
+  width:min(40rem,100vw - 2rem);
+  padding:1.1rem 1rem 0;
+}
+.consentui[data-layout="concierge"] dialog > strong {
+  font-size:1.1em;font-weight:550;letter-spacing:normal;text-align:center;
+}
+.consentui[data-layout="concierge"] .cu-actions {
+  margin:1rem -1rem 0;gap:1px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  border-top:1px solid var(--cu-line);
+  /* Hairlines between joined cells keep Reject and Accept distinct when they sit side by side. */
+  background:var(--cu-line);
+}
+.consentui[data-layout="concierge"] .cu-actions button {
+  grid-column:auto;min-width:0;border:0;border-radius:0;padding:.72em .4em;
+  background:var(--cu-bg);color:var(--cu-fg);
+}
+.consentui[data-layout="concierge"] .cu-actions :is(button:first-child,button.cu-accept) {
+  background:var(--cu-action);color:var(--cu-on-action);
+}
+.consentui[data-layout="concierge"] .cu-actions button:focus-visible {outline-offset:-4px}
+.consentui[data-layout="concierge"] .cu-actions button:hover {filter:brightness(.93)}
+.consentui[data-layout="concierge"] .cu-actions .cu-cancel {grid-column:1/-1}
+.consentui[data-layout="concierge"] .cu-actions:has(button:nth-child(2)[hidden]) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.consentui[data-layout="concierge"] .cu-actions button:nth-child(4) {grid-column:1/-1}
+.consentui[data-layout="compact"] dialog {width:min(23rem,100vw - 2rem);font-size:14px}
+.consentui[data-layout="compact"] dialog > strong {font-size:1.15em}
+.consentui[data-layout="ribbon"] dialog {
+  inset:auto 0 0;width:100%;max-width:100%;border-radius:0;
+  border-width:1px 0 0;padding:max(1rem,env(safe-area-inset-bottom)) max(4vw,1rem);
+}
+@media (min-width:800px){
+ .consentui[data-layout="ribbon"] dialog:not(:has(.cu-fields:not([hidden]))) {
+   display:grid;grid-template-columns:minmax(0,1fr) minmax(20rem,32%);column-gap:3rem;align-items:center;
+ }
+ .consentui[data-layout="ribbon"] dialog>* {grid-column:1}
+ .consentui[data-layout="ribbon"] dialog .cu-actions {grid-area:1/2/5/3;margin:0}
+}
+@media(max-width:420px){
+ .consentui[data-layout="concierge"] .cu-actions {grid-template-columns:1fr;grid-auto-rows:1fr}
+}
+
+/* Optional studio dimensions. Edge-to-edge ribbons and drawers retain their geometry. */
+.consentui:is([data-width],[data-margin]):not([data-layout="ribbon"],[data-layout="drawer"]) dialog {
+  --edge: min(var(--cu-margin, 1rem), 8vw);
+  max-width: calc(100vw - 2 * var(--edge));
+  max-height: calc(100dvh - var(--edge) - max(var(--edge),env(safe-area-inset-bottom)));
+}
+.consentui[data-width]:not([data-layout="ribbon"],[data-layout="drawer"]) dialog {
+  width: var(--cu-width);
+}
+.consentui[data-margin]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {
+  bottom: max(var(--edge),env(safe-area-inset-bottom));
+}
+.consentui[data-margin][data-position="left"]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {left:var(--edge)}
+.consentui[data-margin][data-position="right"]:not([data-layout="ribbon"],[data-layout="drawer"],[data-layout="modal"]) dialog {right:var(--edge)}
+
+.consentui[data-launcher="left"] > button { inset-inline: auto; left: 1rem; margin-inline: 0 }
+.consentui[data-launcher="right"] > button { inset-inline: auto; right: 1rem; margin-inline: 0 }
+.consentui[data-launcher="center"] > button { inset-inline: 0; margin-inline: auto }
+/* 1.9 builder 3.0: illustration, alignment and preference styles. */
+.consentui dialog img.cu-illustration {
+  max-height: 96px;
+  width: auto;
+  margin-bottom: 12px;
+}
+.consentui dialog img[hidden] {
+  display: none;
+}
+.consentui[data-align="center"] dialog > :is(strong, p, a, img) {
+  text-align: center;
+  margin-inline: auto;
+}
+.consentui[data-align="center"] dialog > a {
+  display: block;
+  width: fit-content;
+}
+.consentui[data-pref-columns="2"] .cu-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+.consentui[data-pref-cards="on"] .cu-fields {
+  border-top: 0;
+  display: grid;
+  gap: 8px;
+}
+.consentui[data-pref-cards="on"] .cu-fields[hidden] {
+  display: none;
+}
+.consentui[data-pref-cards="on"] .cu-fields label {
+  border: 1px solid var(--cu-line);
+  border-radius: min(var(--cu-radius, 12px), 14px);
+  padding: 0.75em 0.9em;
+  background: var(--cu-soft, transparent);
+}
+.consentui[data-pref-control="checkbox"] dialog input[type="checkbox"] {
+  width: 24px;
+  min-width: 24px;
+  border-radius: 6px;
+}
+.consentui[data-pref-control="checkbox"] dialog input[type="checkbox"]::before {
+  top: 5px;
+  inset-inline-start: 8px;
+  width: 6px;
+  height: 11px;
+  border-radius: 0;
+  background: none;
+  border: solid transparent;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.consentui[data-pref-control="checkbox"] dialog input[type="checkbox"]:checked::before {
+  inset-inline-start: 8px;
+  border-color: currentColor;
+}
+.consentui[data-pref-control="pill"] .cu-fields:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 0;
+  padding-top: 4px;
+}
+.consentui[data-pref-control="pill"] .cu-fields label {
+  position: relative;
+  border: 1px solid var(--cu-line);
+  border-radius: 999px;
+  padding: 0.5em 1em;
+  min-height: 24px;
+}
+.consentui[data-pref-control="pill"] .cu-fields label:has(:checked) {
+  background: var(--cu-action);
+  color: var(--cu-on-action);
+  border-color: var(--cu-action);
+}
+.consentui[data-pref-control="pill"] .cu-fields input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border-radius: 999px;
+}
+.consentui[data-pref-control="pill"] .cu-fields label:has(:focus-visible) {
+  outline: 2px solid var(--cu-accent);
+  outline-offset: 2px;
+}

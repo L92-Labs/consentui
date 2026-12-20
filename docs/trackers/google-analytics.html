@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google Analytics consent checks · ConsentUI</title>
+<meta name="description" content="Google Analytics measures visits and traffic sources."><link rel="canonical" href="https://l92-labs.github.io/consentui/trackers/google-analytics.html">
+<link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../demo.css"><link rel="stylesheet" href="../reference.css"><script src="../theme.js"></script>
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="guidebar"><a class="brand" href="../"><span class="mark" aria-hidden="true"></span>ConsentUI</a><nav aria-label="Reference"><a href="../detectors.html">Directory</a><a href="../checker.html">Free checker</a></nav><button id="theme" aria-label="Dark mode" type="button"><span aria-hidden="true">◐</span></button></header>
+<main class="reference" id="main"><small>Detection directory · analytics</small>
+<h1>Google Analytics consent checks</h1><p class="lede">Google Analytics measures visits and traffic sources.</p>
+
+    <h2>What matches Google Analytics?</h2>
+    <p>Hosts and their subdomains</p><code>google-analytics.com</code> <code>analytics.google.com</code>
+    <p>GA4 · also matches /gtag/js with a G- measurement ID.</p>
+    <h2>Cookie and storage names</h2><code>_ga</code> <code>_gid</code> <code>_gat</code><p>Some names are prefixes. Check the full name, scope and expiry in browser storage.</p>
+    <p>GA4 _ga and _ga_&lt;container-id&gt;: 2 years by default</p>
+    <h2>How to test</h2><p>Start with a page view. Reject optional measurement, then repeat with analytics only. Compare the requests and the storage names left behind.</p>
+    <p>A match identifies a candidate service. It does not establish what data was sent or which legal basis applies.</p>
+    <p><a href="https://support.google.com/analytics/answer/11397207">Google Analytics vendor reference ↗</a></p>
+    <h2>Related checks</h2><p><a href="heap.html">Heap</a> · <a href="hubspot-analytics.html">HubSpot Analytics</a> · <a href="kameleoon.html">Kameleoon</a></p>
+    <p><a href="../detectors.html#google-analytics">Back to the directory</a> · <a href="../cookies/">Cookie index</a></p>
+<aside><h2>Test your implementation</h2><p>Use a staging site and synthetic data. Review the evidence before applying suggested changes.</p>
+<a href="../checker.html">Open the free checker →</a> · <a href="../integrations/">Installation guides</a> · <a href="https://consentui-beta.loiu92.workers.dev/">Open dashboard</a></aside>
+</main></body></html>

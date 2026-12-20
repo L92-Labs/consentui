@@ -17,7 +17,8 @@ import { parseArgs } from "node:util";
 
 // Independent entry points. A site normally needs only index.js and style.css.
 export const budgets = {
-  "index.js": 18000,
+  "index.js": 22000,
+  "visitor.js": 18000,
   "style.css": 4600,
   "core.js": 3000,
   "tags.js": 4000,
@@ -127,6 +128,7 @@ export function prepare(output = ".wrangler/releases") {
       if (
         [
           "index.js",
+          "visitor.js",
           "style.css",
           "tags.js",
           "tcf.js",
@@ -145,10 +147,10 @@ export function prepare(output = ".wrangler/releases") {
         measure(name, bytes),
       ]),
     );
-    const initialGzip = assets["index.js"].gzip + assets["style.css"].gzip;
+    const initialGzip = assets["visitor.js"].gzip + assets["style.css"].gzip;
     if (initialGzip > 21500)
       throw Error("Combined SDK and stylesheet exceed 21500 gzip bytes");
-    const manifest = { version, initialGzip, assets };
+    const manifest = { version, initialGzip, initialEntry:"visitor.js", fullGzip:assets["index.js"].gzip + assets["style.css"].gzip, assets };
     files["manifest.json"] = Buffer.from(
       JSON.stringify(manifest, null, 2) + "\n",
     );

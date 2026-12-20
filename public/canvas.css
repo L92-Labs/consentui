@@ -1523,3 +1523,13 @@ fieldset.insight {
   height: auto;
   object-fit: contain;
 }
+
+/* Audit 2026-12-20 (docs/ui-audit-20261220.md). WCAG 2.2 2.5.8: 24px targets. */
+#chooseSite {
+  min-height: 24px;
+  align-items: center;
+}
+#inspectorHead :is(#undoStyleCompact, #redoStyleCompact) {
+  min-width: 24px;
+  min-height: 24px;
+}

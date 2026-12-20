@@ -1,3 +1,4 @@
+import { scanVendors as vendors } from "./signals.js";
 import { orselle, looks } from "./looks.js";
 import { builder } from "./builder.js";
 import { setupAgency } from "./agency.js";
@@ -8,7 +9,7 @@ import { inventory, parseInventory } from "./import.js";
 import { studio, report } from "./studio.js";
 import { governance } from "./governance.js";
 import { editor } from "./editor.js";
-import { renderOverview, renderDecisions, sampleRows } from "./overview.js";
+import { renderOverviewLoading,renderOverviewError,renderOverview, renderDecisions, sampleRows } from "./overview.js";
 import { managePasskeys } from "./passkeys.js";
 import { versions } from "./versions.js";
 import { install } from "./install.js";
@@ -17,7 +18,6 @@ import { renderChecks } from "./monitor.js";
 import {
   mountConsent,
   contrastWithWhite,
-  vendors,
   translations,
   purposes,
   resolvePolicy,
@@ -77,7 +77,17 @@ function period() {
 async function loadOverview() {
   const seq = ++overviewSeq;
   const list = projects;
-  const data = sample ? sampleRows(list) : await api("overview");
+  let data;
+  const root = $(shown==="decisions"?"decisions":"overview");
+  if(!sample)renderOverviewLoading(root);
+  try {
+    data = sample ? sampleRows(list) : await api("overview");
+  } catch(error) {
+    if(seq===overviewSeq && list===projects)renderOverviewError(root,{message:error.message,retry:loadOverview});
+    return;
+  } finally {
+    if(seq===overviewSeq)for(const id of ["overview","decisions"])$(id).removeAttribute("aria-busy");
+  }
   if (seq !== overviewSeq || list !== projects) return;
   rows = data;
   $("overviewMeta").textContent = period();
@@ -1543,6 +1553,9 @@ function reviewScan(origin, suggestions) {
   for (const [label, values] of [
     ["Possible proxy", suggestions.proxyIndicators],
     ["SDK present", suggestions.sdkSignals],
+    ["DNS aliases",suggestions.aliasVendors],
+    ["Device APIs",suggestions.deviceAPIs],
+    ["Classify these hosts",suggestions.unknownHosts],
   ]) {
     if (Array.isArray(values) && values.length)
       $("declaration").textContent +=

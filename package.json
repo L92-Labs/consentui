@@ -1,6 +1,6 @@
 {
   "name": "consentui",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Opt-in consent controls for analytics and session replay",
   "license": "MIT",
   "repository": "github:L92-Labs/consentui",
@@ -12,6 +12,9 @@
     "tools/cli.mjs",
     "tools/init.mjs",
     "tools/audit.mjs",
+    "tools/repository.mjs",
+    "tools/intelligence.mjs",
+    "public/catalog19.js",
     "tools/verification.mjs",
     "tools/evidence17.mjs",
     "tools/scan-evidence.mjs",
@@ -24,6 +27,7 @@
   ],
   "exports": {
     ".": "./dist/index.js",
+    "./visitor": "./dist/visitor.js",
     "./react": "./dist/react.js",
     "./style.css": "./dist/style.css",
     "./analytics": "./dist/analytics.js",
@@ -35,7 +39,7 @@
     "./tcf-stub.js": "./dist/tcf-stub.js"
   },
   "scripts": {
-    "build": "tsc && cp src/style.css dist/ && esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/index.js && node tools/build-tcf.mjs",
+    "build": "tsc && cp src/style.css dist/ && esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/index.js && esbuild src/visitor.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/visitor.js && node tools/build-tcf.mjs",
     "test": "npm run build && playwright test",
     "prepack": "npm run build",
     "demo": "npm run build && cp dist/index.js dist/style.css docs/",
@@ -45,7 +49,7 @@
     "audit:site": "node tools/audit.mjs",
     "mcp": "node tools/mcp.mjs",
     "start": "node server/local.mjs",
-    "platform": "npm run demo && cp dist/index.js dist/style.css public/ && cp dist/tags.js public/",
+    "platform": "npm run demo && cp dist/index.js dist/style.css public/ && cp dist/tags.js dist/visitor.js public/",
     "monitor": "node tools/monitor.mjs",
     "setup": "node tools/init.mjs",
     "release:check": "node tools/release-sdk.mjs",

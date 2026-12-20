@@ -15,7 +15,12 @@ const standard = {
   spacing: "regular",
   shadow: "soft",
 };
+// Builder 3.0 fields have no form control of their own: builder3.js edits
+// them through design.v3()/design.setV3() and they ride along in brand().
+const v3Keys = ["typeface", "illustration", "devices", "prefs", "parts", "preset"];
 export function editor({ field, run, status, changed }) {
+  let v3 = {};
+  const listeners = new Set();
   const rules = field("rules");
   for (const market of markets)
     $("market").add(new Option(market.name, market.regions[0]));
@@ -202,6 +207,7 @@ export function editor({ field, run, status, changed }) {
       ...(order.length === 3 && order.join() !== "heading,message,policy"
         ? { order }
         : {}),
+      ...structuredClone(v3),
     };
   }
   function swatch() {
@@ -221,6 +227,11 @@ export function editor({ field, run, status, changed }) {
   }
   $("appearance").oninput = swatch;
   function apply(b) {
+    v3 = {};
+    for (const k of v3Keys) if (b[k] !== undefined) v3[k] = structuredClone(b[k]);
+    if (b.order?.some((k) => k === "logo" || k === "illustration"))
+      v3.order = [...b.order];
+    for (const fn of listeners) fn(v3);
     for (const [id, key, fallback] of [
       ["bannerWidth", "width", 448],
       ["bannerMargin", "margin", 16],
@@ -260,7 +271,7 @@ export function editor({ field, run, status, changed }) {
     const file = $("loadStyle").files[0];
     if (!file) return;
     $("loadStyle").value = "";
-    if (file.size > 4096)
+    if (file.size > 16384)
       throw Error("Choose a small ConsentUI design template.");
     const template = JSON.parse(await file.text());
     const b = template?.brand ?? template;
@@ -282,6 +293,14 @@ export function editor({ field, run, status, changed }) {
   return {
     apply,
     brand,
+    v3: () => structuredClone(v3),
+    setV3(next) {
+      v3 = structuredClone(next);
+      swatch();
+    },
+    onV3(fn) {
+      listeners.add(fn);
+    },
     read() {
       const b = brand();
       if (!validBrand(b))

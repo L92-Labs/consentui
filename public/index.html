@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/studio.css" />
   <link rel="stylesheet" href="/agency-tools.css" />
   <link rel="stylesheet" href="/builder-plus.css" />
+  <link rel="stylesheet" href="/builder3.css" />
   <link rel="stylesheet" href="/international.css" />
 <body>
   <script src="/theme.js"></script>
@@ -87,7 +88,7 @@
           across your sites.
         </p>
         <div class="intro-cta">
-          <a href="/banners.html">Try 13 banner templates ↗</a>
+          <a href="/banners.html">Explore banner templates ↗</a>
           <button id="sample" type="button">
             Explore a sample project<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg>
           </button>
@@ -284,17 +285,17 @@
                     ><label><input type="radio" name="position" value="right" /><span><i class="pos r" aria-hidden="true"></i>Right</span></label>
                   </div>
                 </fieldset>
-<label>Width <output for="bannerWidth" id="widthValue"></output><input type="range" id="bannerWidth" min="300" max="760" step="1"></label>
+<label>Width <output for="bannerWidth" id="widthValue"></output><input type="range" id="bannerWidth" aria-label="Width" min="300" max="760" step="1"></label>
 <label
                   >Corner radius <output id="pxValue" for="radius"></output><input
-                    id="radius"
+                    id="radius" aria-label="Corner radius"
                     type="range"
                     min="0"
                     max="32"
                 /></label>
 <div class="inkPair"><label>Background<input type="color" id="surface"></label><label>Text<input type="color" id="ink"></label></div>
 <div class="inkActions"><button type="button" id="autoInk">Use theme colors</button><span id="inkCheck" role="status"></span></div>
-<label>Margin <output for="bannerMargin" id="marginValue"></output><input type="range" id="bannerMargin" min="0" max="40"></label>
+<label>Margin <output for="bannerMargin" id="marginValue"></output><input type="range" id="bannerMargin" aria-label="Margin" min="0" max="40"></label>
 </section>
 <details id="g-disclosure" class="fold" aria-labelledby="g-disclosure-h">
               <summary id="g-disclosure-h"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg>Disclosure</summary>
@@ -331,7 +332,7 @@
               </div>
 
               <div class="pair">
-                <label>Action color <output id="hexValue" for="accent"></output><input id="accent" type="color" /></label>
+                <label>Action color <output id="hexValue" for="accent"></output><input id="accent" aria-label="Action color" type="color" /></label>
 
                 <label
                   >Typography<select id="font">
@@ -769,6 +770,7 @@
     <a href="/banners.html">Banner gallery</a><a href="/editions.html">Editions</a><a href="/status.html">Status</a
     ><a href="https://l92-labs.github.io/consentui/guide.html">Guide ↗</a
     ><a href="https://l92-labs.github.io/consentui/">Playground ↗</a
+    ><a href="https://l92-labs.github.io/consentui/checker.html">Free checker ↗</a
     ><a href="https://l92-labs.github.io/consentui/detectors.html">Detection directory ↗</a
     ><a href="https://github.com/L92-Labs/consentui">GitHub ↗</a>
   </footer>

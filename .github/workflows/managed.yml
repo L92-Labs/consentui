@@ -9,7 +9,7 @@ jobs:
   monitor:
     if: ${{ vars.CONSENTUI_ENVIRONMENTS != '' && github.ref == 'refs/heads/main' }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -33,7 +33,17 @@ jobs:
         env:
           CONSENTUI_RUNNER: ${{ matrix.runner }}
           CONSENTUI_ALERT_RETRIES: "2"
+          CONSENTUI_PROFILES: ${{ vars.MANAGED_PROFILES }}
+          CONSENTUI_JOURNEY: ${{ vars.MANAGED_JOURNEY }}
+          CONSENTUI_TEAMS_WEBHOOK: ${{ secrets.MANAGED_TEAMS_WEBHOOK }}
+          CONSENTUI_EMAIL_TO: ${{ secrets.MANAGED_EMAIL_TO }}
+          CONSENTUI_EMAIL_SECRET: ${{ secrets.MANAGED_EMAIL_SECRET }}
+          CONSENTUI_EMAIL_WEBHOOK: ${{ secrets.MANAGED_EMAIL_WEBHOOK }}
+          CONSENTUI_BASE: ${{ vars.MANAGED_BASE }}
           CONSENTUI_SITE: ${{ vars.MANAGED_SITE }}
+          CONSENTUI_CNAME_MAP: ${{ vars.CONSENTUI_CNAME_MAP }}
+          CONSENTUI_HOST_LABELS: ${{ vars.CONSENTUI_HOST_LABELS }}
+          CONSENTUI_FINGERPRINT_INDICATORS: ${{ vars.CONSENTUI_FINGERPRINT_INDICATORS }}
           CONSENTUI_GOOGLE_MODE: ${{ vars.CONSENTUI_GOOGLE_MODE }}
           CONSENTUI_CHECK_RELOAD: ${{ vars.CONSENTUI_CHECK_RELOAD }}
           CONSENTUI_VERIFY_SERVER: ${{ vars.CONSENTUI_VERIFY_SERVER }}

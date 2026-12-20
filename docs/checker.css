@@ -1,0 +1,281 @@
+/* Consent checker. Builds on demo.css tokens and the detectors.css form styles. */
+.checker [hidden] {
+  display: none !important;
+}
+.checker .privacy {
+  border-left: 3px solid var(--accept);
+  background: var(--wash);
+  padding: 12px 16px;
+  border-radius: 0 8px 8px 0;
+  font-size: 15px;
+}
+.checker .privacy b {
+  color: var(--ink);
+}
+.checker .step {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: clamp(18px, 3vw, 30px);
+  margin-top: 24px;
+  box-shadow: var(--shadow);
+}
+.checker .step > h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+}
+.checker .step > h2:focus {
+  outline: none;
+}
+.checker .step > h2 span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accept);
+  color: var(--accept-ink);
+  font: 600 14px/1 var(--mono);
+}
+.checker form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  margin-top: 18px;
+}
+.checker form .wide,
+.checker form .hint,
+.checker form .checks,
+.checker form .buttons {
+  grid-column: 1/-1;
+}
+.checker form .hint {
+  margin: -8px 0 0;
+}
+.checker textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--field);
+  color: var(--ink);
+  font: 13px/1.6 var(--mono);
+  resize: vertical;
+}
+.checker input[type="file"] {
+  padding: 8px;
+}
+.checker :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--alert);
+}
+.checker .checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.checker .checks legend {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.checker label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  font-size: 15px;
+  min-height: 44px;
+}
+.checker label.check input {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accept);
+}
+.checker .buttons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.checker .buttons button {
+  width: auto;
+  padding-inline: 22px;
+}
+.checker button.primary,
+.checker form > button[type="submit"],
+.checker #copy {
+  background: var(--accept);
+  border-color: var(--accept);
+  color: var(--accept-ink);
+  font-weight: 600;
+}
+.checker form > button[type="submit"] {
+  justify-self: start;
+  width: auto;
+  padding-inline: 22px;
+}
+.checker .note {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  min-height: 1.5em;
+}
+.checker .command {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.checker #copy {
+  justify-self: start;
+  width: auto;
+}
+.checker pre {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  overflow-x: auto;
+  font: 13px/1.6 var(--mono);
+  color: var(--ink);
+  white-space: pre;
+}
+.checker .summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+.checker .summary div {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.checker .summary dt {
+  font: 600 11.5px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.checker .summary dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.checker .panel {
+  margin-top: 28px;
+}
+.checker .panel h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.checker .findings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.checker .findings li {
+  margin: 0;
+  max-width: none;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font-size: 15px;
+}
+.checker .pill {
+  display: inline-block;
+  min-width: 58px;
+  text-align: center;
+  padding: 1px 8px;
+  margin-right: 6px;
+  border-radius: 6px;
+  font: 600 12px/1.6 var(--mono);
+  background: var(--wash);
+  color: var(--ink-2);
+}
+.checker .findings .review {
+  border-color: color-mix(in srgb, var(--alert) 45%, var(--rule));
+}
+.checker .findings .review .pill {
+  background: color-mix(in srgb, var(--alert) 14%, var(--sheet));
+  color: var(--alert);
+}
+.checker .findings .pass .pill {
+  color: var(--accept);
+}
+.checker .table {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  margin-top: 12px;
+}
+.checker .table:focus-visible {
+  outline: 3px solid var(--accept);
+  outline-offset: 2px;
+}
+.checker table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.checker th,
+.checker td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.checker thead th {
+  font: 600 12px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  background: var(--paper);
+}
+.checker tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.checker td code,
+.checker th code {
+  font: 13px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.checker .v-granted {
+  color: var(--accept);
+  font-weight: 600;
+}
+.checker .v-denied {
+  color: var(--alert);
+  font-weight: 600;
+}
+.checker .v-none {
+  color: var(--ink-3);
+}
+.checker > section:last-child {
+  margin-top: 36px;
+}
+@media (max-width: 720px) {
+  .checker form {
+    grid-template-columns: 1fr;
+  }
+  .checker .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .checker .step {
+    transition: border-color 0.2s;
+  }
+}

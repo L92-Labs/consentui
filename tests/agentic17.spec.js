@@ -56,7 +56,8 @@ async function session(file, site, mode, secrets, work) {
 test("one origin, reviewed plan, explicit proposal, owner-only publication", async ({
   request,
 }, info) => {
-  test.setTimeout(60000);
+  // Four cold MCP sessions and two browser scans can exceed a minute on shared runners.
+  test.setTimeout(150000);
   const DB_PATH = info.outputPath("test.sqlite"),
     secret = () => randomBytes(32).toString("hex");
   const api = local({

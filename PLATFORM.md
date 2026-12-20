@@ -72,7 +72,7 @@ Before exposing the Node service, add TLS, rate limits, backups and access contr
 
 ### Cloudflare
 
-Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql`, `server/upgrade-12.sql`, `server/upgrade-passkeys.sql`, `server/upgrade-13.sql`, `server/upgrade-16.sql`, `server/metrics17.sql` and `server/agency17.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
+Use your own Worker name, D1 database and rate limit namespace in a private copy of the supplied Wrangler configuration. Replace PUBLIC_URL and set PUBLIC_SIGNUP to false for a private installation. Allocate distinct LIMIT and AUTH_LIMIT namespaces. Never run the sample against an unrelated production database. Bind the new database as DB. Apply `server/schema.sql` followed by `server/upgrade-09.sql`, `server/upgrade-10.sql`, `server/upgrade-11.sql`, `server/upgrade-12.sql`, `server/upgrade-passkeys.sql`, `server/upgrade-13.sql`, `server/upgrade-16.sql`, `server/metrics17.sql`, `server/agency17.sql` and `server/agency19.sql` in order, set the SIGNING_KEY Worker secret to a separate high-entropy key, and deploy the Worker with the matching configuration. Its scheduled handler purges old receipts daily. Use this command to generate an additional invite and apply only the resulting SQL to your own database.
 
 ```sh
 umask 077
@@ -253,6 +253,10 @@ Width accepts 300–760 px and margin accepts 0–40 px. Mobile screens constrai
 Try **Banner gallery** without signing in. The fictional hotel loads only local assets. Its consent settings are temporary. Download a design and import it in **Projects → Appearance & layout → Reuse a template**. For an existing brand, use **Banner templates** in the editor to preserve the current logo and block order. Undo and redo cover appearance changes within the open project. Reorder the heading, disclosure and privacy link with drag or keyboard buttons. Select **All devices** in the comparison dialog to check the draft at three widths.
 
 On a saved site, use **Scan saved site for vendors and style** only with permission. This checks the published homepage in the isolated preview browser. Requests are restricted, so detection is incomplete. It reports known vendor names, a font category and an optional color. Confirm disclosures and tags separately. Use the [local scanner](SCANNING.md) for browser storage and pre-consent evidence. Scanning does not publish changes.
+
+## Upgrading to 1.9
+
+Back up each database and keep a restorable copy. After 1.7 or 1.8, apply [agency19.sql](server/agency19.sql) to D1 before deploying the Worker. Node applies it on startup. Check `/api/health` for 1.9.0 and run a recovery drill. Keep these additive objects if rolling the Worker back. Use a private runner with a fresh baseline for each visual profile.
 
 ## Upgrading to 1.7
 

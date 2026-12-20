@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on SvelteKit · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on SvelteKit. Mount the Svelte consent component in a persistent root layout with a built-in privacy settings button.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/sveltekit.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Frameworks</small>
+<h1>Install ConsentUI on SvelteKit</h1><p>Mount the Svelte consent component in a persistent root layout with a built-in privacy settings button.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a aria-current="page" href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+ <div class="resources"><a href="https://github.com/L92-Labs/consentui/blob/main/integrations/sveltekit/ConsentUI.svelte">ConsentUI.svelte ↗</a> <a href="https://github.com/L92-Labs/consentui/blob/main/integrations/svelte/package.json">package.json ↗</a></div>
+ <h2>Install on SvelteKit</h2>
+ <ol><li>Run npm install /absolute/path/to/consentui/integrations/svelte from your app using a local checkout. Keep that dependency available during builds.</li><li>Copy ConsentUI.svelte into src/lib. Merge the example into src/routes/+layout.svelte for Svelte 5. For Svelte 4 keep your slot in place of children and omit the $props line.</li><li>The adapter initializes in the browser. Leave the button reachable across routes so visitors can withdraw permission.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/sveltekit/+layout.svelte">+layout.svelte ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="+layout.svelte"><code>&lt;script&gt;
+  import ConsentUI from &quot;$lib/ConsentUI.svelte&quot;;
+  let { children } = $props();
+&lt;/script&gt;
+
+&lt;ConsentUI project=&quot;YOUR_PROJECT_UUID&quot; label=&quot;Privacy settings&quot; /&gt;
+{@render children()}</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>Verify the button stays disabled until initialization and opens preferences on click. Block consent.js in staging and confirm the unavailable message appears without optional tags starting.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://svelte.dev/docs/kit/routing">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

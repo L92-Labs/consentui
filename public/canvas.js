@@ -1,4 +1,5 @@
 import { inspector } from "./inspector.js";
+import { v3State } from "./builder3.js";
 import { resolveLocale, resolvePolicy, translations } from "./index.js";
 const $ = (id) => document.getElementById(id);
 export function projectCanvas(field, extra, api) {
@@ -108,6 +109,7 @@ export function projectCanvas(field, extra, api) {
   });
   $("region").addEventListener("input", render);
   const parts = {};
+  let styled = [];
   for (const button of screen.querySelectorAll("[data-edit]")) {
     const key = button.dataset.edit;
     parts[key] = button;
@@ -179,6 +181,8 @@ export function projectCanvas(field, extra, api) {
     parts.purposes.textContent = words.edit;
     parts.layout.textContent = words.reject;
     parts.accent.textContent = words.accept;
+    for (const [el, prop] of styled) el.style.removeProperty(prop);
+    styled = [];
     screen.dataset.position = value("position");
     screen.dataset.layout = $("layout").value;
     screen.dataset.theme = value("theme");
@@ -210,6 +214,7 @@ export function projectCanvas(field, extra, api) {
     notice.style.boxShadow =
       { none: "none", deep: "0 14px 42px #0006" }[$("shadow").value] ||
       "0 5px 20px #0002";
+    paint3();
     panel.render();
     const count = policy.purposes?.length;
     $("canvasFacts").textContent =
@@ -223,6 +228,55 @@ export function projectCanvas(field, extra, api) {
       ]
         .filter(Boolean)
         .join(" · ");
+  }
+  // Builder 3.0 fields on the mock canvas: device style for the chosen
+  // viewport, custom typeface, logo/illustration slots and safe part styles.
+  function paint3() {
+    const v = v3State.get() || {};
+    const width = Number($("viewport").value);
+    const device = !width || width >= 1024 ? "desktop" : width <= 640 ? "mobile" : "tablet";
+    screen.dataset.device = device;
+    const d = v.devices?.[device] ?? {};
+    if (d.layout) screen.dataset.layout = d.layout;
+    if (d.radius !== undefined) notice.style.borderRadius = d.radius + "px";
+    if (d.fontSize) notice.style.fontSize = d.fontSize + "px";
+    notice.style.textAlign = d.align === "center" ? "center" : "";
+    if (v.typeface)
+      notice.style.fontFamily =
+        '"' + v.typeface.family + '",' + (notice.style.fontFamily || "system-ui");
+    for (const old of notice.querySelectorAll(".b3-art")) old.remove();
+    const media = { logo: $("logo").value.trim(), illustration: v.illustration };
+    const order = v.order ?? [];
+    for (const key of ["illustration", "logo"]) {
+      const src = media[key];
+      if (!src || (key === "illustration" && d.hideIllustration)) continue;
+      if (!/^\/[a-zA-Z0-9_.\/-]{1,250}$/.test(src) || src.startsWith("//")) continue;
+      const img = document.createElement("img");
+      img.className = "b3-art";
+      img.alt = "";
+      img.src = src;
+      img.dataset.block = key;
+      const at = order.indexOf(key);
+      const next = at >= 0 ? order.slice(at + 1).find((k) => k !== "logo" && k !== "illustration") : null;
+      const before =
+        { heading: parts.copyTitle, message: parts.copyIntro.parentElement, policy: parts.privacyUrl }[next] ??
+        notice.firstElementChild;
+      notice.insertBefore(img, at >= 0 ? before : notice.firstElementChild);
+    }
+    const targets = {
+      dialog: [notice],
+      heading: [parts.copyTitle],
+      message: [parts.copyIntro.parentElement],
+      policy: [parts.privacyUrl],
+      button: [parts.purposes],
+      primary: [parts.layout, parts.accent],
+    };
+    for (const [part, decls] of Object.entries(v.parts ?? {}))
+      for (const el of targets[part] ?? [])
+        for (const [prop, value] of Object.entries(decls)) {
+          el.style.setProperty(prop, value);
+          styled.push([el, prop]);
+        }
   }
   function reset(project, sample) {
     background.reset(sample ? null : project);

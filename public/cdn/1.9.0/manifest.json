@@ -1,0 +1,68 @@
+{
+  "version": "1.9.0",
+  "initialGzip": 21464,
+  "initialEntry": "visitor.js",
+  "fullGzip": 24722,
+  "assets": {
+    "index.js": {
+      "bytes": 61429,
+      "gzip": 20650,
+      "integrity": "sha384-zxUKoz1CMvsSDKNwBxZri4lQ33r+MB7KGNvPBfiFZpF3dT7IQ51pzzWigf4MhO4z"
+    },
+    "visitor.js": {
+      "bytes": 51271,
+      "gzip": 17392,
+      "integrity": "sha384-cqCswmelBrSISluXgRjkIf8vo+9F+pbmGHTVeRASUpvR41WCCUKIsUxYkI3cYJD+"
+    },
+    "style.css": {
+      "bytes": 17016,
+      "gzip": 4072,
+      "integrity": "sha384-uqNn8tJgyy4Wf5YHZGPQIau8LCQY2DXJgE+fizAeDsB0ctKQh510HavSFAT+ksyW"
+    },
+    "core.js": {
+      "bytes": 8176,
+      "gzip": 2315,
+      "integrity": "sha384-0cxDfdQJSjZ32xWGBkYnGLPiJYTZeYrju6VNKwBPT6EkVDeYz9ZAEdeQMO3qzmVM"
+    },
+    "tags.js": {
+      "bytes": 10395,
+      "gzip": 2988,
+      "integrity": "sha384-SreURL1jrhOXhcRUwuosm4UKAR92lfPP23sdC6Ksfka058caFlxJEhPwIf3kXqV+"
+    },
+    "analytics.js": {
+      "bytes": 1894,
+      "gzip": 666,
+      "integrity": "sha384-z7UgQvGVDPC9FLC4xVDhB9i68YjKMbeNYYE3ZpNV/vJEDD3EO+5QaQajS7SyjW7i"
+    },
+    "partner.js": {
+      "bytes": 31644,
+      "gzip": 9558,
+      "integrity": "sha384-8XWSHvrTrQRCj+ZMLYN6V37q5Ve87TwVJueVGc1wYjtfW6gB+o4zPpk8tZZVCwe2"
+    },
+    "tcf.js": {
+      "bytes": 44738,
+      "gzip": 13692,
+      "integrity": "sha384-MRzSGKsm2PhrrklWOHSGXIWsz4EmUNGACgVygkvuZ/MX/CuT64uEKttQa7GnVR3E"
+    },
+    "tcf.css": {
+      "bytes": 2226,
+      "gzip": 883,
+      "integrity": "sha384-TrmYRjehHOJa2qbNFHFm5Pb/uTzIe86/5AUYM8B+UQhzTpErEoHq8y6OicSJJ4yC"
+    },
+    "tcf-stub.js": {
+      "bytes": 1441,
+      "gzip": 760,
+      "integrity": "sha384-2Vxaa5O/TbXSxwugw21i088/ACzdMBV4oqLwAMzFiWCpP9123uGGRJJ0fy5aodh1"
+    },
+    "tcf-license.txt": {
+      "bytes": 11417,
+      "gzip": 3971,
+      "integrity": "sha384-XDwm+ttyN6RjzeyKK3wV2ivJ8MBoxv1gkOaP88mCHp3PR+jkO+TCW2yz3yDvktRF"
+    },
+    "LICENSE": {
+      "bytes": 1099,
+      "gzip": 675,
+      "integrity": "sha384-Q7ywqz8/JN0bOiYQfv2YWSZCHhNC2ZCzelojm6hErXVeLvmr5iKaQewlXvC9qUPV"
+    }
+  }
+}

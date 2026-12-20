@@ -1,7 +1,11 @@
 import { vendors } from "./index.js";
+import { extraVendors } from "./catalog19.js";
+
+// Base catalog first so its entries win on any overlap.
+export const scanVendors = [...vendors, ...extraVendors];
 
 export function identify(host) {
-  return vendors.find((v) =>
+  return scanVendors.find((v) =>
     v.domains.some((d) => host === d || host.endsWith("." + d)),
   );
 }
@@ -103,7 +107,7 @@ export function keyMatches(key, prefix) {
   }
 }
 export function fromKey(key) {
-  return vendors.find((vendor) =>
+  return scanVendors.find((vendor) =>
     vendor.cookies.some((prefix) => keyMatches(key, prefix)),
   );
 }
@@ -114,6 +118,8 @@ export const detectorGroups = {
     "Cloudbeds",
     "SiteMinder",
     "SynXis Booking Engine",
+    "Amadeus iHotelier","D-EDGE Booking Engine","Profitroom","Little Hotelier","WebRezPro","HotelRunner","Lodgify","Guesty","Hostaway",
+    "OpenTable","SevenRooms","Resy","TheFork","FareHarbor","Rezdy","Bokun","Checkfront",
   ],
   embed: [
     "YouTube",

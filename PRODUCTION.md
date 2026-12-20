@@ -15,7 +15,7 @@ Before committing SDK changes, regenerate the checked-in public and demo files w
 
 The release check runs `npm pack --offline --ignore-scripts`, extracts the actual archive in a temporary directory, checks declared entry points, imports the browser SDK, core, tags and analytics modules without a source checkout, and runs the packaged CLI to generate a script tag. The React peer and the optional browser runtime are outside this smoke test. No registry upload, package installation or CDN deployment runs.
 
-The gate measures gzip level 9 bytes for each standalone asset. The combined index and stylesheet budget is **21,500 bytes**. Individual ceilings in [release-sdk.mjs](tools/release-sdk.mjs) include 18,000 bytes for index.js, 4,600 for style.css and 4,000 for tags.js. Optional partner and TCF bundles are measured separately. These are transfer-size checks. Validate render timing and interaction latency on representative devices separately.
+The gate measures gzip level 9 bytes for each standalone asset. The combined visitor.js and stylesheet budget is **21,500 bytes**. Individual ceilings in [release-sdk.mjs](tools/release-sdk.mjs) include 18,000 bytes for the visitor entry, 22,000 for the backward-compatible index.js including authoring tools, 4,600 for style.css and 4,000 for tags.js. Optional partner and TCF bundles are measured separately. These are transfer-size checks. Validate render timing and interaction latency on representative devices separately.
 
 ### Stage immutable files
 
@@ -44,7 +44,7 @@ The input stays unchanged. Use a `consentui-config-1` workspace export with 1–
 ## Probe the deployment
 
 ```sh
-CONSENTUI_BASE=https://consent.example.org CONSENTUI_EXPECT_VERSION=1.8.0 npm run release:health
+CONSENTUI_BASE=https://consent.example.org CONSENTUI_EXPECT_VERSION=1.9.0 npm run release:health
 ```
 
 Use an HTTPS origin with no path, query or credentials. The probe requests `/api/health` and six public SDK assets concurrently. It requires a ready versioned API, HTTP 200, expected asset markers, correct MIME types and public CORS. Redirects, timeouts and version mismatches fail the check. Omit `CONSENTUI_EXPECT_VERSION` to accept any reported release version. The default per-request timeout is eight seconds. Override with `CONSENTUI_HEALTH_TIMEOUT_MS` from 100 to 30,000.
@@ -57,4 +57,8 @@ On failure, inspect the named checks, confirm deployment and migration order, an
 
 ## Beta release files
 
-The Worker serves [the 1.8.0 integrity manifest](https://consentui-beta.loiu92.workers.dev/cdn/1.8.0/manifest.json). Pin files under the same version directory. The release directory is checked in so later dashboard deployments preserve these URLs. Regenerate with `node tools/release-sdk.mjs --output public/cdn` after building. The script refuses to overwrite a version with different bytes.
+The Worker serves [the 1.9.0 integrity manifest](https://consentui-beta.loiu92.workers.dev/cdn/1.9.0/manifest.json). Pin files under the same version directory. The release directory is checked in so later dashboard deployments preserve these URLs. Regenerate with `node tools/release-sdk.mjs --output public/cdn` after building. The script refuses to overwrite a version with different bytes.
+
+## 1.9 release checks
+
+The hosted client imports the lean visitor entry. The full index keeps the builder and market exports. The manifest reports both sizes. A weekly synthetic recovery job runs on Monday at 05:09 UTC. It validates migrations, backup, restart and signed receipt verification. Keep operational backups separately and test recovery in an isolated environment before an upgrade.

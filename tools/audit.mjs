@@ -1,6 +1,8 @@
+import {observer19,instrument,families,compareChoices,inventoryMap} from "./intelligence.mjs";
 import { observe } from "./verification.mjs";
 import { dialogQA } from "./evidence17.mjs";
-import { vendors, contrastWithWhite } from "../dist/index.js";
+import { scanVendors as vendors } from "../public/signals.js";
+import { contrastWithWhite } from "../dist/index.js";
 import { pathToFileURL } from "node:url";
 import {
   analyticsOnly,
@@ -79,6 +81,9 @@ function jsonArray(raw, name) {
 
 export function scanOptions(env) {
   return {
+    cnames:env.CONSENTUI_CNAME_MAP,
+    hostLabels:env.CONSENTUI_HOST_LABELS,
+    fingerprintIndicators:env.CONSENTUI_FINGERPRINT_INDICATORS==="true",
     googleMode: env.CONSENTUI_GOOGLE_MODE || "auto",
     checkReload: env.CONSENTUI_CHECK_RELOAD === "true",
     verifyServer: env.CONSENTUI_VERIFY_SERVER === "true",
@@ -176,11 +181,14 @@ async function scenarioResult(
   options,
 ) {
   const context = await browser.newContext({
+    ...options.browserContext,
     serviceWorkers: "block",
     acceptDownloads: false,
   });
   try {
     const page = await context.newPage();
+    const intelligence=observer19(options);
+    if(options.fingerprintIndicators)await instrument(page);
     const observer = observe(page, url, options);
     const leftOrigin = await guardNavigation(page, context, url.origin);
     context.on("page", (popup) => {
@@ -193,7 +201,9 @@ async function scenarioResult(
     page.on("request", (request) => {
       const u = new URL(request.url());
       if (!["https:", "http:"].includes(u.protocol)) return;
-      const name = requestVendor(u);
+      const direct = requestVendor(u);
+      const alias=intelligence.request(u,direct,url.origin,request.resourceType());
+      const name = direct||alias;
       if (u.origin !== url.origin || name) {
         if (hosts.size < 250) hosts.add(u.hostname);
         if (name) observed.add(name);
@@ -210,6 +220,11 @@ async function scenarioResult(
     });
     if (!res?.ok() || leftOrigin())
       throw Error("Page failed to load or left configured origin");
+
+    if(options.journey){
+      await options.journey(page,url);
+      if(leftOrigin())throw Error("Journey left configured origin");
+    }
 
     async function press(selector) {
       try {
@@ -278,6 +293,7 @@ async function scenarioResult(
         hosts.clear();
         observed.clear();
         indicators.clear();
+        intelligence.reset();
       }
       if (banner && scenario === analyticsOnly) {
         await press(action(3));
@@ -341,8 +357,16 @@ async function scenarioResult(
       late.matches,
       verification.storageMatches,
     );
+    const clues=intelligence.result();
+    if(options.fingerprintIndicators)clues.apiFamilies=await families(page);
+    if(clues.apiFamilies?.length>=3)indicators.add("Multiple device APIs · check for fingerprinting");
+    if(clues.tagManager.possibleDuplicate)indicators.add("Possible repeated GTM loader");
+    if(clues.unrecognized.some(r=>["analytics","replay","marketing"].includes(r.category)&&
+      !(scenario==="analytics-only"&&r.category==="analytics") && !granted?.includes(r.category)))
+      indicators.add("Classified host outside allowed purposes");
     const result = {
       scenario,
+      intelligence:clues,
       verification,
       complete,
       hosts: unique(early.hosts, late.hosts),
@@ -359,7 +383,7 @@ async function scenarioResult(
         ),
       ),
       sdkSignals: unique(early.sdkSignals, late.sdkSignals),
-      proxyIndicators: unique(early.proxyIndicators, late.proxyIndicators),
+      proxyIndicators: unique(early.proxyIndicators, late.proxyIndicators,[...indicators]),
       delayedMatches: late.matches.filter(
         (name) => !early.matches.includes(name),
       ),
@@ -368,7 +392,7 @@ async function scenarioResult(
     };
     if (scenario === "withdraw" && options.checkReload && complete) {
       // Revisit in this same context so persisted preferences and storage survive.
-      const response = await page.goto(url.href, {
+      const response = await page.goto(options.journey?page.url():url.href, {
         waitUntil: "domcontentloaded",
         timeout: 15000,
       });
@@ -411,6 +435,7 @@ async function scenarioResult(
           !(await page.locator(".consentui input:enabled:checked").count());
       }
     }
+    Object.assign(clues,intelligence.result());
     const links = discover
       ? await page
           .locator("a[href]:not([download])")
@@ -489,6 +514,7 @@ export async function audit(target, options = {}) {
   } = options;
   if (!["auto", "basic", "advanced"].includes(options.googleMode ?? "auto"))
     throw Error("Invalid Google mode");
+  inventoryMap(options.cnames,true);inventoryMap(options.hostLabels);
   const { url, queue, limit } = targetPages(target, paths, discover, maxPages);
   if (
     !Number.isInteger(observationMs) ||
@@ -597,6 +623,7 @@ export async function audit(target, options = {}) {
             }
           }
         }
+        page.networkComparison=compareChoices(page.results);
         page.state =
           page.results.some(
             (result) =>
@@ -631,6 +658,10 @@ export async function audit(target, options = {}) {
       suggestions: {
         proxyIndicators: unique(...rows.map((r) => r.proxyIndicators)),
         sdkSignals: unique(...rows.map((r) => r.sdkSignals)),
+        aliasVendors: unique(...rows.map(r=>r.intelligence?.aliasVendors||[])),
+        deviceAPIs: unique(...rows.map(r=>r.intelligence?.apiFamilies||[])),
+        unknownHosts: unique(...rows.flatMap(r=>r.intelligence?.unrecognized?.filter(h=>h.category==="unclassified").map(h=>h.host)||[])),
+        tagManagerLoads: rows.reduce((n,r)=>n+(r.intelligence?.tagManager.loads||0),0),
         ...(pages[0]?.font && { font: pages[0].font }),
         ...(pages[0]?.accent ? { accent: pages[0].accent } : {}),
         vendors: vendors

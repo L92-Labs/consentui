@@ -11,7 +11,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,7 +25,13 @@ jobs:
       - run: npx playwright install --with-deps chromium --only-shell
       - name: Probe service and exercise consent controls
         env:
+          CONSENTUI_PROFILES: ${{ vars.CONSENTUI_PROFILES }}
+          CONSENTUI_JOURNEY: ${{ vars.CONSENTUI_JOURNEY }}
+          CONSENTUI_TEAMS_WEBHOOK: ${{ secrets.CONSENTUI_TEAMS_WEBHOOK }}
           CONSENTUI_SITE: ${{ vars.CONSENTUI_SITE || 'https://consent-demo.loiu92.com/' }}
+          CONSENTUI_CNAME_MAP: ${{ vars.CONSENTUI_CNAME_MAP }}
+          CONSENTUI_HOST_LABELS: ${{ vars.CONSENTUI_HOST_LABELS }}
+          CONSENTUI_FINGERPRINT_INDICATORS: ${{ vars.CONSENTUI_FINGERPRINT_INDICATORS }}
           CONSENTUI_GOOGLE_MODE: ${{ vars.CONSENTUI_GOOGLE_MODE }}
           CONSENTUI_CHECK_RELOAD: ${{ vars.CONSENTUI_CHECK_RELOAD }}
           CONSENTUI_VERIFY_SERVER: ${{ vars.CONSENTUI_VERIFY_SERVER }}

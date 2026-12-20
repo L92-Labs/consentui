@@ -1,5 +1,23 @@
 # ConsentUI integrations
 
+[Browse 11 installation guides](https://l92-labs.github.io/consentui/integrations/) · [Example files](examples/integrations19/)
+
+| Platform | Install and check |
+| --- | --- |
+| [WordPress](docs/integrations/wordpress.html) | Plugin settings or a configuration constant |
+| [WooCommerce](docs/integrations/woocommerce.html) | WordPress plugin plus an opt-in Blocks cart event |
+| [Google Tag Manager](docs/integrations/gtm.html) | Template, denied defaults and event mapping |
+| [Next.js](docs/integrations/nextjs.html) | App Router root layout |
+| [Nuxt](docs/integrations/nuxt.html) | Client plugin and public runtime config |
+| [Shopify](docs/integrations/shopify.html) | Liquid storefront snippet |
+| [Webflow](docs/integrations/webflow.html) | Site-wide head code |
+| [Magento](docs/integrations/magento.html) | Magento 2 layout XML and PHTML |
+| [PrestaShop](docs/integrations/prestashop.html) | Child theme head template |
+| [Astro](docs/integrations/astro.html) | Shared layout component |
+| [SvelteKit](docs/integrations/sveltekit.html) | Root layout and privacy settings button |
+
+The guide editor replaces the public UUID in the example locally. It never requests workspace credentials. Examples are source files for staging. Test the rendered storefront and separately verify third-party checkout, pixels and tag managers. To update the guides, edit the examples and metadata under `examples/integrations19/`, then run `node examples/integrations19/build.mjs`. Add `--check` to verify the committed pages without changing them.
+
 Replace `YOUR_PROJECT_UUID` with your project ID. Configure the website origin in ConsentUI. Install exactly one loader per page:
 
 ```html

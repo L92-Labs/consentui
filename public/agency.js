@@ -1,4 +1,5 @@
 import { scanState } from "./overview.js";
+import { setupAgency19 } from "./agency-portfolio.js";
 
 let invitation = /^#invite=([a-f0-9]{64})$/.exec(location.hash)?.[1];
 if (invitation) history.replaceState(null, "", location.pathname + "#agency");
@@ -254,6 +255,7 @@ export function setupAgency({ api, switchTo, valid, allowed, checkout }) {
       add(help, "code", me.id);
       const tools = add(root, "div");
       const library = add(root, "div");
+      setupAgency19(add(root, "section", null, "agency19-root"), api);
       const filter = add(line, "select");
       filter.setAttribute("aria-label", "Filter by folder");
       filter.add(new Option("All folders", ""));

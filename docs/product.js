@@ -2,6 +2,11 @@ import { mountConsent } from "./index.js";
 const get = (id) => document.getElementById(id);
 const repo = "https://github.com/L92-Labs/consentui/blob/main/";
 const resources = [
+  ["Free consent checker and Google Consent Mode debugger","checker.html"],
+  ["Tracker and cookie directory","detectors.html"],
+  ["Regional implementation guides","markets/"],
+  ["Integration examples","integrations/"],
+  ["Open-source comparisons","compare/"],
   ["Install your first notice", "guide.html"],
   ["Agent setup · MCP accounts and drafts", repo + "AGENT-SETUP.md"],
   ["Self-hosting · Node and Workers", repo + "PLATFORM.md"],

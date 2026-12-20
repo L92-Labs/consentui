@@ -1,3 +1,80 @@
+# Visual builder 3.0 (ConsentUI 1.9)
+
+The **Builder 3.0** panel sits under *Appearance & layout*. It is created by
+`public/builder3.js` (styles in `public/builder3.css`, injected on demand) and
+edits brand fields that 1.8 had no control for. Every field is optional and
+stored in `config.brand`, so saved configs, undo/redo, recovery drafts,
+templates and the visitor SDK read the same design. Designs saved before 1.9
+validate and render exactly as before.
+
+## Brand fields added in 1.9
+
+| Field | Shape | Rules |
+| --- | --- | --- |
+| `typeface` | `{ family, src?, fallback? }` | family `^[A-Za-z][A-Za-z0-9 -]{0,39}$`; `src` same-site path ending `.woff2`/`.woff`, loaded with `FontFace` (`display: swap`); fallback `system`/`serif`/`mono` |
+| `illustration` | `"/path.svg"` | same-site path, `.svg .png .webp .jpg`, no `..`; decorative (`alt=""`) |
+| `order` | 3–5 blocks | must hold `heading`, `message`, `policy`; may add `logo`, `illustration`. Without them in `order` the logo stays first (1.8 behavior) |
+| `devices` | `{ mobile?, tablet?, desktop? }` | each: `layout radius(0–32) fontSize(14–20) width(280–760) margin(0–40) spacing align(start/center) hideIllustration` |
+| `prefs` | `{ control?, cards?, columns? }` | control `switch` (default) / `checkbox` / `pill`; native checkbox semantics are kept |
+| `parts` | `{ part: { prop: value } }` | the safe CSS subset below |
+| `preset` | name | `^[A-Za-z0-9 ._-]{1,40}$`, informational |
+
+Device detection on visitor sites: phone `≤ 640px`, tablet `641–1023px`,
+desktop `≥ 1024px`, with live `matchMedia` updates. Previews can force it with
+`mountConsent({ device })`, a `data-device` ancestor, or a `.screen[data-width]`
+ancestor (the dashboard preview).
+
+## Safe CSS subset
+
+`parts` targets `dialog heading message policy button primary preferences
+launcher`. Allowed properties (`safeCss` in `src/brand.ts`): `color`,
+`background-color`, `border-color` (six-digit hex),
+`border-style`, `border-width`, `border-radius`, `padding`, `gap` (px/em/rem/%),
+`font-weight`, `font-style`, `font-size` (1–2em, 14–28px), `line-height`,
+`letter-spacing`, `text-transform`, `text-align`, `text-decoration-line`,
+`text-underline-offset`, `box-shadow: none`. At most 12
+declarations a part, 40 characters a value. `url()`, `var()`, `expression`,
+`!important`, `;`, braces and selectors fail validation. Values are written
+with `element.style.setProperty()` on ConsentUI's own elements only: no
+stylesheet is ever added, so the host page cannot be styled. Part colors must
+keep 4.5:1 text contrast against the notice and button backgrounds.
+
+Set text and background colors together. Use the theme controls for the dialog and preferences. The primary style applies equally to acceptance and refusal. Built-in `/b3/*.svg` files and `/schibsted.woff2` resolve against the SDK host. When serving your own bundle, copy those files to that origin and allow them in your image and font policy. Other custom paths resolve against the publisher.
+
+## Panel
+
+| Section | Pointer | Keyboard |
+| --- | --- | --- |
+| Composition | drag a block onto another | focus a block, Alt+↑/↓; or the ↑/↓ buttons. Moves are announced |
+| Brand assets | font family (Schibsted Grotesk bundled), font file, illustration gallery (`/b3/*.svg`) or custom path, logo gallery | standard form controls |
+| Device styles | Phone / Tablet / Desktop also switch the canvas viewport | radio group, ←/→ |
+| Preferences | control, card rows, columns | |
+| Element styles | element + `property: value` lines; invalid lines set `aria-invalid` and explain why | |
+| Accessibility | live `auditBrand()` findings (pass/check/fix) with a polite summary | |
+| Design presets | Save, Apply, Delete, Export/Import JSON | |
+
+Presets live in `localStorage["cu-b3-presets"]` (brand only, at most 40,
+validated on read and import). They hold no project, origin or account data.
+
+## Gallery
+
+`public/looks.js` has 31 looks: Orselle first, the 12 1.6 looks, 18 new 1.9
+looks (`looks3`) and Dusk last. Each passes `validBrand()` and is distinct.
+New assets: `public/b3/` (6 illustrations, 3 logos).
+
+## SDK exports (src/brand.ts)
+
+`validBrand` (extended), `cleanBrand(b)` (validated copy with known keys only,
+for storage), `auditBrand(b, theme)`, `safeCss`, `safeDeclarations`,
+`deviceQueries`, `devices`, `layouts`, `parts`.
+
+## Tests
+
+`tests/builder19.spec.js`: old designs unchanged, safe CSS refusals and scoping,
+device styles on resize, custom font + composition + preference styles on a
+synthetic visitor site, 30+ gallery looks, audit, and the panel (drag,
+Alt+Arrow, devices, safe CSS, presets).
+
 # Visual builder 2.0 (ConsentUI 1.7)
 
 The Projects canvas now edits the notice directly. Every new control is created

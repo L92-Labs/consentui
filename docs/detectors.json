@@ -1,6 +1,79 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "entries": [
+    {
+      "name": "6sense",
+      "slug": "6sense",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "6sc.co"
+      ],
+      "cookies": [
+        "_gd_visitor",
+        "_gd_session"
+      ],
+      "detail": "",
+      "url": "https://support.6sense.com/",
+      "description": "6sense account identification tag."
+    },
+    {
+      "name": "AB Tasty",
+      "slug": "ab-tasty",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "abtasty.com"
+      ],
+      "cookies": [
+        "ABTasty"
+      ],
+      "detail": "",
+      "url": "https://docs.abtasty.com/",
+      "description": "AB Tasty experimentation."
+    },
+    {
+      "name": "accessiBe",
+      "slug": "accessibe",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "acsbapp.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://accessibe.com/",
+      "description": "accessiBe accessibility widget."
+    },
+    {
+      "name": "ActiveCampaign",
+      "slug": "activecampaign",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "trackcmp.net"
+      ],
+      "cookies": [
+        "prism_"
+      ],
+      "detail": "",
+      "url": "https://help.activecampaign.com/",
+      "description": "ActiveCampaign site tracking."
+    },
+    {
+      "name": "Adjust",
+      "slug": "adjust",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "app.adjust.com",
+        "adj.st"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.adjust.com/",
+      "description": "Adjust mobile/web attribution."
+    },
     {
       "name": "Adobe Analytics",
       "slug": "adobe-analytics",
@@ -15,6 +88,132 @@
         "s_fid"
       ],
       "detail": ""
+    },
+    {
+      "name": "Adobe Audience Manager",
+      "slug": "adobe-audience-manager",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "demdex.net"
+      ],
+      "cookies": [
+        "demdex"
+      ],
+      "detail": "",
+      "url": "https://experienceleague.adobe.com/docs/audience-manager.html",
+      "description": "Adobe data management platform."
+    },
+    {
+      "name": "Adobe Experience Cloud ID Service",
+      "slug": "adobe-experience-cloud-id-service",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [],
+      "cookies": [
+        "AMCV_",
+        "AMCVS_"
+      ],
+      "detail": "",
+      "url": "https://experienceleague.adobe.com/docs/id-service/using/home.html",
+      "description": "Adobe visitor ID cookies shared by Adobe Analytics and Target."
+    },
+    {
+      "name": "Adobe Experience Platform Tags",
+      "slug": "adobe-experience-platform-tags",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "assets.adobedtm.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://experienceleague.adobe.com/docs/experience-platform/tags/home.html",
+      "description": "Adobe tag manager (Launch)."
+    },
+    {
+      "name": "Adobe Fonts",
+      "slug": "adobe-fonts",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "use.typekit.net",
+        "p.typekit.net"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://helpx.adobe.com/fonts/using/adobe-fonts-privacy.html",
+      "description": "Adobe Fonts (Typekit) web fonts."
+    },
+    {
+      "name": "AdRoll",
+      "slug": "adroll",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "adroll.com"
+      ],
+      "cookies": [
+        "__adroll",
+        "__ar_v4"
+      ],
+      "detail": "",
+      "url": "https://www.nextroll.com/privacy",
+      "description": "AdRoll retargeting pixel."
+    },
+    {
+      "name": "Adyen",
+      "slug": "adyen",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "adyen.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.adyen.com/",
+      "description": "Adyen checkout components."
+    },
+    {
+      "name": "Ahrefs Web Analytics",
+      "slug": "ahrefs-web-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "analytics.ahrefs.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.ahrefs.com/",
+      "description": "Ahrefs cookieless web analytics."
+    },
+    {
+      "name": "Akamai mPulse",
+      "slug": "akamai-mpulse",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "go-mpulse.net",
+        "akstat.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://techdocs.akamai.com/mpulse/docs",
+      "description": "Akamai real user monitoring beacon (boomerang)."
+    },
+    {
+      "name": "Amadeus iHotelier",
+      "slug": "amadeus-ihotelier",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "travelclick.com",
+        "ihotelier.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.amadeus-hospitality.com/",
+      "description": "Amadeus (TravelClick) iHotelier booking engine."
     },
     {
       "name": "Amazon Ads",
@@ -43,6 +242,35 @@
       "detail": ""
     },
     {
+      "name": "Appcues",
+      "slug": "appcues",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "fast.appcues.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.appcues.com/",
+      "description": "Appcues in-app onboarding flows."
+    },
+    {
+      "name": "AppDynamics Browser RUM",
+      "slug": "appdynamics-browser-rum",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "eum-appdynamics.com",
+        "cdn.appdynamics.com"
+      ],
+      "cookies": [
+        "ADRUM"
+      ],
+      "detail": "",
+      "url": "https://docs.appdynamics.com/",
+      "description": "Cisco AppDynamics end-user monitoring agent."
+    },
+    {
       "name": "AppsFlyer",
       "slug": "appsflyer",
       "group": "marketing",
@@ -57,6 +285,34 @@
       "detail": ""
     },
     {
+      "name": "Asksuite",
+      "slug": "asksuite",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "asksuite.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://asksuite.com/",
+      "description": "Asksuite hotel chatbot."
+    },
+    {
+      "name": "Attentive",
+      "slug": "attentive",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "attn.tv"
+      ],
+      "cookies": [
+        "__attentive_"
+      ],
+      "detail": "",
+      "url": "https://docs.attentivemobile.com/",
+      "description": "Attentive SMS signup tag."
+    },
+    {
       "name": "Awin",
       "slug": "awin",
       "group": "marketing",
@@ -68,6 +324,80 @@
         "awc"
       ],
       "detail": ""
+    },
+    {
+      "name": "Baidu Tongji",
+      "slug": "baidu-tongji",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "hm.baidu.com"
+      ],
+      "cookies": [
+        "Hm_lvt_",
+        "Hm_lpvt_"
+      ],
+      "detail": "",
+      "url": "https://tongji.baidu.com/",
+      "description": "Baidu web analytics."
+    },
+    {
+      "name": "Bokun",
+      "slug": "bokun",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "bokun.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.bokun.io/",
+      "description": "Tripadvisor Bokun experience booking widget."
+    },
+    {
+      "name": "Branch",
+      "slug": "branch",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "branch.io",
+        "app.link"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.branch.io/",
+      "description": "Branch deep linking and attribution."
+    },
+    {
+      "name": "Braze",
+      "slug": "braze",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "braze.com",
+        "appboycdn.com"
+      ],
+      "cookies": [
+        "ab.storage."
+      ],
+      "detail": "",
+      "url": "https://www.braze.com/docs/",
+      "description": "Braze customer engagement web SDK (localStorage keys)."
+    },
+    {
+      "name": "Brevo",
+      "slug": "brevo",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "sibautomation.com"
+      ],
+      "cookies": [
+        "sib_cuid"
+      ],
+      "detail": "",
+      "url": "https://help.brevo.com/",
+      "description": "Brevo (Sendinblue) tracker."
     },
     {
       "name": "Bugsnag",
@@ -94,6 +424,63 @@
       "detail": ""
     },
     {
+      "name": "Checkfront",
+      "slug": "checkfront",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "checkfront.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.checkfront.com/",
+      "description": "Checkfront booking widget."
+    },
+    {
+      "name": "CJ Affiliate",
+      "slug": "cj-affiliate",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "emjcd.com"
+      ],
+      "cookies": [
+        "cje"
+      ],
+      "detail": "",
+      "url": "https://developers.cj.com/",
+      "description": "CJ Affiliate site tag."
+    },
+    {
+      "name": "Clearbit Reveal",
+      "slug": "clearbit-reveal",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "clearbitscripts.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://clearbit.com/",
+      "description": "HubSpot Clearbit company reveal script."
+    },
+    {
+      "name": "Clicky",
+      "slug": "clicky",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "static.getclicky.com",
+        "in.getclicky.com"
+      ],
+      "cookies": [
+        "_jsuid"
+      ],
+      "detail": "",
+      "url": "https://clicky.com/help/",
+      "description": "Clicky web analytics."
+    },
+    {
       "name": "Cloudbeds",
       "slug": "cloudbeds",
       "group": "booking",
@@ -103,6 +490,32 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "Cloudflare Turnstile",
+      "slug": "cloudflare-turnstile",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "challenges.cloudflare.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developers.cloudflare.com/turnstile/",
+      "description": "Cloudflare Turnstile bot challenge."
+    },
+    {
+      "name": "Cloudflare Web Analytics",
+      "slug": "cloudflare-web-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cloudflareinsights.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developers.cloudflare.com/web-analytics/",
+      "description": "Cloudflare beacon-based web analytics."
     },
     {
       "name": "Contentsquare",
@@ -120,6 +533,68 @@
       "detail": ""
     },
     {
+      "name": "Convert Experiences",
+      "slug": "convert-experiences",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "convertexperiments.com"
+      ],
+      "cookies": [
+        "_conv_"
+      ],
+      "detail": "",
+      "url": "https://support.convert.com/",
+      "description": "Convert A/B testing."
+    },
+    {
+      "name": "Cookiebot",
+      "slug": "cookiebot",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "cookiebot.com"
+      ],
+      "cookies": [
+        "CookieConsent"
+      ],
+      "detail": "",
+      "url": "https://support.cookiebot.com/hc/en-us/articles/360023003294-Cookie-consent-expiration-in-Safari-12-1-and-newer",
+      "description": "Usercentrics Cookiebot consent banner.",
+      "retention": "CookieConsent: 12 months by default"
+    },
+    {
+      "name": "Crazy Egg",
+      "slug": "crazy-egg",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "script.crazyegg.com"
+      ],
+      "cookies": [
+        "_ce.s",
+        "cebs"
+      ],
+      "detail": "",
+      "url": "https://support.crazyegg.com/",
+      "description": "Crazy Egg heatmaps and recordings."
+    },
+    {
+      "name": "Crisp",
+      "slug": "crisp",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "crisp.chat"
+      ],
+      "cookies": [
+        "crisp-client/"
+      ],
+      "detail": "",
+      "url": "https://docs.crisp.chat/",
+      "description": "Crisp chat widget."
+    },
+    {
       "name": "Criteo",
       "slug": "criteo",
       "group": "marketing",
@@ -130,6 +605,34 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "Customer.io",
+      "slug": "customer-io",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "customer.io"
+      ],
+      "cookies": [
+        "_cio"
+      ],
+      "detail": "",
+      "url": "https://customer.io/docs/",
+      "description": "Customer.io messaging and tracking."
+    },
+    {
+      "name": "D-EDGE Booking Engine",
+      "slug": "d-edge-booking-engine",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "secure-hotel-booking.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.d-edge.com/",
+      "description": "D-EDGE hotel booking engine."
     },
     {
       "name": "Datadog Browser SDK",
@@ -143,7 +646,10 @@
         "_dd_s",
         "_dd_s_v2"
       ],
-      "detail": "Browser library or session key. Check intake separately."
+      "detail": "Browser library or session key. Check intake separately.",
+      "url": "https://docs.datadoghq.com/real_user_monitoring/reference/troubleshooting/?platform=browser",
+      "description": "Datadog browser instrumentation for monitoring and logging.",
+      "retention": "RUM v7 _dd_s_v2: 15 minutes after each interaction, up to 4 hours per session"
     },
     {
       "name": "Datadog Logs",
@@ -169,7 +675,9 @@
         "browser-intake-ddog-gov.com"
       ],
       "cookies": [],
-      "detail": "Datadog intake · /api/v2/rum"
+      "detail": "Datadog intake · /api/v2/rum",
+      "url": "https://docs.datadoghq.com/real_user_monitoring/reference/troubleshooting/?platform=browser",
+      "description": "Datadog measures browser performance and user interactions."
     },
     {
       "name": "Datadog Session Replay",
@@ -181,6 +689,35 @@
       "detail": "Datadog intake · /api/v2/replay"
     },
     {
+      "name": "Demandbase",
+      "slug": "demandbase",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "tag.demandbase.com",
+        "company-target.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.demandbase.com/",
+      "description": "Demandbase account-based marketing tag."
+    },
+    {
+      "name": "Didomi",
+      "slug": "didomi",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "sdk.privacy-center.org"
+      ],
+      "cookies": [
+        "didomi_token"
+      ],
+      "detail": "",
+      "url": "https://developers.didomi.io/",
+      "description": "Didomi consent management."
+    },
+    {
       "name": "Disqus",
       "slug": "disqus",
       "group": "embed",
@@ -190,6 +727,22 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "Drift",
+      "slug": "drift",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "js.driftt.com"
+      ],
+      "cookies": [
+        "driftt_aid",
+        "drift_aid"
+      ],
+      "detail": "",
+      "url": "https://devdocs.drift.com/",
+      "description": "Salesloft Drift chat widget."
     },
     {
       "name": "Dynatrace",
@@ -220,6 +773,32 @@
       "detail": "Any host · /intake/v2/rum/events or /intake/v3/rum/events"
     },
     {
+      "name": "Equativ",
+      "slug": "equativ",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "smartadserver.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.equativ.com/",
+      "description": "Equativ (Smart AdServer) ad platform."
+    },
+    {
+      "name": "FareHarbor",
+      "slug": "fareharbor",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "fareharbor.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.fareharbor.com/",
+      "description": "FareHarbor tour and activity booking."
+    },
+    {
       "name": "Fathom",
       "slug": "fathom",
       "group": "analytics",
@@ -229,6 +808,33 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "Font Awesome",
+      "slug": "font-awesome",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "kit.fontawesome.com",
+        "ka-f.fontawesome.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.fontawesome.com/",
+      "description": "Font Awesome kits and CDN."
+    },
+    {
+      "name": "Freshchat",
+      "slug": "freshchat",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "freshchat.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://crmsupport.freshworks.com/",
+      "description": "Freshworks chat widget."
     },
     {
       "name": "FullStory",
@@ -243,6 +849,20 @@
         "fs_uid"
       ],
       "detail": ""
+    },
+    {
+      "name": "GoatCounter",
+      "slug": "goatcounter",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "gc.zgo.at",
+        "goatcounter.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.goatcounter.com/help",
+      "description": "Cookieless web analytics."
     },
     {
       "name": "Google Ads",
@@ -274,7 +894,24 @@
         "_gid",
         "_gat"
       ],
-      "detail": "GA4 · also matches /gtag/js with a G- measurement ID."
+      "detail": "GA4 · also matches /gtag/js with a G- measurement ID.",
+      "url": "https://support.google.com/analytics/answer/11397207",
+      "description": "Google Analytics measures visits and traffic sources.",
+      "retention": "GA4 _ga and _ga_<container-id>: 2 years by default"
+    },
+    {
+      "name": "Google Fonts",
+      "slug": "google-fonts",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "fonts.googleapis.com",
+        "fonts.gstatic.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developers.google.com/fonts/faq/privacy",
+      "description": "Google-hosted web fonts (visitor IP sent to Google)."
     },
     {
       "name": "Google Maps",
@@ -300,6 +937,19 @@
       "detail": "GTM · tag loader. Inspect the tags it starts separately."
     },
     {
+      "name": "Gorgias Chat",
+      "slug": "gorgias-chat",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "gorgias.chat"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.gorgias.com/",
+      "description": "Gorgias e-commerce chat."
+    },
+    {
       "name": "Grafana Faro",
       "slug": "grafana-faro",
       "group": "review",
@@ -310,6 +960,32 @@
       ],
       "cookies": [],
       "detail": "Includes regional faro-collector-prod hosts on grafana.net."
+    },
+    {
+      "name": "Guesty",
+      "slug": "guesty",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "guesty.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.guesty.com/",
+      "description": "Guesty short-term rental booking."
+    },
+    {
+      "name": "hCaptcha",
+      "slug": "hcaptcha",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "hcaptcha.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.hcaptcha.com/",
+      "description": "hCaptcha bot challenge."
     },
     {
       "name": "Heap",
@@ -324,6 +1000,86 @@
         "_hp2_"
       ],
       "detail": ""
+    },
+    {
+      "name": "Help Scout Beacon",
+      "slug": "help-scout-beacon",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "beacon-v2.helpscout.net"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.helpscout.com/",
+      "description": "Help Scout Beacon widget."
+    },
+    {
+      "name": "Highlight.io",
+      "slug": "highlight-io",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "pub.highlight.io",
+        "pub.highlight.run"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.highlight.io/docs",
+      "description": "Highlight session replay and error monitoring."
+    },
+    {
+      "name": "HiJiffy",
+      "slug": "hijiffy",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "hijiffy.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.hijiffy.com/",
+      "description": "HiJiffy hotel guest messaging."
+    },
+    {
+      "name": "Honeycomb",
+      "slug": "honeycomb",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "api.honeycomb.io",
+        "api.eu1.honeycomb.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.honeycomb.io/send-data/javascript-browser/",
+      "description": "Honeycomb OpenTelemetry browser telemetry intake."
+    },
+    {
+      "name": "Hostaway",
+      "slug": "hostaway",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "hostaway.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.hostaway.com/",
+      "description": "Hostaway vacation rental booking."
+    },
+    {
+      "name": "HotelRunner",
+      "slug": "hotelrunner",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "hotelrunner.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.hotelrunner.com/",
+      "description": "HotelRunner booking engine."
     },
     {
       "name": "Hotjar",
@@ -355,6 +1111,92 @@
       "detail": ""
     },
     {
+      "name": "IBM Instana EUM",
+      "slug": "ibm-instana-eum",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "eum.instana.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.ibm.com/docs/en/instana-observability",
+      "description": "Instana website end-user monitoring."
+    },
+    {
+      "name": "ID5",
+      "slug": "id5",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "id5-sync.com"
+      ],
+      "cookies": [
+        "id5id"
+      ],
+      "detail": "",
+      "url": "https://wiki.id5.io/",
+      "description": "ID5 shared advertising identifier."
+    },
+    {
+      "name": "Impact",
+      "slug": "impact",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "impactradius-event.com"
+      ],
+      "cookies": [
+        "IR_gbd",
+        "IR_PI"
+      ],
+      "detail": "",
+      "url": "https://help.impact.com/",
+      "description": "impact.com partnership tracking."
+    },
+    {
+      "name": "Index Exchange",
+      "slug": "index-exchange",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "casalemedia.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.indexexchange.com/",
+      "description": "Index Exchange ad exchange."
+    },
+    {
+      "name": "Inspectlet",
+      "slug": "inspectlet",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "cdn.inspectlet.com",
+        "hn.inspectlet.com"
+      ],
+      "cookies": [
+        "__insp_"
+      ],
+      "detail": "",
+      "url": "https://docs.inspectlet.com/",
+      "description": "Inspectlet session recording."
+    },
+    {
+      "name": "Instagram Embed",
+      "slug": "instagram-embed",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "instagram.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developers.facebook.com/docs/instagram-platform/embed",
+      "description": "Instagram post embeds."
+    },
+    {
       "name": "Intercom",
       "slug": "intercom",
       "group": "review",
@@ -372,6 +1214,69 @@
       "detail": ""
     },
     {
+      "name": "Iterable",
+      "slug": "iterable",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "js.iterable.com",
+        "api.iterable.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.iterable.com/",
+      "description": "Iterable cross-channel messaging."
+    },
+    {
+      "name": "iubenda",
+      "slug": "iubenda",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "cdn.iubenda.com"
+      ],
+      "cookies": [
+        "_iub_cs-"
+      ],
+      "detail": "",
+      "url": "https://www.iubenda.com/en/help",
+      "description": "iubenda privacy and cookie solution."
+    },
+    {
+      "name": "Kameleoon",
+      "slug": "kameleoon",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "kameleoon.eu",
+        "kameleoon.io"
+      ],
+      "cookies": [
+        "kameleoonVisitorCode"
+      ],
+      "detail": "",
+      "url": "https://developers.kameleoon.com/",
+      "description": "Kameleoon experimentation and personalization."
+    },
+    {
+      "name": "Kissmetrics",
+      "slug": "kissmetrics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "i.kissmetrics.io",
+        "scripts.kissmetrics.io"
+      ],
+      "cookies": [
+        "km_ai",
+        "km_vs",
+        "km_lv"
+      ],
+      "detail": "",
+      "url": "https://support.kissmetrics.io/",
+      "description": "Kissmetrics product analytics."
+    },
+    {
       "name": "Klaviyo",
       "slug": "klaviyo",
       "group": "marketing",
@@ -386,6 +1291,49 @@
       "detail": ""
     },
     {
+      "name": "Koddi",
+      "slug": "koddi",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "koddi.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://koddi.com/",
+      "description": "Koddi travel metasearch advertising."
+    },
+    {
+      "name": "LaunchDarkly",
+      "slug": "launchdarkly",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "clientstream.launchdarkly.com",
+        "events.launchdarkly.com",
+        "app.launchdarkly.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.launchdarkly.com/",
+      "description": "LaunchDarkly feature flag client SDK."
+    },
+    {
+      "name": "Leadfeeder",
+      "slug": "leadfeeder",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "sc.lfeeder.com"
+      ],
+      "cookies": [
+        "_lfa"
+      ],
+      "detail": "",
+      "url": "https://www.leadfeeder.com/",
+      "description": "Dealfront Leadfeeder visitor identification."
+    },
+    {
       "name": "LinkedIn Insight",
       "slug": "linkedin-insight",
       "group": "marketing",
@@ -398,6 +1346,62 @@
         "li_fat_id"
       ],
       "detail": ""
+    },
+    {
+      "name": "Little Hotelier",
+      "slug": "little-hotelier",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "littlehotelier.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.littlehotelier.com/",
+      "description": "SiteMinder Little Hotelier booking engine."
+    },
+    {
+      "name": "LiveChat",
+      "slug": "livechat",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "livechatinc.com"
+      ],
+      "cookies": [
+        "__lc_"
+      ],
+      "detail": "",
+      "url": "https://www.livechat.com/help/",
+      "description": "LiveChat widget."
+    },
+    {
+      "name": "LiveRamp ATS",
+      "slug": "liveramp-ats",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "rlcdn.com"
+      ],
+      "cookies": [
+        "_lr_env"
+      ],
+      "detail": "",
+      "url": "https://docs.liveramp.com/",
+      "description": "LiveRamp Authenticated Traffic Solution identity envelope."
+    },
+    {
+      "name": "Lodgify",
+      "slug": "lodgify",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "lodgify.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.lodgify.com/",
+      "description": "Lodgify vacation rental booking."
     },
     {
       "name": "LogRocket",
@@ -415,6 +1419,108 @@
       "detail": ""
     },
     {
+      "name": "Loom",
+      "slug": "loom",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "loom.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.loom.com/",
+      "description": "Loom video embeds."
+    },
+    {
+      "name": "Lotame",
+      "slug": "lotame",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "crwdcntrl.net"
+      ],
+      "cookies": [
+        "_cc_id"
+      ],
+      "detail": "",
+      "url": "https://www.lotame.com/",
+      "description": "Lotame data platform."
+    },
+    {
+      "name": "Lucky Orange",
+      "slug": "lucky-orange",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "luckyorange.com",
+        "luckyorange.net"
+      ],
+      "cookies": [
+        "_lo_uid",
+        "_lo_v"
+      ],
+      "detail": "",
+      "url": "https://help.luckyorange.com/",
+      "description": "Lucky Orange recordings and heatmaps."
+    },
+    {
+      "name": "Magnite",
+      "slug": "magnite",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "rubiconproject.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.magnite.com/",
+      "description": "Magnite (Rubicon Project) supply-side platform."
+    },
+    {
+      "name": "Mailchimp",
+      "slug": "mailchimp",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "chimpstatic.com",
+        "list-manage.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://mailchimp.com/help/",
+      "description": "Mailchimp signup forms and site tracking."
+    },
+    {
+      "name": "Mapbox",
+      "slug": "mapbox",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "api.mapbox.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.mapbox.com/",
+      "description": "Mapbox map tiles and APIs."
+    },
+    {
+      "name": "Marketo",
+      "slug": "marketo",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "munchkin.marketo.net",
+        "mktoresp.com"
+      ],
+      "cookies": [
+        "_mkto_trk"
+      ],
+      "detail": "",
+      "url": "https://experienceleague.adobe.com/en/docs/marketo-developer/marketo/javascriptapi/leadtracking/lead-tracking",
+      "description": "Adobe Marketo Munchkin tracking.",
+      "retention": "_mkto_trk: 730 days by default"
+    },
+    {
       "name": "Matomo Cloud",
       "slug": "matomo-cloud",
       "group": "analytics",
@@ -429,6 +1535,22 @@
       "detail": ""
     },
     {
+      "name": "Medallia Digital",
+      "slug": "medallia-digital",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "nebula-cdn.kampyle.com",
+        "resources.digital-cloud.medallia.com"
+      ],
+      "cookies": [
+        "kampyle"
+      ],
+      "detail": "",
+      "url": "https://www.medallia.com/",
+      "description": "Medallia (Kampyle) digital feedback."
+    },
+    {
       "name": "Meta Pixel",
       "slug": "meta-pixel",
       "group": "marketing",
@@ -441,7 +1563,10 @@
         "_fbp",
         "_fbc"
       ],
-      "detail": "Facebook /tr, fbevents.js or signals requests."
+      "detail": "Facebook /tr, fbevents.js or signals requests.",
+      "url": "https://www.meta.com/en-gb/help/quest/681948573016913/",
+      "description": "Meta Pixel measures advertising conversions and helps build audiences.",
+      "retention": "_fbp: 90 days"
     },
     {
       "name": "Mews Booking Engine",
@@ -470,6 +1595,24 @@
       "detail": ""
     },
     {
+      "name": "Microsoft Application Insights",
+      "slug": "microsoft-application-insights",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "js.monitor.azure.com",
+        "dc.services.visualstudio.com",
+        "applicationinsights.azure.com"
+      ],
+      "cookies": [
+        "ai_user",
+        "ai_session"
+      ],
+      "detail": "",
+      "url": "https://learn.microsoft.com/en-us/azure/azure-monitor/app/usage",
+      "description": "Azure Monitor browser SDK telemetry."
+    },
+    {
       "name": "Microsoft Clarity",
       "slug": "microsoft-clarity",
       "group": "replay",
@@ -481,7 +1624,10 @@
         "_clck",
         "_clsk"
       ],
-      "detail": ""
+      "detail": "",
+      "url": "https://github.com/microsoft/clarity/blob/master/packages/clarity-js/types/data.d.ts",
+      "description": "Microsoft Clarity records sessions and creates interaction heatmaps.",
+      "retention": "_clck: 365 days. _clsk: 1 day"
     },
     {
       "name": "Mixpanel",
@@ -510,6 +1656,34 @@
       "detail": ""
     },
     {
+      "name": "mParticle",
+      "slug": "mparticle",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "mparticle.com"
+      ],
+      "cookies": [
+        "mprtcl-v4"
+      ],
+      "detail": "",
+      "url": "https://docs.mparticle.com/",
+      "description": "mParticle customer data platform web SDK."
+    },
+    {
+      "name": "Naver Analytics",
+      "slug": "naver-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "wcs.naver.net"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://analytics.naver.com/",
+      "description": "Naver web analytics."
+    },
+    {
       "name": "New Relic Browser",
       "slug": "new-relic-browser",
       "group": "review",
@@ -520,6 +1694,187 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "Olark",
+      "slug": "olark",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "static.olark.com"
+      ],
+      "cookies": [
+        "hblid",
+        "olfsk"
+      ],
+      "detail": "",
+      "url": "https://www.olark.com/help/",
+      "description": "Olark chat widget."
+    },
+    {
+      "name": "Omnisend",
+      "slug": "omnisend",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "omnisnippet1.com",
+        "omnisrc.com"
+      ],
+      "cookies": [
+        "soundestID",
+        "omnisendSessionID"
+      ],
+      "detail": "",
+      "url": "https://support.omnisend.com/",
+      "description": "Omnisend e-commerce tracking."
+    },
+    {
+      "name": "OneTrust",
+      "slug": "onetrust",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "cdn.cookielaw.org",
+        "geolocation.onetrust.com"
+      ],
+      "cookies": [
+        "OptanonConsent",
+        "OptanonAlertBoxClosed"
+      ],
+      "detail": "",
+      "url": "https://my.onetrust.com/s/article/UUID-2dc719a8-4be5-8d16-1dc8-c7b4147b88e0?language=en_US",
+      "description": "OneTrust consent banner.",
+      "retention": "OptanonConsent and OptanonAlertBoxClosed: 1 year by default after interaction"
+    },
+    {
+      "name": "OpenReplay Cloud",
+      "slug": "openreplay-cloud",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "api.openreplay.com",
+        "static.openreplay.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.openreplay.com/",
+      "description": "OpenReplay hosted session replay."
+    },
+    {
+      "name": "OpenTable",
+      "slug": "opentable",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "opentable.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.opentable.com/restaurant-solutions/",
+      "description": "OpenTable reservation widget."
+    },
+    {
+      "name": "OpenX",
+      "slug": "openx",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "openx.net"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.openx.com/",
+      "description": "OpenX ad exchange."
+    },
+    {
+      "name": "Optimizely",
+      "slug": "optimizely",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cdn.optimizely.com",
+        "logx.optimizely.com"
+      ],
+      "cookies": [
+        "optimizelyEndUserId"
+      ],
+      "detail": "",
+      "url": "https://docs.optimizely.com/performance-edge/docs/lZcN-cookies-and-localstorage-in-snippets",
+      "description": "Optimizely web experimentation.",
+      "retention": "optimizelyEndUserId: 6 months from the last page visit by default"
+    },
+    {
+      "name": "Oracle Eloqua",
+      "slug": "oracle-eloqua",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "eloqua.com",
+        "en25.com"
+      ],
+      "cookies": [
+        "ELOQUA"
+      ],
+      "detail": "",
+      "url": "https://docs.oracle.com/en/cloud/saas/marketing/eloqua-user/",
+      "description": "Eloqua visitor tracking."
+    },
+    {
+      "name": "Outbrain",
+      "slug": "outbrain",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "outbrain.com"
+      ],
+      "cookies": [
+        "obuid"
+      ],
+      "detail": "",
+      "url": "https://www.outbrain.com/help/advertisers/",
+      "description": "Outbrain native ads and pixel."
+    },
+    {
+      "name": "Partnerize",
+      "slug": "partnerize",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "prf.hn"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://partnerize.com/",
+      "description": "Partnerize affiliate tracking."
+    },
+    {
+      "name": "Pendo",
+      "slug": "pendo",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "pendo.io"
+      ],
+      "cookies": [
+        "_pendo_"
+      ],
+      "detail": "",
+      "url": "https://support.pendo.io/",
+      "description": "Pendo product analytics and in-app guides."
+    },
+    {
+      "name": "Pingdom RUM",
+      "slug": "pingdom-rum",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "rum-static.pingdom.net",
+        "rum-collector-2.pingdom.net"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://documentation.solarwinds.com/en/success_center/pingdom/",
+      "description": "SolarWinds Pingdom real user monitoring."
     },
     {
       "name": "Pinterest Tag",
@@ -534,6 +1889,34 @@
         "_pin_unauth"
       ],
       "detail": "Only /ct/ on s.pinimg.com."
+    },
+    {
+      "name": "Pirsch",
+      "slug": "pirsch",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "api.pirsch.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.pirsch.io/",
+      "description": "Cookieless web analytics."
+    },
+    {
+      "name": "Piwik PRO",
+      "slug": "piwik-pro",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "piwik.pro"
+      ],
+      "cookies": [
+        "ppms_privacy_"
+      ],
+      "detail": "",
+      "url": "https://help.piwik.pro/",
+      "description": "Piwik PRO analytics and consent manager."
     },
     {
       "name": "Plausible",
@@ -558,7 +1941,10 @@
       "cookies": [
         "ph_"
       ],
-      "detail": ""
+      "detail": "",
+      "url": "https://posthog.com/docs/libraries/js/1.x.x",
+      "description": "PostHog tracks product usage and events.",
+      "retention": "JavaScript SDK 1.x cookies: 365 days by default"
     },
     {
       "name": "PostHog Session Replay",
@@ -568,6 +1954,149 @@
       "domains": [],
       "cookies": [],
       "detail": "PostHog hosts · /s/"
+    },
+    {
+      "name": "Postscript",
+      "slug": "postscript",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "sdk.postscript.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.postscript.io/",
+      "description": "Postscript SMS signup tag."
+    },
+    {
+      "name": "Profitroom",
+      "slug": "profitroom",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "profitroom.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.profitroom.com/",
+      "description": "Profitroom hotel booking engine."
+    },
+    {
+      "name": "PubMatic",
+      "slug": "pubmatic",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "pubmatic.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.pubmatic.com/",
+      "description": "PubMatic supply-side platform."
+    },
+    {
+      "name": "Qualtrics Site Intercept",
+      "slug": "qualtrics-site-intercept",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "siteintercept.qualtrics.com"
+      ],
+      "cookies": [
+        "QSI_"
+      ],
+      "detail": "",
+      "url": "https://www.qualtrics.com/support/website-app-feedback/",
+      "description": "Qualtrics website feedback intercepts."
+    },
+    {
+      "name": "Quantcast",
+      "slug": "quantcast",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "quantserve.com",
+        "quantcount.com"
+      ],
+      "cookies": [
+        "__qca"
+      ],
+      "detail": "",
+      "url": "https://legal.quantcast.com/",
+      "description": "Quantcast measurement and advertising tag."
+    },
+    {
+      "name": "Quantum Metric",
+      "slug": "quantum-metric",
+      "group": "replay",
+      "purpose": "replay",
+      "domains": [
+        "cdn.quantummetric.com",
+        "ingest.quantummetric.com"
+      ],
+      "cookies": [
+        "QuantumMetricSessionID",
+        "QuantumMetricUserID"
+      ],
+      "detail": "",
+      "url": "https://www.quantummetric.com/",
+      "description": "Quantum Metric digital analytics with session replay."
+    },
+    {
+      "name": "Quicktext",
+      "slug": "quicktext",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "quicktext.im"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.quicktext.im/",
+      "description": "Quicktext (Velma) hotel chatbot."
+    },
+    {
+      "name": "Quora Pixel",
+      "slug": "quora-pixel",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "a.quora.com",
+        "q.quora.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://quoraadsupport.zendesk.com/",
+      "description": "Quora Ads conversion pixel."
+    },
+    {
+      "name": "Rakuten Advertising",
+      "slug": "rakuten-advertising",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "linksynergy.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://rakutenadvertising.com/",
+      "description": "Rakuten affiliate tracking."
+    },
+    {
+      "name": "Raygun",
+      "slug": "raygun",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "api.raygun.io",
+        "cdn.raygun.io"
+      ],
+      "cookies": [
+        "raygun4js-userid"
+      ],
+      "detail": "",
+      "url": "https://raygun.com/documentation/",
+      "description": "Raygun crash reporting and real user monitoring."
     },
     {
       "name": "Reddit Pixel",
@@ -582,6 +2111,72 @@
       "detail": "Only /ads/pixel.js on www.redditstatic.com."
     },
     {
+      "name": "Request Metrics",
+      "slug": "request-metrics",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "cdn.requestmetrics.com",
+        "in.requestmetrics.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://requestmetrics.com/docs/",
+      "description": "Request Metrics web performance and error monitoring."
+    },
+    {
+      "name": "Resy",
+      "slug": "resy",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "resy.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://resy.com/",
+      "description": "Resy reservation widget."
+    },
+    {
+      "name": "ReviewPro",
+      "slug": "reviewpro",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "reviewpro.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.reviewpro.com/",
+      "description": "Shiji ReviewPro guest feedback widgets."
+    },
+    {
+      "name": "Revinate",
+      "slug": "revinate",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "revinate.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.revinate.com/",
+      "description": "Revinate hotel guest marketing."
+    },
+    {
+      "name": "Rezdy",
+      "slug": "rezdy",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "rezdy.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.rezdy.com/",
+      "description": "Rezdy tour booking."
+    },
+    {
       "name": "Rollbar",
       "slug": "rollbar",
       "group": "review",
@@ -592,6 +2187,53 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "RudderStack",
+      "slug": "rudderstack",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cdn.rudderlabs.com"
+      ],
+      "cookies": [
+        "rl_anonymous_id",
+        "rl_user_id"
+      ],
+      "detail": "",
+      "url": "https://www.rudderstack.com/docs/",
+      "description": "RudderStack customer data pipeline SDK."
+    },
+    {
+      "name": "Salesforce Account Engagement",
+      "slug": "salesforce-account-engagement",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "pardot.com"
+      ],
+      "cookies": [
+        "pi_opt_in"
+      ],
+      "detail": "",
+      "url": "https://help.salesforce.com/",
+      "description": "Pardot tracking code."
+    },
+    {
+      "name": "Salesforce Personalization",
+      "slug": "salesforce-personalization",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "evergage.com",
+        "evgnet.com"
+      ],
+      "cookies": [
+        "_evga_"
+      ],
+      "detail": "",
+      "url": "https://help.salesforce.com/",
+      "description": "Salesforce Interaction Studio (Evergage) beacon."
     },
     {
       "name": "Segment",
@@ -608,6 +2250,21 @@
       "detail": ""
     },
     {
+      "name": "Sematext Experience",
+      "slug": "sematext-experience",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "rum-receiver.sematext.com",
+        "rum-receiver.eu.sematext.com",
+        "cdn.sematext.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://sematext.com/docs/experience/",
+      "description": "Sematext real user monitoring."
+    },
+    {
       "name": "Sentry",
       "slug": "sentry",
       "group": "review",
@@ -621,6 +2278,60 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "SevenRooms",
+      "slug": "sevenrooms",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "sevenrooms.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://sevenrooms.com/",
+      "description": "SevenRooms reservation widget."
+    },
+    {
+      "name": "ShareASale",
+      "slug": "shareasale",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "shareasale.com",
+        "shareasale-analytics.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.shareasale.com/",
+      "description": "ShareASale affiliate tracking."
+    },
+    {
+      "name": "Simple Analytics",
+      "slug": "simple-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "simpleanalyticscdn.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.simpleanalytics.com/",
+      "description": "Cookieless web analytics."
+    },
+    {
+      "name": "Site24x7 RUM",
+      "slug": "site24x7-rum",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "site24x7rum.com",
+        "site24x7rum.eu"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.site24x7.com/help/rum/",
+      "description": "Zoho Site24x7 real user monitoring."
     },
     {
       "name": "SiteMinder",
@@ -673,6 +2384,53 @@
       "detail": ""
     },
     {
+      "name": "SoundCloud",
+      "slug": "soundcloud",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "w.soundcloud.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developers.soundcloud.com/docs/",
+      "description": "SoundCloud widget."
+    },
+    {
+      "name": "SpeedCurve LUX",
+      "slug": "speedcurve-lux",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "cdn.speedcurve.com",
+        "lux.speedcurve.com"
+      ],
+      "cookies": [
+        "lux_uid"
+      ],
+      "detail": "",
+      "url": "https://support.speedcurve.com/docs/rum-js-api",
+      "description": "SpeedCurve real user monitoring (LUX)."
+    },
+    {
+      "name": "Splunk RUM",
+      "slug": "splunk-rum",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "cdn.signalfx.com",
+        "rum-ingest.us0.signalfx.com",
+        "rum-ingest.us1.signalfx.com",
+        "rum-ingest.eu0.signalfx.com"
+      ],
+      "cookies": [
+        "_splunk_rum_sid"
+      ],
+      "detail": "",
+      "url": "https://help.splunk.com/en/splunk-observability-cloud/manage-data/instrument-front-end-applications/instrument-mobile-and-web-applications-for-splunk-real-user-monitoring-rum/instrument-browser-applications-for-splunk-rum/rum-browser-data-model",
+      "description": "Splunk Observability browser RUM."
+    },
+    {
       "name": "Spotify",
       "slug": "spotify",
       "group": "embed",
@@ -682,6 +2440,63 @@
       ],
       "cookies": [],
       "detail": "Audio embeds under /embed/ only."
+    },
+    {
+      "name": "Spotify Ad Analytics",
+      "slug": "spotify-ad-analytics",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "pdst.fm",
+        "pixel.byspotify.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://ads.spotify.com/",
+      "description": "Spotify Ad Analytics (Podsights) pixel."
+    },
+    {
+      "name": "Sprig",
+      "slug": "sprig",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cdn.sprig.com",
+        "api.sprig.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.sprig.com/",
+      "description": "Sprig in-product surveys."
+    },
+    {
+      "name": "StackAdapt",
+      "slug": "stackadapt",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "stackadapt.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.stackadapt.com/",
+      "description": "StackAdapt programmatic pixel."
+    },
+    {
+      "name": "Stripe",
+      "slug": "stripe",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "js.stripe.com",
+        "m.stripe.network"
+      ],
+      "cookies": [
+        "__stripe_"
+      ],
+      "detail": "",
+      "url": "https://stripe.com/legal/privacy-center",
+      "description": "Stripe.js payments and fraud signals."
     },
     {
       "name": "SynXis Booking Engine",
@@ -709,6 +2524,51 @@
       "detail": ""
     },
     {
+      "name": "Tawk.to",
+      "slug": "tawk-to",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "tawk.to"
+      ],
+      "cookies": [
+        "__tawkuuid",
+        "TawkConnectionTime"
+      ],
+      "detail": "",
+      "url": "https://help.tawk.to/",
+      "description": "tawk.to chat widget."
+    },
+    {
+      "name": "Teads",
+      "slug": "teads",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "teads.tv"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.teads.com/",
+      "description": "Teads video advertising."
+    },
+    {
+      "name": "Tealium iQ",
+      "slug": "tealium-iq",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "tags.tiqcdn.com",
+        "collect.tealiumiq.com"
+      ],
+      "cookies": [
+        "utag_main"
+      ],
+      "detail": "",
+      "url": "https://docs.tealium.com/",
+      "description": "Tealium tag management and collect."
+    },
+    {
       "name": "The Trade Desk",
       "slug": "the-trade-desk",
       "group": "marketing",
@@ -719,6 +2579,34 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "TheFork",
+      "slug": "thefork",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "thefork.com",
+        "lafourchette.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.theforkmanager.com/",
+      "description": "TheFork restaurant booking widget."
+    },
+    {
+      "name": "Tidio",
+      "slug": "tidio",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "tidio.co",
+        "tidiochat.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.tidio.com/",
+      "description": "Tidio chat widget."
     },
     {
       "name": "TikTok Pixel",
@@ -733,6 +2621,131 @@
         "_tt_enable_cookie"
       ],
       "detail": ""
+    },
+    {
+      "name": "Top.Mail.Ru",
+      "slug": "top-mail-ru",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "top-fwz1.mail.ru"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://top.mail.ru/",
+      "description": "VK Top.Mail.Ru counter."
+    },
+    {
+      "name": "TrackJS",
+      "slug": "trackjs",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "capture.trackjs.com",
+        "usage.trackjs.com",
+        "cdn.trackjs.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://docs.trackjs.com/",
+      "description": "TrackJS browser error monitoring."
+    },
+    {
+      "name": "Tradedoubler",
+      "slug": "tradedoubler",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "tradedoubler.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.tradedoubler.com/",
+      "description": "Tradedoubler affiliate tracking."
+    },
+    {
+      "name": "Tripadvisor Widgets",
+      "slug": "tripadvisor-widgets",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "jscache.com",
+        "tripadvisor.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.tripadvisor.com/Widgets",
+      "description": "Tripadvisor review badges and widgets."
+    },
+    {
+      "name": "Triptease",
+      "slug": "triptease",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "triptease.io"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.triptease.com/",
+      "description": "Triptease hotel direct-booking and price-check tag."
+    },
+    {
+      "name": "TrustArc",
+      "slug": "trustarc",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "trustarc.com"
+      ],
+      "cookies": [
+        "notice_preferences",
+        "notice_gdpr_prefs"
+      ],
+      "detail": "",
+      "url": "https://trustarc.com/",
+      "description": "TrustArc consent manager."
+    },
+    {
+      "name": "Trustpilot",
+      "slug": "trustpilot",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "widget.trustpilot.com",
+        "invitejs.trustpilot.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.trustpilot.com/",
+      "description": "Trustpilot review widgets."
+    },
+    {
+      "name": "TrustYou",
+      "slug": "trustyou",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "trustyou.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.trustyou.com/",
+      "description": "TrustYou hotel review widgets."
+    },
+    {
+      "name": "Twitch",
+      "slug": "twitch",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "player.twitch.tv",
+        "embed.twitch.tv"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://dev.twitch.tv/docs/embed/",
+      "description": "Twitch player embeds."
     },
     {
       "name": "Typeform",
@@ -759,6 +2772,61 @@
       "detail": ""
     },
     {
+      "name": "Usercentrics",
+      "slug": "usercentrics",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "usercentrics.eu"
+      ],
+      "cookies": [
+        "uc_settings",
+        "uc_user_interaction"
+      ],
+      "detail": "",
+      "url": "https://docs.usercentrics.com/",
+      "description": "Usercentrics consent management (localStorage keys)."
+    },
+    {
+      "name": "UserWay",
+      "slug": "userway",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "userway.org"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://userway.org/",
+      "description": "UserWay accessibility widget."
+    },
+    {
+      "name": "Vercel Web Analytics",
+      "slug": "vercel-web-analytics",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "va.vercel-scripts.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://vercel.com/docs/analytics",
+      "description": "Vercel web analytics script."
+    },
+    {
+      "name": "Vidyard",
+      "slug": "vidyard",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "play.vidyard.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://knowledge.vidyard.com/",
+      "description": "Vidyard video embeds."
+    },
+    {
       "name": "Vimeo",
       "slug": "vimeo",
       "group": "embed",
@@ -768,6 +2836,78 @@
       ],
       "cookies": [],
       "detail": "Player embeds under /video/ only."
+    },
+    {
+      "name": "VWO",
+      "slug": "vwo",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "visualwebsiteoptimizer.com"
+      ],
+      "cookies": [
+        "_vwo_",
+        "_vis_opt_"
+      ],
+      "detail": "",
+      "url": "https://help.vwo.com/",
+      "description": "VWO A/B testing and insights."
+    },
+    {
+      "name": "WalkMe",
+      "slug": "walkme",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "cdn.walkme.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.walkme.com/",
+      "description": "WalkMe digital adoption platform."
+    },
+    {
+      "name": "WebRezPro",
+      "slug": "webrezpro",
+      "group": "booking",
+      "purpose": "review",
+      "domains": [
+        "webrez.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://webrezpro.com/",
+      "description": "WebRezPro property management booking engine."
+    },
+    {
+      "name": "Wistia",
+      "slug": "wistia",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "wistia.com",
+        "wistia.net"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://wistia.com/support",
+      "description": "Wistia video embeds."
+    },
+    {
+      "name": "Woopra",
+      "slug": "woopra",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "static.woopra.com",
+        "www.woopra.com"
+      ],
+      "cookies": [
+        "wooTracker"
+      ],
+      "detail": "",
+      "url": "https://docs.woopra.com/",
+      "description": "Woopra customer journey analytics."
     },
     {
       "name": "X Ads",
@@ -780,6 +2920,76 @@
       ],
       "cookies": [],
       "detail": ""
+    },
+    {
+      "name": "X Embeds",
+      "slug": "x-embeds",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "platform.twitter.com",
+        "syndication.twitter.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://developer.x.com/en/docs/x-for-websites",
+      "description": "X (Twitter) widgets and embedded posts."
+    },
+    {
+      "name": "Xandr",
+      "slug": "xandr",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "adnxs.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://learn.microsoft.com/xandr/",
+      "description": "Microsoft Xandr ad platform (AppNexus)."
+    },
+    {
+      "name": "Yahoo DSP",
+      "slug": "yahoo-dsp",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "sp.analytics.yahoo.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://help.yahooinc.com/dsp/",
+      "description": "Yahoo DSP dot tag."
+    },
+    {
+      "name": "Yandex Metrica",
+      "slug": "yandex-metrica",
+      "group": "analytics",
+      "purpose": "analytics",
+      "domains": [
+        "mc.yandex.ru",
+        "mc.yandex.com"
+      ],
+      "cookies": [
+        "_ym_"
+      ],
+      "detail": "",
+      "url": "https://yandex.com/support/metrica/en/general/cookie-usage",
+      "description": "Yandex web analytics and Webvisor.",
+      "retention": "_ym_uid: 1 year"
+    },
+    {
+      "name": "Yotpo",
+      "slug": "yotpo",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "yotpo.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://support.yotpo.com/",
+      "description": "Yotpo reviews and loyalty widgets."
     },
     {
       "name": "YouTube",
@@ -805,6 +3015,35 @@
         "__zlcmid"
       ],
       "detail": ""
+    },
+    {
+      "name": "Zoho SalesIQ",
+      "slug": "zoho-salesiq",
+      "group": "review",
+      "purpose": "review",
+      "domains": [
+        "salesiq.zoho.com",
+        "salesiq.zoho.eu",
+        "salesiq.zohopublic.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.zoho.com/salesiq/help/",
+      "description": "Zoho SalesIQ chat and visitor tracking."
+    },
+    {
+      "name": "ZoomInfo WebSights",
+      "slug": "zoominfo-websights",
+      "group": "marketing",
+      "purpose": "marketing",
+      "domains": [
+        "zi-scripts.com",
+        "ws.zoominfo.com"
+      ],
+      "cookies": [],
+      "detail": "",
+      "url": "https://www.zoominfo.com/",
+      "description": "ZoomInfo website visitor tracking."
     }
   ]
 }

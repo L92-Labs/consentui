@@ -1,6 +1,8 @@
+import { guides } from "./guides.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
-import { vendors } from "../dist/index.js";
-import { requestVendor, detectorGroups as groups } from "../public/signals.js";
+import { scanVendors as vendors } from "../public/signals.js";
+import * as catalog from "../public/catalog19.js";
+import { fromKey, requestVendor, detectorGroups as groups } from "../public/signals.js";
 const read = (file) => readFileSync(file, "utf8");
 const { version } = JSON.parse(read("package.json"));
 const paths = {
@@ -56,9 +58,10 @@ const entries = [...vendors]
     const { name, domains, purpose, cookies } = v;
     const group =
       Object.keys(groups).find((k) => groups[k].includes(name)) || purpose;
-    const url = new URL("https://" + (examples[name] || domains[0]));
+    const example=examples[name]||domains[0];
+    const url = example ? new URL("https://" + example) : null;
     if (
-      requestVendor(url) !== name ||
+      !url ? !cookies.some(k=>fromKey(k)?.name===name) : requestVendor(url) !== name ||
       requestVendor(new URL("https://" + url.hostname + ".invalid/")) === name
     )
       throw Error("Missing or ambiguous fixture for " + name);
@@ -71,6 +74,7 @@ const entries = [...vendors]
       domains,
       cookies,
       detail: paths[name] || "",
+      ...catalog.vendorInfo[name], ...catalog.legacyInfo?.[name],
     };
   });
 if (new Set(entries.map((e) => e.slug)).size !== entries.length)
@@ -88,7 +92,7 @@ const head = read("docs/product.html")
   <link rel="canonical" href="${base}" />
   <link rel="stylesheet" href="detectors.css" />
   <script src="detectors.js" defer></script>
-  <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "ItemList", name: "ConsentUI detection directory", numberOfItems: entries.length, itemListElement: entries.map(({ name, slug }, i) => ({ "@type": "ListItem", position: i + 1, name, url: base + "#" + slug })) }).replaceAll("<", "\\u003c")}</script>
+  <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "ItemList", name: "ConsentUI detection directory", numberOfItems: entries.length, itemListElement: entries.map(({ name, slug }, i) => ({ "@type": "ListItem", position: i + 1, name, url: new URL("trackers/"+slug+".html",base).href })) }).replaceAll("<", "\\u003c")}</script>
   <body>`,
   );
 const markup =
@@ -98,7 +102,7 @@ const markup =
         <small>Detection directory · v${version}</small>
         <h1>What can ConsentUI detect?</h1>
         <p>Explore ${entries.length} detection rules. One service can have several signals. A match tells you what to investigate, not whether a visitor was tracked.</p>
-        <a href="guide.html">Installation guide →</a> · <a href="https://github.com/L92-Labs/consentui/blob/main/SCANNING.md">Run a scan ↗</a>
+        <a href="checker.html">Check a site →</a> · <a href="cookies/">Cookie index →</a> · <a href="guide.html">Installation guide →</a> · <a href="https://github.com/L92-Labs/consentui/blob/main/SCANNING.md">Run a scan ↗</a>
       </div>
       <form hidden role="search">
         <label>Search the directory<input type="search" placeholder="Try GA4, _dd_s or posthog.com" autocomplete="off"></label>
@@ -121,7 +125,7 @@ ${entries
       cookies,
       detail,
     }) => `        <article id="${slug}" data-group="${group}">
-          <header><h2><a href="#${slug}">${esc(name)}</a></h2><span>${titles[group]}</span></header>
+          <header><h2><a href="trackers/${slug}.html">${esc(name)}</a></h2><span>${titles[group]}</span></header>
           ${detail ? `<p>${esc(detail)}</p>` : ""}
           ${domains.length ? `<div><b>Hosts</b> ${domains.map(esc).join(" · ")}</div>` : ""}
           ${cookies.length ? `<div><b>Storage names or prefixes</b> ${cookies.map(esc).join(" · ")}</div>` : ""}
@@ -149,3 +153,4 @@ for (const [file, value] of [
   } else writeFileSync(file, value);
 }
 console.log(entries.length, "detector fixtures and directory entries checked");
+guides(entries,process.argv.includes("--check"));

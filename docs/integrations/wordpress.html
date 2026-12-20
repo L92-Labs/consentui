@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install ConsentUI on WordPress · Consent banner integrations</title>
+<meta name="description" content="Install ConsentUI on WordPress. Use one plugin for the whole site, with the project set in Settings or managed in wp-config.php.">
+<link rel="canonical" href="https://l92-labs.github.io/consentui/integrations/wordpress.html">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../demo.css">
+<link rel="stylesheet" href="guides.css">
+<script src="../theme.js"></script>
+<script src="guides.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="../"><span class="mark" aria-hidden="true"></span> ConsentUI</a><a href="./">Integrations</a><button type="button" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button></header>
+<main id="main">
+<div class="intro"><small>Commerce &amp; CMS</small>
+<h1>Install ConsentUI on WordPress</h1><p>Use one plugin for the whole site, with the project set in Settings or managed in wp-config.php.</p></div>
+<div class="layout">
+ <aside><nav aria-label="All platforms"><a aria-current="page" href="wordpress.html">WordPress</a><a href="woocommerce.html">WooCommerce</a><a href="gtm.html">Google Tag Manager</a><a href="nextjs.html">Next.js</a><a href="nuxt.html">Nuxt</a><a href="shopify.html">Shopify</a><a href="webflow.html">Webflow</a><a href="magento.html">Magento</a><a href="prestashop.html">PrestaShop</a><a href="astro.html">Astro</a><a href="sveltekit.html">SvelteKit</a></nav></aside>
+ <article>
+ <h2>Before you install</h2>
+ <p>Publish a notice for the exact site origin in ConsentUI. Use the public project UUID only. Keep workspace keys private. Disable optional tags until visitors grant their purposes, including when the loader fails.</p>
+
+ <div class="resources"><a href="https://github.com/L92-Labs/consentui/blob/main/integrations/wordpress/consentui.php">consentui.php ↗</a></div>
+ <h2>Install on WordPress</h2>
+ <ol><li>Copy the linked plugin file into wp-content/plugins/consentui/consentui.php. Activate ConsentUI under Plugins.</li><li>In Settings → ConsentUI, save the public project UUID. To manage it in code instead, merge the two definitions below into wp-config.php before loading wp-settings.php. Keep only one PHP opening tag.</li><li>The constants override the saved setting. Make sure your theme calls wp_head(), then clear any page and CDN caches.</li></ol>
+ <p>Replace YOUR_PROJECT_UUID with your public ID. For self-hosting use your own HTTPS loader origin.</p><label hidden>Public project UUID <input autocomplete="off" spellcheck="false" maxlength="36" placeholder="Paste UUID to fill this example"><small aria-live="polite"></small></label>
+ <figure><figcaption><a href="https://github.com/L92-Labs/consentui/blob/main/examples/integrations19/wordpress/wp-config.inc.php">wp-config.inc.php ↗</a><button type="button" hidden>Copy code</button></figcaption><pre tabindex="0" aria-label="wp-config.inc.php"><code>&lt;?php
+// Merge these definitions into wp-config.php before WordPress initializes.
+define('CONSENTUI_PROJECT', 'YOUR_PROJECT_UUID');
+define('CONSENTUI_SRC', 'https://consentui-beta.loiu92.workers.dev/consent.js');</code></pre></figure>
+ <h2>Verify on staging</h2>
+ <p>Open a cached post while signed out. Check for one consent.js script and the right data-project value. Disable duplicate tag plugins.</p>
+ <p>Start with a clean browser profile. Check requests before choosing, after rejection and after acceptance. Reopen preferences, withdraw and reload. Confirm optional requests stop and your project receives the expected test receipts.</p>
+ <div class="resources"><a href="https://developer.wordpress.org/plugins/plugin-basics/">Platform documentation ↗</a> <a href="../detectors.html">Check tracker names →</a></div>
+ </article></div>
+</main>
+<footer><a href="./">All guides</a><a href="../">Playground</a><a href="../detectors.html">Detection directory</a><a href="https://consentui-beta.loiu92.workers.dev/">Dashboard ↗</a></footer>
+</body>
+</html>

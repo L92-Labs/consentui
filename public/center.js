@@ -1,4 +1,12 @@
-import { vendors } from "./index.js";
+// Keep the visitor path independent of the scanner and editor bundles.
+const vendors = [
+  ["Google Analytics","analytics",["_ga","_gid","_gat"]],
+  ["Google Tag Manager","review",[]],
+  ["PostHog","analytics",["ph_"]],
+  ["Meta Pixel","marketing",["_fbp","_fbc"]],
+  ["Microsoft Clarity","replay",["_clck","_clsk"]],
+  ["Plausible","analytics",[]],
+].map(([name,purpose,cookies])=>({name,purpose,cookies}));
 function node(tag, text) {
   const el = document.createElement(tag);
   el.textContent = text;
