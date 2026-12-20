@@ -1,0 +1,114 @@
+import { test, expect } from "@playwright/test";
+import { checker } from "../server/check-api.mjs";
+import { publicAddress, scanner } from "../server/check-node.mjs";
+import { target } from "../server/check-browser.mjs";
+const origin = "https://check.example.org";
+const post = (data, headers = {}) =>
+  new Request(origin + "/api/check", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", ...headers },
+    body: JSON.stringify(data),
+  });
+const valid = { url: "https://shop.example.org/", approved: true };
+test("scanner requires confirmed public targets, JSON and an allowed origin before reserving capacity", async () => {
+  let count = 0;
+  const adapter = {
+    reserve: () => {
+      count++;
+      return false;
+    },
+  };
+  for (const url of [
+    "http://local.test",
+    "https://localhost",
+    "https://host.internal",
+    "https://127.0.0.1",
+    "https://[::1]",
+    "https://website.test:8080",
+    "https://user@website.test",
+  ]) {
+    expect(() => target(url)).toThrow();
+    expect((await checker(post({ ...valid, url }), {}, adapter)).status).toBe(
+      400,
+    );
+  }
+  expect(
+    (await checker(post({ ...valid, approved: false }), {}, adapter)).status,
+  ).toBe(400);
+  expect(
+    (
+      await checker(
+        post(valid, { origin: "https://elsewhere.test" }),
+        {},
+        adapter,
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (await checker(post(valid, { "content-type": "text/plain" }), {}, adapter))
+      .status,
+  ).toBe(403);
+  expect(
+    (await checker(post({ ...valid, url: "a".repeat(8000) }), {}, adapter))
+      .status,
+  ).toBe(413);
+  expect(
+    (await checker(post(valid), { TURNSTILE_SECRET: "test" }, adapter)).status,
+  ).toBe(503);
+  expect(
+    (
+      await checker(
+        post(valid),
+        { TURNSTILE_SITE_KEY: "key", TURNSTILE_SECRET: "test" },
+        adapter,
+      )
+    ).status,
+  ).toBe(403);
+  expect(count).toBe(0);
+  expect((await checker(post(valid), {}, adapter)).status).toBe(429);
+  expect(count).toBe(1);
+});
+test("node checks public routing for each address family", () => {
+  for (const address of [
+    "127.0.0.1",
+    "10.0.0.1",
+    "169.254.169.254",
+    "100.64.0.1",
+    "192.168.0.5",
+    "::1",
+    "::ffff:127.0.0.1",
+    "fe80::1",
+    "fd00::1",
+    "2001:db8::1",
+  ])
+    expect(publicAddress(address), address).toBe(false);
+  for (const address of ["1.1.1.1", "2606:4700:4700::1111"])
+    expect(publicAddress(address)).toBe(true);
+});
+test("independent scanner serves the local checker with no cloud binding", async ({
+  request,
+}) => {
+  const srv = scanner({ CHECK_DAILY_LIMIT: "0" });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const base = "http://127.0.0.1:" + srv.address().port;
+  try {
+    expect(await (await request.get(base + "/health")).text()).toBe("ok");
+    expect(await (await request.get(base + "/api/check")).json()).toEqual({
+      siteKey: null,
+      dashboard: null,
+    });
+    const html = await (await request.get(base + "/checker.html")).text();
+    expect(html).toContain('id="scan-form"');
+    expect(html).not.toContain("consentui-beta.loiu92.workers.dev");
+    expect(
+      (
+        await request.post(base + "/api/check", {
+          headers: { origin: base },
+          data: valid,
+        })
+      ).status(),
+    ).toBe(429);
+  } finally {
+    srv.close();
+  }
+});

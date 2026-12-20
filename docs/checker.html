@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://consentui-beta.loiu92.workers.dev; frame-src 'self' https://consentui-beta.loiu92.workers.dev; form-action 'none'; base-uri 'none'"
   />
   <meta name="referrer" content="no-referrer" />
   <title>Free website consent checker and Consent Mode v2 debugger · ConsentUI</title>
@@ -17,7 +17,7 @@
   <script src="checker.js" defer></script>
   <meta
     name="description"
-    content="Check a ConsentUI scan, a HAR file or page source for trackers and debug Google Consent Mode v2 signals. Free, no account, and everything runs in your browser."
+    content="Scan a site you operate, or check a ConsentUI scan, a HAR file or page source for trackers and debug Google Consent Mode v2 signals. No account required. File analysis stays in your browser."
   />
   <link rel="canonical" href="https://l92-labs.github.io/consentui/checker.html" />
   <script type="application/ld+json">
@@ -63,16 +63,17 @@
     <main id="main" class="catalog checker">
       <div class="intro">
         <small>Free consent checker · no account</small>
-        <h1>Check consent evidence and debug Consent Mode v2</h1>
+        <h1>Check a site's consent banner and Consent Mode v2</h1>
         <p>
-          Review a ConsentUI scan, a HAR export or page source. See which
+          Scan a site you operate, or review a ConsentUI scan, a HAR export or
+          page source. See which
           catalog trackers appear, what Google consent state was sent, and what
           needs a closer look. A match tells you what to investigate. It does
           not prove that a visitor was tracked or that consent was legally
           required.
         </p>
         <p class="privacy" id="privacy">
-          <b>Stays in this tab.</b> Files are read by your browser only. Nothing
+          <b>Evidence stays in this tab.</b> Files and pasted text in step 2 are read by your browser only. Nothing
           is uploaded, saved or sent to anyone. Cookie values and query strings
           are discarded as they are read. Reload the page to clear everything.
         </p>
@@ -81,8 +82,85 @@
       <section class="step" aria-labelledby="scan-title">
         <h2 id="scan-title"><span aria-hidden="true">1</span> Scan a site you operate</h2>
         <p>
-          The scanner runs on your own machine with a local browser. Use it only
-          on sites you operate or have written approval to test.
+          We load the page in an isolated browser three times: reject,
+          accept then withdraw, and on a phone. You get the trackers, storage
+          and Google consent signals we saw for each choice.
+        </p>
+        <form id="scan-form" novalidate>
+          <label class="wide"
+            >Site URL
+            <input
+              id="scan-url"
+              type="url"
+              inputmode="url"
+              placeholder="https://www.example.com/"
+              autocomplete="url"
+              aria-describedby="scan-disclosure"
+              required
+          /></label>
+          <div class="disclosure wide" id="scan-disclosure">
+            <p>
+              <b>What is sent:</b> the site address without its query or fragment, to the scanner at
+              <code id="scan-api">this site</code>. The page is processed on that server and the result comes back to this tab. It is not saved to an
+              account.
+            </p>
+            <ul>
+              <li>Only HTTPS GET requests are replayed. Form posts, beacons and
+                other POST requests are skipped, so redirects, assets and later
+                events can be missed.</li>
+              <li>Only recognized consent banners are clicked (ConsentUI,
+                OneTrust, Didomi, Cookiebot, Complianz, Cookie Consent).</li>
+            </ul>
+          </div>
+          <label class="check wide"
+            ><input type="checkbox" id="scan-approved" required /> I operate
+            this site or have written approval to scan it</label
+          >
+          <div class="buttons">
+            <button type="submit" class="primary" id="scan-start">Scan site</button>
+            <button type="button" id="scan-cancel" hidden>Cancel</button>
+          </div>
+        </form>
+        <div class="challenge" id="scan-challenge" hidden>
+          <p>Confirm you are a person to start the scan.</p>
+        </div>
+        <p role="status" id="scan-status" class="note" aria-live="polite"></p>
+        <div id="scan-results" class="scan-results" hidden>
+          <h3 id="scan-results-title" tabindex="-1">Scan of <span id="scan-origin"></span></h3>
+          <dl class="summary" id="scan-summary"></dl>
+          <div class="panel">
+            <h3>Recommendations</h3>
+            <ul class="findings" id="scan-recs"></ul>
+          </div>
+          <div class="panel">
+            <h3>By scenario</h3>
+            <div class="scenarios" id="scan-scenarios"></div>
+          </div>
+          <div class="panel">
+            <h3>Screenshots</h3>
+            <div class="shots" id="scan-shots"></div>
+          </div>
+          <div class="panel">
+            <h3>Suggested notice entries</h3>
+            <div class="table" tabindex="0" role="region" aria-label="Suggested services">
+              <table>
+                <thead><tr><th scope="col">Service</th><th scope="col">Purpose</th><th scope="col">Storage names</th></tr></thead>
+                <tbody id="scan-suggestions"></tbody>
+              </table>
+            </div>
+            <div class="buttons handoff">
+              <button type="button" class="primary" id="scan-handoff">Create project in dashboard</button>
+            </div>
+            <p class="hint" id="scan-handoff-note"></p>
+          </div>
+        </div>
+      <details class="local" id="local">
+        <summary>Advanced: run the scanner on your own machine</summary>
+        <p>
+          Prefer not to use the hosted scan? Build a command for the open-source
+          scanner. It runs with a local browser, follows every request and
+          writes a scan file you can add below. Use it only on sites you operate
+          or have written approval to test.
         </p>
         <form id="command-form" novalidate>
           <label class="wide"
@@ -129,10 +207,11 @@
           <pre><code id="command"></code></pre>
           <button type="button" id="copy">Copy command</button>
         </div>
+      </details>
       </section>
 
       <section class="step" aria-labelledby="evidence-title">
-        <h2 id="evidence-title"><span aria-hidden="true">2</span> Add evidence</h2>
+        <h2 id="evidence-title"><span aria-hidden="true">2</span> Check evidence you already have</h2>
         <form id="evidence-form" novalidate>
           <label
             >ConsentUI scan JSON

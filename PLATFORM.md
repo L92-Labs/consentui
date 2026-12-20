@@ -256,7 +256,7 @@ On a saved site, use **Scan saved site for vendors and style** only with permiss
 
 ## Upgrading to 1.9
 
-Back up each database and keep a restorable copy. After 1.7 or 1.8, apply [agency19.sql](server/agency19.sql) to D1 before deploying the Worker. Node applies it on startup. Check `/api/health` for 1.9.0 and run a recovery drill. Keep these additive objects if rolling the Worker back. Use a private runner with a fresh baseline for each visual profile.
+Back up each database and keep a restorable copy. After 1.7 or 1.8, apply [agency19.sql](server/agency19.sql) to D1 before deploying the Worker. Node applies it on startup. For the 1.9.1 hosted checker, also apply [checker.sql](server/checker.sql) before enabling CHECK_LIMIT. See [scanner deployment](CHECKER.md) for the independent Docker service. The SDK and CLI remain at 1.9.0. Check `/api/health` for 1.9.1 and run a recovery drill. Keep these additive objects if rolling the Worker back. Use a private runner with a fresh baseline for each visual profile.
 
 ## Upgrading to 1.7
 

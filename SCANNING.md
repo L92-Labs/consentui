@@ -24,6 +24,8 @@ This mode performs the initial observation only. For an approved multipage inven
 
 Import the full JSON into the notice editor for the matching origin. Check the disclosure, privacy URL, colors and optional purposes. Tag Manager requires individual container review. Clarity requires both analytics and replay. An empty purpose list means no catalog-backed mapping was found. No changes are saved or published by this command. For sharing, use only the reviewed `clientReport` object. The full file can include sensitive paths or storage names.
 
+For the public checker beta and the standalone `Dockerfile.scanner` (Cloud Run, limits, replay constraints), see [CHECKER.md](CHECKER.md).
+
 ## Scan coverage
 
 The scanner starts at the supplied URL. Add up to four explicit paths from the same origin with repeated `--path` flags. Enable `--discover` to follow same-origin links encountered on scanned pages. Set `--max-pages` to bound coverage. The maximum is five pages per run. The scanner removes query strings and fragments from discovered links and blocks cross-origin redirects for top-level scan pages. Chromium can load page resources from third parties to observe vendor activity.

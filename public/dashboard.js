@@ -1032,6 +1032,8 @@ async function enter(token, fresh = false) {
     });
   else view("projects");
   if (generation !== workspaceGeneration) return;
+  await applyHandoff(generation);
+  if (generation !== workspaceGeneration) return;
   if (pageOnly)
     status("Signed in for this page only. Refresh will require sign-in.");
   if (role !== "owner") {
@@ -1616,6 +1618,58 @@ function reviewScan(origin, suggestions) {
       "Review purposes and explain each vendor in your own words. Check Tag Manager contents separately.",
     );
   });
+}
+
+// Hosted checker handoff: #scan=<encoded {origin, vendors:[names]}>. The
+// fragment is cleared at once; only an exact HTTPS origin and exact catalog
+// names survive. It waits (in memory only) for login or session restore.
+function readHandoff() {
+  if (!location.hash.startsWith("#scan=")) return null;
+  const raw = location.hash.slice(6);
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    if (raw.length > 16384) return null;
+    const data = JSON.parse(decodeURIComponent(raw));
+    if (
+      !data ||
+      typeof data.origin !== "string" ||
+      !Array.isArray(data.vendors) ||
+      data.vendors.length > 200
+    )
+      return null;
+    const url = new URL(data.origin);
+    if (url.protocol !== "https:" || url.origin !== data.origin) return null;
+    const names = [];
+    for (const name of data.vendors) {
+      const hit =
+        typeof name === "string" && vendors.find((v) => v.name === name);
+      if (hit && !names.includes(hit.name)) names.push(hit.name);
+    }
+    return { origin: url.origin, hostname: url.hostname, names };
+  } catch {
+    return null;
+  }
+}
+let handoff = readHandoff();
+async function applyHandoff(generation) {
+  const pending = handoff;
+  if (!pending || role === "viewer" || $("new").disabled) return;
+  handoff = null;
+  try {
+    if (!switchProject(undefined)) return;
+    await view("projects", true);
+    if (generation !== workspaceGeneration) return;
+    field("origin").value = pending.origin;
+    field("name").value = pending.hostname.slice(0, 80);
+    reviewScan(pending.origin, {
+      vendors: pending.names.map((name) => ({ name })),
+      cookies: [],
+    });
+    setDirty(true);
+    status("Check the suggestions before applying them. Nothing is published.");
+  } catch (error) {
+    status(error.message);
+  }
 }
 
 // Restore only a validated tab handle. The matching secret stays in an

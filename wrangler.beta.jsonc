@@ -25,6 +25,7 @@
   ],
   "triggers": { "crons": ["15 3 * * *", "27 */6 * * *"] },
   "ratelimits": [
+    { "name": "CHECK_LIMIT", "namespace_id": "8096", "simple": { "limit": 2, "period": 60 } },
     { "name": "CAPTURE_LIMIT", "namespace_id": "8095", "simple": { "limit": 6, "period": 60 } },
     { "name": "AUTH_LIMIT", "namespace_id": "8094", "simple": { "limit": 6, "period": 60 } },
     {

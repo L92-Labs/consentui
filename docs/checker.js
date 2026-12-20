@@ -1,6 +1,7 @@
 // ConsentUI consent checker. Everything runs in this tab: evidence is parsed,
 // reduced to catalog names and consent states, and the raw input is dropped.
-// Only the bundled directory (detectors.json, same origin) is ever fetched.
+// The evidence path only fetches the bundled directory (detectors.json). The
+// hosted scan below contacts the scanner API only when a scan is started.
 (() => {
   const $ = (id) => document.getElementById(id);
   const SIGNALS = [
@@ -628,4 +629,316 @@
   }
   $("sim").addEventListener("change", simulate);
   simulate();
+})();
+
+// Hosted scan. Nothing leaves this tab until the person starts a scan: then the
+// target URL (and a challenge token, if required) goes to the ConsentUI scanner
+// API, which loads the page in an isolated cloud browser and returns a summary.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const BETA = "https://consentui-beta.loiu92.workers.dev";
+  const api = location.hostname === "l92-labs.github.io" ? BETA : location.origin;
+  const SIGNALS = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"];
+  const SCENARIOS = {
+    initial: ["Before any choice", "Desktop, first load"],
+    reject: ["After reject", "Desktop, reject clicked"],
+    accept: ["After accept", "Desktop, accept clicked"],
+    withdraw: ["After withdrawal", "Desktop, reopened and rejected after accepting"],
+    mobile: ["Phone, first load", "390 × 844, before any choice"],
+  };
+  const PURPOSE = { analytics: "Analytics", marketing: "Marketing", replay: "Session replay", review: "Manual review", necessary: "Necessary" };
+  const ERRORS = {
+    url: "Enter a public HTTPS address without a port, user name or password.",
+    redirect: "The page redirected to another site or did not say where to go.",
+    page: "The address did not return an HTML page.",
+    budget: "The page needed more requests or data than one scan allows.",
+    timeout: "The scan took too long and was stopped.",
+  };
+  let config = null;
+  let scan = null;
+  let controller = null;
+
+  $("scan-api").textContent = new URL(api).host;
+
+  function el(tag, props, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === "class") node.className = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children.flat()) if (c != null && c !== false) node.append(c);
+    return node;
+  }
+  const list = (a) => (a.length ? a.join(", ") : "none");
+  const status = (text) => ($("scan-status").textContent = text);
+
+  function target(value) {
+    let u;
+    try {
+      u = new URL(value.trim());
+    } catch {
+      return null;
+    }
+    if (u.protocol !== "https:" || u.port || u.username || u.password || !u.hostname.includes(".")) return null;
+    u.search = "";
+    u.hash = "";
+    return u.href;
+  }
+  function trusted(value) {
+    try {
+      const u = new URL(value);
+      if (u.username || u.password) return null;
+      if (u.protocol === "https:" || (u.protocol === "http:" && ["127.0.0.1", "localhost"].includes(u.hostname)))
+        return u.href.replace(/[#?].*$/, "").replace(/\/+$/, "");
+    } catch {}
+    return null;
+  }
+
+  async function loadConfig(signal) {
+    if (config) return config;
+    const res = await fetch(api + "/api/check", { credentials: "omit", cache: "no-store", signal });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || typeof data !== "object") throw Error("The scanner is not available right now. Try again later or use the local scanner below.");
+    config = {
+      siteKey: typeof data.siteKey === "string" && data.siteKey ? data.siteKey : null,
+      dashboard: typeof data.dashboard === "string" ? trusted(data.dashboard) : null,
+    };
+    return config;
+  }
+
+  function challenge(signal) {
+    return new Promise((resolve, reject) => {
+      const box = $("scan-challenge");
+      const frame = el("iframe", {
+        src: api + "/api/check/challenge",
+        title: "Human check",
+        referrerpolicy: "no-referrer",
+      });
+      const done = () => {
+        removeEventListener("message", onMessage);
+        signal.removeEventListener("abort", onAbort);
+        frame.remove();
+        box.hidden = true;
+      };
+      const onMessage = (event) => {
+        if (event.source !== frame.contentWindow || event.origin !== api) return;
+        const d = event.data;
+        if (!d || d.type !== "consentui-token" || typeof d.token !== "string" || !d.token || d.token.length > 4096) return;
+        done();
+        resolve(d.token);
+      };
+      const onAbort = () => {
+        done();
+        reject(Object.assign(Error("Scan cancelled."), { name: "AbortError" }));
+      };
+      addEventListener("message", onMessage);
+      signal.addEventListener("abort", onAbort, { once: true });
+      box.append(frame);
+      box.hidden = false;
+      status("Waiting for the human check…");
+    });
+  }
+
+  function valid(data) {
+    return (
+      data &&
+      typeof data.origin === "string" &&
+      Array.isArray(data.results) &&
+      data.results.every((r) => r && typeof r.scenario === "string") &&
+      typeof data.suggestions === "object"
+    );
+  }
+  const strings = (a) => (Array.isArray(a) ? a.filter((v) => typeof v === "string").slice(0, 100) : []);
+
+  // ---------- recommendations ----------
+  function recommend(data) {
+    const out = [];
+    const add = (level, text) => out.push({ level, text });
+    const by = Object.fromEntries(data.results.map((r) => [r.scenario, r]));
+    const initial = by.initial;
+    const google = (r) => strings(r?.requests).some((n) => n.startsWith("Google"));
+    if (initial) {
+      const early = strings(initial.storage);
+      if (early.length) add("review", "Storage from " + list(early) + " was set before any choice. Block it until the visitor accepts, or confirm it is strictly necessary.");
+      const def = initial.google?.default || {};
+      if (google(initial) && !Object.keys(def).length)
+        add("review", "Google tags loaded without a Consent Mode default. Send gtag('consent', 'default', …) with every signal denied before any Google tag.");
+      const granted = SIGNALS.filter((k) => def[k] === "granted");
+      if (granted.length) add("review", "The Consent Mode default grants " + list(granted) + " before the visitor chooses.");
+      const missing = SIGNALS.filter((k) => !def[k]);
+      if (Object.keys(def).length && missing.length) add("review", "The Consent Mode default does not set " + list(missing) + ". Consent Mode v2 needs all four.");
+    }
+    const reject = by.reject;
+    if (reject && !reject.observed)
+      add("incomplete", "No recognized reject button was clicked. Check the banner by hand, and make Reject as easy to reach as Accept.");
+    else if (reject) {
+      const kept = strings(reject.storage);
+      if (kept.length) add("review", "After reject, storage from " + list(kept) + " was still present. Remove it or clear it when the visitor rejects.");
+      const upd = SIGNALS.filter((k) => reject.google?.update?.[k] === "granted");
+      if (upd.length) add("review", "After reject, Consent Mode updated " + list(upd) + " to granted.");
+      if (!kept.length && !upd.length) add("info", "No recognized storage or granted update was observed after rejection.");
+    }
+    const accept = by.accept;
+    if (accept && !accept.observed) add("incomplete", "No recognized accept button was clicked, so the accepted state was not checked.");
+    else if (accept && google(accept) && !Object.values(accept.google?.update || {}).includes("granted"))
+      add("review", "After accept, Google tags ran but no granted Consent Mode update was seen.");
+    const withdraw = by.withdraw;
+    if (withdraw && !withdraw.observed)
+      add("incomplete", "The notice could not be reopened and withdrawn with a recognized button. Visitors need a visible way to change their choice.");
+    else if (withdraw && strings(withdraw.storage).length)
+      add("review", "After withdrawal, storage from " + list(strings(withdraw.storage)) + " remained.");
+    if (withdraw?.observed && SIGNALS.some(k => withdraw.google?.update?.[k] === "granted"))
+      add("review", "Google consent still shows granted signals after withdrawal. Check the consent update.");
+    if (by.mobile && strings(by.mobile.storage).length)
+      add("review", "On a phone, storage from " + list(strings(by.mobile.storage)) + " was set before any choice.");
+    if (Number(data.skipped) > 0)
+      add("info", data.skipped + " request(s) were skipped: POST requests, beacons, other-origin data calls and failed assets are not replayed, so some trackers can be missed.");
+    if (!strings(data.suggestions?.vendors?.map?.((v) => v?.name)).length)
+      add("info", "No recognized services were seen. Server-side tagging, POST-only trackers and events after the scan are not visible.");
+    return out;
+  }
+
+  // ---------- render ----------
+  function value(v) {
+    return el("span", { class: v ? "v-" + v : "v-none" }, v || "not set");
+  }
+  function gcs(v) {
+    if (!/^G1[01-]{2}$/.test(v || "")) return "—";
+    const s = (c) => (c === "1" ? "granted" : c === "0" ? "denied" : "not set");
+    return "ad " + s(v[2]) + ", analytics " + s(v[3]);
+  }
+  function scenario(r) {
+    const [title, sub] = SCENARIOS[r.scenario] || [r.scenario, ""];
+    const card = el("article", { class: "scenario" + (r.observed ? "" : " incomplete"), "data-scenario": r.scenario });
+    card.append(
+      el("header", null, el("h4", null, title), el("span", { class: "pill" }, r.observed ? "Observed" : "Incomplete")),
+      el("p", { class: "hint" }, sub),
+    );
+    if (!r.observed) {
+      card.append(el("p", null, r.scenario === "withdraw" ? "No recognized button reopened and withdrew consent." : "No recognized consent button was found or clicked, so nothing was recorded."));
+      return card;
+    }
+    const google = r.google || {};
+    const rows = SIGNALS.map((k) => el("tr", null, el("th", { scope: "row" }, el("code", null, k)), el("td", null, value(google.default?.[k])), el("td", null, value(google.update?.[k]))));
+    const hits = Array.isArray(r.hits) ? r.hits.filter((h) => h && (h.gcs || h.gcd)) : [];
+    card.append(
+      el("dl", { class: "facts" },
+        el("div", null, el("dt", null, "Attempted requests"), el("dd", null, list(strings(r.requests)))),
+        el("div", null, el("dt", null, "Storage"), el("dd", null, list(strings(r.storage))))),
+      el("div", { class: "table" },
+        el("table", null,
+          el("thead", null, el("tr", null, el("th", { scope: "col" }, "Google"), el("th", { scope: "col" }, "Default"), el("th", { scope: "col" }, "Update"))),
+          el("tbody", null, rows))),
+      hits.length ? el("p", { class: "hint" }, "Google pings: " + hits.map((h) => (h.gcs ? "gcs=" + h.gcs + " (" + gcs(h.gcs) + ")" : "gcd=" + h.gcd)).join(" · ")) : null,
+    );
+    return card;
+  }
+  function render(data) {
+    scan = data;
+    $("scan-origin").textContent = data.origin;
+    const vendors = (Array.isArray(data.suggestions?.vendors) ? data.suggestions.vendors : []).filter((v) => v && typeof v.name === "string");
+    const cookies = (Array.isArray(data.suggestions?.cookies) ? data.suggestions.cookies : []).filter((c) => c && typeof c.name === "string");
+    const recs = recommend(data);
+    const incomplete = data.results.filter((r) => !r.observed).length;
+    const review = recs.filter((r) => r.level === "review").length;
+    $("scan-summary").replaceChildren(
+      ...[["Services", vendors.length], ["Review items", review], ["Incomplete", incomplete], ["Skipped requests", Number(data.skipped) || 0]].map(([k, v]) =>
+        el("div", null, el("dt", null, k), el("dd", null, String(v)))),
+    );
+    $("scan-recs").replaceChildren(
+      ...recs.map((r) => el("li", { class: r.level }, el("span", { class: "pill" }, r.level === "pass" ? "OK" : r.level === "incomplete" ? "Incomplete" : r.level === "review" ? "Review" : "Note"), r.text)),
+    );
+    $("scan-scenarios").replaceChildren(...data.results.map(scenario));
+    const shots = [];
+    for (const [key, label] of [["desktop", "Desktop, before any choice"], ["mobile", "Phone, before any choice"]]) {
+      const b64 = data.screenshots?.[key];
+      if (typeof b64 === "string" && b64.length < 4e6 && /^[A-Za-z0-9+/]+=*$/.test(b64))
+        shots.push(el("figure", { class: key }, el("img", { src: "data:image/jpeg;base64," + b64, alt: "Screenshot of " + data.origin + ": " + label.toLowerCase(), loading: "lazy" }), el("figcaption", null, label)));
+    }
+    $("scan-shots").replaceChildren(...(shots.length ? shots : [el("p", { class: "hint" }, "No screenshots were captured.")]));
+    $("scan-suggestions").replaceChildren(
+      ...(vendors.length
+        ? vendors.map((v) => el("tr", null, el("td", null, v.name), el("td", null, PURPOSE[v.purpose] || "Manual review"), el("td", null, list(cookies.filter((c) => c.vendor === v.name).map((c) => c.name)))))
+        : [el("tr", null, el("td", { colspan: "3" }, "No recognized services to suggest."))]),
+    );
+    const dash = config?.dashboard;
+    $("scan-handoff").textContent = dash ? "Create project in dashboard" : "Download suggestions (JSON)";
+    $("scan-handoff-note").textContent = dash
+      ? "Opens the dashboard with this origin and " + vendors.length + " service name(s) as an unsaved project. Nothing is saved until you choose to."
+      : "Downloads this origin and the suggested services as a file you can import in the dashboard.";
+    $("scan-results").hidden = false;
+    $("scan-results-title").focus();
+  }
+
+  // ---------- handoff ----------
+  $("scan-handoff").addEventListener("click", () => {
+    if (!scan) return;
+    const vendors = (scan.suggestions?.vendors || []).map((v) => v?.name).filter((n) => typeof n === "string");
+    if (config?.dashboard) {
+      const href = config.dashboard + "/#scan=" + encodeURIComponent(JSON.stringify({ origin: scan.origin, vendors }));
+      window.open(href, "_blank", "noopener");
+      return;
+    }
+    const body = { origin: scan.origin, suggestions: { vendors: scan.suggestions?.vendors || [], cookies: scan.suggestions?.cookies || [], proxyIndicators: [], sdkSignals: [] } };
+    const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: "application/json" })), download: "consentui-scan-suggestions.json" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    status("Downloaded consentui-scan-suggestions.json.");
+  });
+
+  // ---------- form ----------
+  function busy(on) {
+    $("scan-start").disabled = on;
+    $("scan-cancel").hidden = !on;
+    $("scan-form").setAttribute("aria-busy", String(on));
+  }
+  $("scan-cancel").addEventListener("click", () => controller?.abort());
+  $("scan-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (controller) return;
+    const url = target($("scan-url").value);
+    $("scan-url").toggleAttribute("aria-invalid", !url);
+    if (!url) return status("Enter a public HTTPS address, such as https://www.example.com/.");
+    if (!$("scan-approved").checked) return status("Confirm that you operate this site or have written approval to scan it.");
+    controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(() => controller?.abort(), 180000);
+    busy(true);
+    $("scan-results").hidden = true;
+    try {
+      status("Connecting to the scanner…");
+      const cfg = await loadConfig(signal);
+      const token = cfg.siteKey ? await challenge(signal) : "";
+      status("Scanning " + new URL(url).host + " in the cloud. This usually takes under a minute…");
+      const res = await fetch(api + "/api/check", {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, approved: true, token }),
+        signal,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !valid(data)) {
+        const code = typeof data?.error === "string" ? data.error.slice(0, 200) : "";
+        throw Error(ERRORS[code] || (code ? "The scan failed: " + code : "The scan failed (HTTP " + res.status + ")."));
+      }
+      render(data);
+      const done = data.results.filter((r) => r.observed).length;
+      status("Scan finished: " + done + " of " + data.results.length + " scenario(s) observed.");
+    } catch (err) {
+      status(
+        err.name === "AbortError"
+          ? "Scan cancelled."
+          : err instanceof TypeError
+            ? "The scanner could not be reached. Check your connection or use the local scanner below."
+            : err.message || "The scan failed.",
+      );
+    } finally {
+      clearTimeout(timer);
+      controller = null;
+      busy(false);
+    }
+  });
 })();

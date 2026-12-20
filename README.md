@@ -17,7 +17,7 @@ A small, self-hosted consent banner for the web. TypeScript, optional React bind
 
 [Agent setup and MCP](AGENT-SETUP.md) · [Template gallery and API search](docs/product.html) · [Upgrade notes](PLATFORM.md#upgrading-to-19)
 
-[Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md)
+[Market coverage and limits](MARKETS.md) · [Integrations and CLI](DEVELOPERS.md) · [Team permissions](GOVERNANCE.md) · [Scanner and alerts](SCANNING.md) · [Public checker beta](CHECKER.md)
 
 [Version 1.2](V1.2.md) adds a single-script install, a visitor privacy center, vendor and transfer permissions, 29 market templates, multi-page monitoring, team approvals and developer tooling. Review your actual tags, local language and legal requirements before rollout.
 

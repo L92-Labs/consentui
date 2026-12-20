@@ -1,3 +1,4 @@
+import {checkWorker} from "./check-worker.mjs";
 import { deliverAgency } from "./agency.mjs";
 import puppeteer from "@cloudflare/puppeteer";
 import { expireReceipts } from "./retention.mjs";
@@ -27,6 +28,7 @@ export default {
     )
       return new Response(null, { status: 429 });
     const path = new URL(req.url).pathname;
+    if (path === "/api/check" || path === "/api/check/challenge") return checkWorker(req,env);
     if (
       req.method === "GET" &&
       ["/api/regions", "/api/bulletins"].includes(path)

@@ -4,3 +4,6 @@
 !public/
 
 !package*.json
+
+!Dockerfile.scanner
+!docs/
