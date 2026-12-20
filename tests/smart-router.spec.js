@@ -342,3 +342,111 @@ test("self-hosted Messages usage uses configured per-million token estimates", a
     estimated: true,
   });
 });
+
+test("four simultaneous connections keep credential, model selection and billing boundaries", async ({
+  request,
+}) => {
+  const dir = mkdtempSync(tmpdir() + "/providers-"),
+    DB_PATH = dir + "/db",
+    owner = key(),
+    id = randomUUID();
+  const providers = ["l92", "openai", "anthropic", "openrouter"];
+  const host = [
+    "router-api.l92-labs.com",
+    "api.openai.com",
+    "api.anthropic.com",
+    "openrouter.ai",
+  ];
+  const keys = providers.map(() => key());
+  const server = local({
+    DB_PATH,
+    WORKSPACE_KEY: owner,
+    SIGNING_KEY: key(),
+    AI_PROVIDERS: providers.join(","),
+    SMART_ROUTER_API_KEY: keys[0],
+    OPENAI_API_KEY: keys[1],
+    ANTHROPIC_API_KEY: keys[2],
+    OPENROUTER_API_KEY: keys[3],
+    AI_OPENAI_MODEL: "shared",
+    AI_ANTHROPIC_MODEL: "claude",
+    AI_OPENROUTER_MODEL: "shared",
+    AI_OPENROUTER_MODEL_COPY: "alternate",
+  });
+  const db = new DatabaseSync(DB_PATH),
+    original = globalThis.fetch,
+    sent = [];
+  try {
+    db.prepare("INSERT INTO projects VALUES(?,?,1,?)").run(
+      id,
+      db.prepare("SELECT id FROM workspaces").get().id,
+      JSON.stringify({ purposes: ["analytics"] }),
+    );
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const call = (data) =>
+      request.fetch(
+        "http://127.0.0.1:" +
+          server.address().port +
+          "/api/projects/" +
+          id +
+          "/assistant",
+        {
+          headers: { Authorization: "Bearer " + owner },
+          method: data ? "POST" : "GET",
+          data,
+        },
+      );
+    let offline = false;
+    globalThis.fetch = async (url, opts) => {
+      const i = host.indexOf(new URL(url).hostname);
+      if (
+        i < 0 ||
+        (opts.headers["x-api-key"] || opts.headers.authorization?.slice(7)) !==
+          keys[i]
+      )
+        throw Error("Unexpected connection");
+      if (offline && i === 0) return new Response(null, { status: 503 });
+      if (!opts.body)
+        return Response.json({
+          data: ["shared", "alternate", "claude"].map((id) => ({ id })),
+        });
+      sent.push([i, JSON.parse(opts.body).model]);
+      const advice = { summary: "Summary", steps: ["Step"] };
+      return i === 2
+        ? Response.json({
+            content: [{ type: "text", text: JSON.stringify(advice) }],
+          })
+        : result(advice);
+    };
+    const meta = await (await call()).json();
+    expect(meta.providers.map((p) => p.id)).toEqual(providers);
+    expect(meta.providers[1].models).toEqual(["shared"]);
+    expect(meta.providers[3].models).toEqual(["shared", "alternate"]);
+    expect(keys.some((k) => JSON.stringify(meta).includes(k))).toBe(false);
+    for (const provider of providers)
+      expect((await call({ provider, feature: "copy" })).status()).toBe(200);
+    expect((await call({ provider: "other", feature: "copy" })).status()).toBe(
+      400,
+    );
+    expect(
+      (
+        await call({ provider: "openai", feature: "copy", model: "alternate" })
+      ).status(),
+    ).toBe(400);
+    offline = true;
+    expect((await call({ feature: "copy" })).status()).toBe(503);
+    expect(sent).toEqual([
+      [0, "auto"],
+      [1, "shared"],
+      [2, "claude"],
+      [3, "alternate"],
+    ]);
+    const partial = await (await call()).json();
+    expect(partial.providers.map((p) => p.id)).toEqual(providers.slice(1));
+    expect(partial.usage.calls).toBe(5);
+  } finally {
+    globalThis.fetch = original;
+    server.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

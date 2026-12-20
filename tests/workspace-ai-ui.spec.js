@@ -233,7 +233,11 @@ test("unavailable router and missing audit keep the ask button disabled", async 
   page,
 }) => {
   await mock(page, {
-    info: { available: false, models: [], usage: { calls: 0, limit: 0, costUsd: null } },
+    info: {
+      available: false,
+      models: [],
+      usage: { calls: 0, limit: 0, costUsd: null },
+    },
   });
   await signIn(page);
   await monitoring(page);
@@ -271,4 +275,40 @@ test("viewers and sample projects never see the AI panel", async ({ page }) => {
   await expect(page.locator("#app")).toBeVisible();
   await expect(panel(page)).toBeHidden();
   expect(calls).toHaveLength(0);
+});
+
+test("owner switches providers explicitly even when model IDs overlap", async ({
+  page,
+}) => {
+  const providers = ["l92", "openai", "anthropic", "openrouter"].map((id) => ({
+    id,
+    name: id,
+    models: ["shared", id + "-only"],
+  }));
+  const calls = await mock(page, {
+    info: { ...INFO, defaultProvider: "l92", providers },
+  });
+  await signIn(page);
+  await monitoring(page);
+  const root = panel(page);
+  await root.locator("summary").click();
+  await root.getByRole("button", { name: "Use AI guidance" }).click();
+  const provider = root.locator("select[name=provider]");
+  await expect(provider).toHaveValue("l92");
+  await provider.selectOption("openrouter");
+  await expect(root.locator("select[name=model] option")).toHaveText([
+    "Provider default",
+    "shared",
+    "openrouter-only",
+  ]);
+  await root.locator("select[name=model]").selectOption("shared");
+  await root.getByRole("button", { name: "Ask for guidance" }).click();
+  await expect(root.locator(".ai-output")).toBeVisible();
+  expect(calls.at(-1).body).toMatchObject({
+    provider: "openrouter",
+    model: "shared",
+  });
+  await provider.selectOption("openai");
+  await expect(root.locator(".ai-output")).toBeHidden();
+  await expect(root.locator("select[name=model]")).toHaveValue("auto");
 });

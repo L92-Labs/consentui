@@ -1,5 +1,5 @@
 import { trackerDomain } from "./tracker-domain.mjs";
-import { createClient } from "./smart-router.mjs";
+import { createClient, enabledProviders } from "./smart-router.mjs";
 import { scanVendors } from "../public/signals.js";
 import { bareTracker, LOCALES, FEATURES } from "../public/assistant.js";
 
@@ -151,7 +151,7 @@ export async function assistant({
   reply,
   check,
 }) {
-  const client = createClient(env);
+  const primary = env.AI_PROVIDER || "l92";
   const unavailable = () =>
     input === undefined
       ? reply({ available: false, models: [] })
@@ -159,16 +159,41 @@ export async function assistant({
           { error: "AI guidance unavailable. Your audit is unchanged." },
           503,
         );
-  if (!client) return unavailable();
   try {
     const meter = budget(db, owner, env);
-    if (input === undefined)
+    if (input === undefined) {
+      const providers = (
+        await Promise.all(
+          enabledProviders(env).map(async (id) => {
+            const client = createClient(env, fetch, id);
+            if (!client) return null;
+            try {
+              return {
+                id,
+                name: client.provider,
+                models: await client.models(),
+              };
+            } catch {
+              return null;
+            }
+          }),
+        )
+      ).filter(Boolean);
+      if (!providers.length) return unavailable();
+      const selected = providers.find((p) => p.id === primary);
       return reply({
         available: true,
-        provider: client.provider,
-        models: await client.models(),
+        provider: selected?.name,
+        models: selected?.models ?? [],
+        providers,
+        defaultProvider: primary,
         usage: await meter.usage(),
       });
+    }
+    const idProvider = input.provider === undefined ? primary : input.provider;
+    check(enabledProviders(env).includes(idProvider));
+    const client = createClient(env, fetch, idProvider);
+    if (!client) return unavailable();
     const { feature, model = "auto", locale = "en", tracker } = input;
     check(
       FEATURES.some(([k]) => k === feature) &&
@@ -178,6 +203,7 @@ export async function assistant({
     check(
       Object.keys(input).every((k) =>
         [
+          "provider",
           "feature",
           "model",
           "locale",
@@ -233,6 +259,7 @@ export async function assistant({
     return reply({
       ...validate(result.value, classify),
       model: result.model,
+      provider: client.provider,
       usage: await meter.usage(),
     });
   } catch (error) {

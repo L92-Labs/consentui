@@ -1,6 +1,6 @@
 # Optional AI guidance
 
-ConsentUI works without AI. The hosted alpha calls only the L92 Labs AI Smart Router. Self-hosters select a single provider. There is no failover to a different provider. Use a dedicated inference credential and deploy it through a server secret store. Never put it in client configuration, build arguments, examples, logs or source control.
+ConsentUI works without AI. The hosted alpha calls only the L92 Labs AI Smart Router. Self-hosters can enable all four providers together. Each request goes to exactly one selected provider. There is no failover to a different provider. Use a dedicated inference credential and deploy it through a server secret store. Never put it in client configuration, build arguments, examples, logs or source control.
 
 ## Deployment
 
@@ -12,6 +12,22 @@ Apply [assistant.sql](server/assistant.sql) after agency19.sql on D1 before depl
 | openai | OPENAI_API_KEY | Required chat model ID |
 | anthropic | ANTHROPIC_API_KEY | Required Messages model ID |
 | openrouter | OPENROUTER_API_KEY | Required chat model ID |
+
+## Enable multiple connections
+
+Set AI_PROVIDER to the default. AI_PROVIDERS adds a comma-separated list of allowed connections. Credentials alone never enable an additional connection. For example, configure the following non-secret settings and inject the four secrets from the table separately.
+
+```dotenv
+AI_PROVIDER=l92
+AI_PROVIDERS=l92,openai,anthropic,openrouter
+AI_OPENAI_MODEL=<OpenAI chat model ID>
+AI_ANTHROPIC_MODEL=<Anthropic Messages model ID>
+AI_OPENROUTER_MODEL=<OpenRouter chat model ID>
+```
+
+Replace the placeholders with IDs available in each provider account. A connection may override its model per feature, for example AI_OPENROUTER_MODEL_COPY. AI_ANTHROPIC_PRICES_JSON and the equivalent provider-prefixed price settings isolate estimates for overlapping IDs. The unprefixed model and price settings apply only to the default provider.
+
+In Monitoring, choose a provider and then a model. GET returns a separate catalog per available provider. POST accepts the provider ID alongside the model. The default is used only when the provider is omitted. If default discovery fails, the owner must explicitly select a working connection. The public Inspector always uses the operator default and never accepts a provider choice from the visitor. All connections share the workspace budget.
 
 On hosted alpha and beta, the Worker pins l92. The public scanner and dashboard never receive provider credentials. Operators remain responsible for provider processing terms. The L92 client uses bearer authentication, GET https://router-api.l92-labs.com/v1/models and POST /v1/chat/completions. Auto includes the hybrid pool. Explicit models omit the pool. Discovery lists project-authorized aliases and does not guarantee upstream capacity. On direct self-hosted providers the chooser lists only configured IDs present in discovery. OpenAI and OpenRouter use chat completions. Anthropic uses Messages.
 

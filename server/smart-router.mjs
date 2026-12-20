@@ -18,12 +18,40 @@ const alias = (s) =>
   typeof s === "string" && /^[\w./:-]{1,128}$/.test(s) && s !== "auto";
 const failure = () => Error("AI provider unavailable");
 
-export function createClient(env, transport = fetch) {
-  const id = env.AI_PROVIDER || "l92";
+// Credential presence alone never opts a deployment into another provider.
+export function enabledProviders(env) {
+  const primary = env.AI_PROVIDER || "l92";
+  return [
+    ...new Set([
+      primary,
+      ...(env.AI_PROVIDERS || "").split(",").map((v) => v.trim()),
+    ]),
+  ].filter((id) => Object.hasOwn(providers, id));
+}
+
+export function createClient(
+  env,
+  transport = fetch,
+  id = env.AI_PROVIDER || "l92",
+) {
+  if (!enabledProviders(env).includes(id)) return null;
+  const primary = id === (env.AI_PROVIDER || "l92");
+  const prefix = "AI_" + id.toUpperCase() + "_";
+  const defaultModel =
+    env[prefix + "MODEL"] || (primary ? env.AI_MODEL : undefined);
+  const featureModels = Object.fromEntries(
+    Object.entries(env)
+      .filter(
+        ([k]) =>
+          k.startsWith(prefix + "MODEL_") ||
+          (primary && k.startsWith("AI_MODEL_")),
+      )
+      .map(([k, v]) => [k, v]),
+  );
   if (!Object.hasOwn(providers, id)) return null;
   const [provider, base, variable] = providers[id];
   const key = env[variable];
-  if (!key || (id !== "l92" && !alias(env.AI_MODEL))) return null;
+  if (!key || (id !== "l92" && !alias(defaultModel))) return null;
   const anthropic = id === "anthropic";
   const headers = {
     "content-type": "application/json",
@@ -65,23 +93,23 @@ export function createClient(env, transport = fetch) {
         data.data.map((m) => m?.id).filter((m) => alias(m) && !m.includes(key)),
       ),
     ];
-    if (!list.length || (id !== "l92" && !list.includes(env.AI_MODEL)))
+    if (!list.length || (id !== "l92" && !list.includes(defaultModel)))
       throw failure();
     return (catalog =
       id === "l92"
         ? list
         : list.filter(
             (m) =>
-              m === env.AI_MODEL ||
-              Object.entries(env).some(
-                ([k, v]) => k.startsWith("AI_MODEL_") && v === m,
-              ),
+              m === defaultModel || Object.values(featureModels).includes(m),
           ));
   }
   function select(feature, requested = "auto") {
     return requested !== "auto"
       ? requested
-      : env["AI_MODEL_" + feature.toUpperCase()] || env.AI_MODEL || "auto";
+      : featureModels[prefix + "MODEL_" + feature.toUpperCase()] ||
+          featureModels["AI_MODEL_" + feature.toUpperCase()] ||
+          defaultModel ||
+          "auto";
   }
   async function chat(model, messages, maxTokens = 1000, timeout = 18000) {
     if (model !== "auto" && !(await models()).includes(model)) throw failure();
@@ -110,9 +138,11 @@ export function createClient(env, transport = fetch) {
       estimated = false;
     let rates =
       id === "l92" && Object.hasOwn(prices, actual) ? prices[actual] : null;
-    if (env.AI_PRICES_JSON) {
+    const priceConfig =
+      env[prefix + "PRICES_JSON"] || (primary && env.AI_PRICES_JSON);
+    if (priceConfig) {
       try {
-        const custom = JSON.parse(env.AI_PRICES_JSON);
+        const custom = JSON.parse(priceConfig);
         if (Object.hasOwn(custom, actual)) rates = custom[actual];
         else if (id !== "l92" && Object.hasOwn(custom, model))
           rates = custom[model];

@@ -142,6 +142,10 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
   const feature = node("select");
   feature.name = "feature";
   for (const [v, l] of FEATURES) feature.add(option(v, l));
+  const provider = node("select");
+  provider.name = "provider";
+  const providerField = field("Provider", provider);
+  providerField.hidden = true;
   const model = node("select");
   model.name = "model";
   const language = node("select");
@@ -168,6 +172,7 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
   const fields = node("div", "ai-fields");
   fields.append(
     field("Task", feature),
+    providerField,
     field("Model", model),
     field("Language", language),
     trackerField,
@@ -197,7 +202,13 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
   };
   const sync = () => {
     trackerField.hidden = feature.value !== "classify";
-    submit.disabled = pending || !audit || !info?.available;
+    provider.disabled = pending;
+    model.disabled = pending;
+    submit.disabled =
+      pending ||
+      !audit ||
+      !info?.available ||
+      (!providerField.hidden && !provider.value);
   };
   feature.onchange = () => {
     sync();
@@ -205,7 +216,29 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
   };
 
   const introText = intro.querySelector("p").textContent;
+  function showProvider() {
+    const selected = info?.providers?.find((p) => p.id === provider.value);
+    const label = selected?.name || info?.provider;
+    intro.querySelector("p").textContent = label
+      ? "Uses " +
+        label +
+        " for advisory guidance from audit counts, states or enabled purposes. No visitor records, receipts or keys."
+      : introText;
+    model.replaceChildren(
+      option(
+        "auto",
+        selected && selected.id !== "l92" ? "Provider default" : "Auto",
+      ),
+    );
+    for (const m of selected?.models ?? info?.models ?? [])
+      model.add(option(m, m));
+    clearOutput();
+    sync();
+  }
+  provider.onchange = showProvider;
   function reset() {
+    provider.replaceChildren();
+    providerField.hidden = true;
     generation++;
     intro.querySelector("p").textContent = introText;
     pending = false;
@@ -233,21 +266,26 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
     try {
       const data = await api("projects/" + id + "/assistant");
       if (seq !== generation) return;
-      if (["OpenAI", "OpenRouter", "Anthropic"].includes(data?.provider))
-        intro.querySelector("p").textContent =
-          "Uses " +
-          data.provider +
-          " for advisory guidance from audit counts, states or enabled purposes. No visitor records, receipts or keys.";
       info = {
         available: data?.available === true,
+        provider: data?.provider,
+        providers: Array.isArray(data?.providers) ? data.providers : [],
         models: Array.isArray(data?.models)
           ? data.models.filter(
               (m) => typeof m === "string" && m && m !== "auto",
             )
           : [],
       };
-      model.replaceChildren(option("auto", "Auto"));
-      for (const m of info.models) model.add(option(m, m));
+      provider.replaceChildren();
+      const missing =
+        info.providers.length &&
+        !info.providers.some((p) => p.id === data.defaultProvider);
+      if (missing) provider.add(option("", "Choose a provider"));
+      for (const p of info.providers) provider.add(option(p.id, p.name));
+      providerField.hidden = info.providers.length < 2 && !missing;
+      if (!missing && info.providers.length)
+        provider.value = data.defaultProvider;
+      showProvider();
       usage.textContent = usageText(data?.usage);
       const wanted = locale();
       language.value = LOCALES.some(([v]) => v === wanted) ? wanted : "en";
@@ -281,6 +319,7 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
     event.preventDefault();
     if (!allowed || !project || !audit || !info?.available || pending) return;
     const body = {
+      ...(provider.value ? { provider: provider.value } : {}),
       feature: feature.value,
       model: model.value || "auto",
       locale: language.value,
@@ -329,6 +368,7 @@ export function mountAssistant({ root, api, locale = () => "en" }) {
     head.append(node("span", "ai-out-label", "Advisory"));
     if (typeof data?.category === "string" && data.category)
       head.append(node("span", "ai-category", data.category));
+    if (data?.provider) head.append(node("span", "ai-model", data.provider));
     if (typeof data?.model === "string" && data.model)
       head.append(node("span", "ai-model", data.model));
     const text = node(
