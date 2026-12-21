@@ -8,9 +8,9 @@ RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund && \
     rm -rf /var/lib/apt/lists/* /root/.npm
 COPY operations/package*.json ./operations/
 RUN cd operations && npm ci --omit=dev --no-audit --no-fund && rm -rf /root/.npm
-COPY public/index.js public/signals.js public/catalog19.js public/catalog20.js ./public/
+COPY public/assistant.js public/index.js public/signals.js public/catalog19.js public/catalog20.js ./public/
 COPY docs ./docs/
-COPY server/check-partial.mjs server/check-api.mjs server/check-browser.mjs server/check-node.mjs ./server/
+COPY server/check-reports.sql server/assistant.sql server/tracker-domain.mjs server/assistant.mjs server/check-controls.mjs server/check-guidance.mjs server/smart-router.mjs server/router-prices.mjs server/check-partial.mjs server/check-api.mjs server/check-actions.mjs server/check-browser.mjs server/check-node.mjs ./server/
 COPY tools/check-matrix.mjs ./tools/
 COPY operations/*.mjs operations/schema.sql ./operations/
 USER node

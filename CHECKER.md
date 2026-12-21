@@ -5,11 +5,15 @@ For optional [AI guidance](AI.md), apply [assistant.sql](server/assistant.sql) t
 
 Operator guide for the public site checker and the independent scanner image (`Dockerfile.scanner`). Results are observations of one page load, not a compliance verdict.
 
+## Static example
+
+Open [Fold Press](https://consentui-alpha.loiu92.workers.dev/checker/demo) to see the same report layout with a fixed fictional store, recorded SDK interactions and illustrative AI suggestions. No site or model is contacted. Use `node tools/check-demo.mjs` to regenerate the capture locally after an intentional fixture change. The demo never imports into a dashboard.
+
 ## Reading the report
 
 The checker opens with a synthetic Fold Press report. The waveform illustrates a timing example. The scanner does not measure those timestamps. The example makes no scan request and cannot be imported into a workspace.
 
-Enter a hostname or HTTPS URL and confirm permission. The browser removes the query and fragment before submitting the page. A completed scan replaces the example with ten scenarios, five on each device. Select a scenario to compare attempted requests, matched storage and Google consent signals. Acceptance, analytics-only and rejection use the first visit on the same device as a baseline. Withdrawal uses the accepted state. The acceptance flow runs in a separate browser context, so differences between visits can also reflect page variability. An incomplete action means the checker could not confirm that step. Review it manually. Screenshots show the initial desktop and mobile visits.
+Enter a hostname or HTTPS URL and confirm permission. The browser removes the query and fragment before submitting the page. A completed scan opens a report with ten scenarios, five on each device. Select a scenario to compare attempted requests, matched storage and Google consent signals. Acceptance, analytics-only and rejection use the first visit on the same device as a baseline. Withdrawal uses the accepted state. The acceptance flow runs in a separate browser context, so differences between visits can also reflect page variability. An incomplete action means the checker could not confirm that step. Review it manually. Screenshots show the initial desktop and mobile visits.
 
 With a dashboard configured, the handoff opens an unsaved project using the reported origin and service names. Otherwise the checker offers a suggestions file. Local evidence and the Consent Mode playground remain separate from the hosted scan.
 

@@ -177,7 +177,7 @@ export function scanner(env = process.env) {
       }
       if (req.method !== "GET" && req.method !== "HEAD")
         return res.writeHead(405).end();
-      const shared = reportPath.test(url.pathname);
+      const shared = url.pathname === "/checker/demo" || reportPath.test(url.pathname);
       if (shared) {
         res.setHeader("Referrer-Policy","no-referrer");
         res.setHeader("X-Robots-Tag","noindex, nofollow");

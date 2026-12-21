@@ -63,7 +63,7 @@ async function scan(page, { ai = false } = {}) {
   await expect(page.locator("#scan-status")).toContainText("Scan finished");
 }
 
-test("AI opt-in: unchecked by default, disclosed, never sent unless ticked, absent from sample", async ({ page }) => {
+test("AI opt-in: unchecked by default, disclosed, never sent unless ticked, absent from landing", async ({ page }) => {
   const calls = await mockApi(page, { siteKey: null, ai: { provider: "L92 Labs AI Smart Router", available: true } }, ASSISTED);
   await page.goto(base + "/checker.html");
   const box = page.locator("#scan-ai");
@@ -73,8 +73,8 @@ test("AI opt-in: unchecked by default, disclosed, never sent unless ticked, abse
   await expect(box).toHaveAttribute("aria-describedby", "scan-ai-help");
   for (const t of ["L92 Labs AI Smart Router", "Self-hosters", "control types and position buckets", "scenario counts", "never sends the address, screenshots, page text, identifiers or cookies", "never changes the score"])
     await expect(help).toContainText(t);
-  // Sample report renders without AI and nothing is fetched before a scan.
-  await expect(page.locator("#scan-results")).toBeVisible();
+  // Example is a separate route. The landing page never requests an inference.
+  await expect(page.locator("#scan-results")).toBeHidden();
   await expect(page.locator("#scan-ai-guidance")).toHaveCount(0);
   await page.waitForTimeout(200);
   expect(calls).toEqual([]);

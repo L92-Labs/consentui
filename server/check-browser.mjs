@@ -1,3 +1,4 @@
+import { controls, click, recommend, scopedHints } from "./check-actions.mjs";
 import { scanVendors, requestVendor, fromKey } from "../public/signals.js";
 import { summarizeControls } from "./check-controls.mjs";
 import { choosePartial } from "./check-partial.mjs";
@@ -16,37 +17,6 @@ export function target(value) {
     throw Error("url");
   u.hash = "";
   return u;
-}
-
-const controls = {
-  accept:
-    ".consentui .cu-actions:not(:has(.cu-accept)) > button:nth-child(2),.consentui .cu-accept,#onetrust-accept-btn-handler,#didomi-notice-agree-button,#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll,.cmplz-accept,.cc-allow",
-  reject:
-    ".consentui .cu-actions > button:first-child,#onetrust-reject-all-handler,#didomi-notice-disagree-button,#CybotCookiebotDialogBodyButtonDecline,.cmplz-deny,.cc-deny",
-  reopen:
-    ".consentui > button,.ot-sdk-show-settings,.didomi-popup-open,.cmplz-manage-consent",
-  withdraw:
-    ".consentui .cu-actions > button:first-child,#reject-all-handler,.didomi-components-button--secondary[data-testid=disagree-button],.cmplz-deny",
-};
-async function click(page, key) {
-  const element = page.locator(controls[key]).filter({ visible: true }).first();
-  try {
-    if (
-      !(await element.count()) ||
-      (await element.evaluate((e) => !!e.closest("a,form")))
-    )
-      return false;
-    const ours = await element.evaluate((e) => !!e.closest(".consentui"));
-    await element.click({ timeout: 1800 });
-    await page.waitForTimeout(800);
-    return (
-      !ours ||
-      key === "reopen" ||
-      (await page.locator(".consentui > button").isVisible())
-    );
-  } catch {
-    return false;
-  }
 }
 
 // Optional visitor profile: validated before launch so bad input never reaches
@@ -127,7 +97,7 @@ async function partial(page) {
 // isolated context. Record attempted calls even when no data is forwarded.
 export async function inspectSite(
   site,
-  { launch, read, signal, journey, profile, device, controlSummary, revisit = false, scroll = false },
+  { launch, read, signal, journey, profile, device, controlSummary, planControls, revisit = false, scroll = false },
 ) {
   const { gpc, ...visitor } = visitorProfile(profile);
   if (
@@ -209,6 +179,7 @@ export async function inspectSite(
     )
       throw Error("page");
     origin = home.origin;
+    let plan;
     async function visit(mobile, choice) {
       if (signal.aborted) throw Error("timeout");
       const ctx = await browser.newContext({
@@ -424,6 +395,19 @@ export async function inspectSite(
             };
           });
           const jar = await ctx.cookies();
+          const checkpoint = storageCheckpoint(
+            {
+              cookie: jar.map((c) => c.name),
+              localStorage: Array.isArray(data.local) ? data.local : [],
+              sessionStorage: Array.isArray(data.session) ? data.session : [],
+              indexedDB: Array.isArray(data.idb) ? data.idb : [],
+            },
+            lastStores,
+          );
+          lastStores = checkpoint.stores;
+          // A null scenario is a private, same-visit pre-action baseline.
+          // Never emit a result row or add it to the suggested vendors.
+          if (scenario === null) return;
           const keys = [
             ...data.keys,
             ...jar.map((c) => c.name),
@@ -464,16 +448,6 @@ export async function inspectSite(
                 states: google[phase],
                 basis: "observed",
               });
-          const checkpoint = storageCheckpoint(
-            {
-              cookie: jar.map((c) => c.name),
-              localStorage: Array.isArray(data.local) ? data.local : [],
-              sessionStorage: Array.isArray(data.session) ? data.session : [],
-              indexedDB: Array.isArray(data.idb) ? data.idb : [],
-            },
-            lastStores,
-          );
-          lastStores = checkpoint.stores;
           emit({ kind: "storage", checkpoint: scenario, ...checkpoint, basis: "inferred" });
           const replay = {
             version: 1,
@@ -529,16 +503,28 @@ export async function inspectSite(
               .catch(() => null);
         }
         if (!choice) return;
-        // Advisory only. The model cannot click, change evidence or set scores.
-        if (controlSummary && choice === "reject") {
-          const summary=await summarizeControls(page).catch(()=>[]);
-          if(summary.length) controlSummary.push({mobile:!!mobile,controls:summary});
+        // Snapshot first. Model latency must not change first-load evidence.
+        if ((controlSummary || planControls) && choice === "reject") {
+          const summary = await summarizeControls(page).catch(() => []);
+          if (summary.length) {
+            controlSummary?.push({ mobile: !!mobile, controls: summary });
+            if (planControls && plan === undefined &&
+                !(await page.locator(controls.reject).filter({ visible: true }).count()))
+              plan = { mobile, layout: JSON.stringify(summary), hints: await recommend(planControls, summary) };
+          }
         }
+        // Every decision has its own context. Include delayed storage that
+        // appeared during planning in the baseline, never as a choice delta.
+        await record(null, false);
         const prefix = mobile ? "mobile-" : "";
         unknown.clear();
         proxyHints.clear();
         names.clear();
         hits = [];
+        // Drop load-time activity from the separate acceptance and partial
+        // visits, including requests that arrived while taking screenshots.
+        events = [];
+        eventsTruncated = false;
         // The matrix runner can replay the original page in the same context.
         // Keep these separate from the first-visit observations. A reload
         // measures state only, not whether a specific decision was remembered.
@@ -558,7 +544,11 @@ export async function inspectSite(
           await recheck(choice, applied);
           return;
         }
-        const clicked = await act(choice, () => click(page, choice));
+        const currentHints = async () => plan?.mobile === mobile && plan.hints.length
+          ? scopedHints(plan, mobile, await summarizeControls(page).catch(() => []))
+          : [];
+        const hints = await currentHints();
+        const clicked = await act(choice, () => click(page, choice, hints));
         await record(prefix + choice, clicked);
         await recheck(choice, clicked);
         if (choice === "accept") {
@@ -567,7 +557,10 @@ export async function inspectSite(
           proxyHints.clear();
           names.clear();
           hits = [];
-          const withdrawn = opened && (await act("withdraw", () => click(page, "withdraw")));
+          events = events.filter(e => e.kind === "action" && e.action === "reopen");
+          eventsTruncated = false;
+          const withdrawalHints = opened ? await currentHints() : [];
+          const withdrawn = opened && (await act("withdraw", () => click(page, "withdraw", withdrawalHints)));
           await record(prefix + "withdraw", withdrawn);
           await recheck("withdraw", withdrawn);
         }

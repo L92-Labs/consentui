@@ -668,3 +668,16 @@ body:has(#scan-progress[open]) { overflow:hidden }
 .checker .report-strip button:first-of-type:not(:last-child) {background:var(--cs-red);color:var(--cs-on-red);border-color:var(--cs-red)}
 .checker .report-strip button:hover,#scan-progress button:hover {border-color:var(--cs-red);text-decoration:underline}
 @media print { .report-strip {display:none} }
+
+.checker .cs-sample {
+  display:inline-flex;gap:10px;min-height:44px;margin:0 0 14px;
+  padding:0 16px;border-radius:9px;border:1px solid var(--cs-tick);
+  text-decoration:none;background:var(--field);font-weight:670;
+}
+.checker .cs-sample:hover {border-color:currentColor}
+.checker .cs-sample svg {fill:none;stroke:currentColor;stroke-width:1.8}
+.checker #scan-link {color:var(--cs-red);font-weight:650}
+.checker .cs-hero[hidden],.checker .cs-tools[hidden],.checker #scan-link[hidden] {display:none}
+.checker #scan-results[data-report="sample"] .report-strip button {
+  color:var(--cs-on-red);background:var(--cs-red);border-color:var(--cs-red)
+}

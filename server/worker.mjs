@@ -7,7 +7,7 @@ import { refreshReports } from "./reports.mjs";
 import { api } from "./api.mjs";
 export default {
   async fetch(req, env, ctx) {
-    if (reportPath.test(new URL(req.url).pathname)) {
+    if (new URL(req.url).pathname === "/checker/demo" || reportPath.test(new URL(req.url).pathname)) {
       const shell = await env.ASSETS.fetch(new Request(new URL("/checker/", req.url)));
       const response = new Response(req.method === "HEAD" ? null : shell.body, shell);
       response.headers.set("Referrer-Policy", "no-referrer");

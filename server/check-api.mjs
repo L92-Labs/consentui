@@ -1,6 +1,6 @@
 import { profiles } from "../docs/check-profiles.js";
 import { createClient } from "./smart-router.mjs";
-import { guidance } from "./check-guidance.mjs";
+import { guidance, planControls } from "./check-guidance.mjs";
 import { inspectSite, target } from "./check-browser.mjs";
 
 export const reportPath = /^\/checker\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
@@ -161,6 +161,7 @@ export async function checker(req, env, adapter) {
         url: url.href, journey: data.journey === true, profile,
       }, controller.signal) : inspectSite(url, {
         ...adapter, controlSummary: controls,
+        planControls: controls ? (summary) => planControls(env, summary) : undefined,
         journey: data.journey === true,
         profile,
         signal: controller.signal,

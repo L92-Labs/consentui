@@ -865,10 +865,12 @@ import { profiles } from "./check-profiles.js";
       }
       const when = before ? "Before any choice" : action === "reject" ? "After reject" : "After withdrawal";
       if (!before && storage.length) note(when + ", storage matching " + list(storage) + " was present.", "storage");
+      const inherited = SIGNALS.filter(k => def[k] === "granted" && google?.update?.[k] == null);
+      if (!before && inherited.length) note(when + ", the default still grants " + list(inherited) + " with no overriding update observed.", "update");
       if (upd.length) note(when + ", the latest observed Consent Mode update shows " + list(upd) + " as granted.", "update");
       const grants = row.hits?.some((h) => /^G1(?:1[01-]|[01-]1)$/.test(h?.gcs));
       if (grants) note(when + ", an attempted Google request signaled granted storage (gcs). Check the order of consent updates and requests.", "update");
-      if (action === "reject" && !storage.length && !upd.length && !grants)
+      if (action === "reject" && !storage.length && !upd.length && !inherited.length && !grants)
         add("info", prefix + "No recognized storage or granted update was observed after rejection.", key);
     }
     if (Number(data.skipped) > 0)
@@ -961,61 +963,11 @@ import { profiles } from "./check-profiles.js";
     const root = $("scan-results");
     root.dataset.report = sample ? "sample" : "live";
     window.renderCheckerReport({
-      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard, ai: sample ? null : ai,
+      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard, ai,
     });
     scan = sample ? null : data;
     root.hidden = false;
-    const link = document.querySelector(".cs-sample");
-    if (link) {
-      link.hidden = false;
-      link.textContent = sample ? "View a sample report ↓" : "View scan results ↓";
-    }
-
-  }
-
-  // Illustrative data only. Never send the example through the scanner or handoff.
-  function example() {
-    const denied = Object.fromEntries(SIGNALS.map((key) => [key, "denied"]));
-    const analytics = "Google Analytics";
-    return {
-      origin: "https://foldpress.example",
-      results: Object.keys(SCENARIOS).map((scenario) => {
-        const accepted = scenario.endsWith("accept") || scenario.endsWith("partial");
-        const update = accepted ? { ...denied, analytics_storage: "granted" } : denied;
-        const choice = !["initial", "mobile"].includes(scenario);
-        const request = accepted || scenario === "initial";
-        const stored = request || scenario === "withdraw" ? [analytics] : [];
-        const stores = (cookie = []) => ({ cookie, localStorage: [], sessionStorage: [], indexedDB: [] });
-        return {
-          scenario, observed: true,
-          replay: {
-            version: 1, mode: "simulation", clock: "relative-ms", truncated: false,
-            events: [
-              { t: 0, kind: "action", action: "load", applied: true, basis: "simulated" },
-              { t: 200, kind: "signal", signal: "google-default", states: denied, basis: "observed" },
-              ...(choice ? [
-                { t: 1200, kind: "action", action: scenario.replace("mobile-",""), applied: true, basis: "simulated" },
-                { t: 1300, kind: "signal", signal: "google-update", states: update, basis: "observed" },
-              ] : []),
-              ...(request ? [{ t: choice ? 1500 : 800, kind: "request", vendor: analytics, outcome: "attempted", resource: "fetch", basis: "observed" }] : []),
-              { t: choice ? 1800 : 1000, kind: "storage", basis: "inferred", checkpoint: scenario,
-                stores: stores(stored), added: stores(scenario.endsWith("withdraw") ? [] : stored),
-                removed: stores(scenario === "mobile-withdraw" ? [analytics] : []),
-                unrecognized: { cookie: 0, localStorage: 0, sessionStorage: 0, indexedDB: 0 } },
-            ]
-          },
-          requests: request ? [analytics] : [],
-          storage: stored,
-          google: { default: denied, ...(choice ? { update } : {}) },
-          hits: request ? [{ gcs: accepted ? "G101" : "G100" }] : [],
-        };
-      }),
-      skipped: 0, screenshots: {},
-      suggestions: {
-        vendors: [{ name: analytics, purpose: "analytics" }],
-        cookies: [{ name: "_ga", vendor: analytics, purpose: "analytics" }],
-      },
-    };
+    $("scan-link").hidden = sample;
   }
 
   // ---------- handoff ----------
@@ -1068,8 +1020,8 @@ import { profiles } from "./check-profiles.js";
   }
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
   const reportId = location.pathname.match(/^\/checker\/([^/]+)$/)?.[1];
-  function showReport(data, ai, share, saved = false) {
-    render(data, false, ai);
+  function showReport(data, ai, share, saved = false, sample = false) {
+    render(data, sample, ai);
     const observed = data.results.filter(r => r.observed).length;
     const count = observed + " of " + data.results.length + " scenarios observed";
     const strip = el("div", {class:"report-strip"}, el("strong",{},count));
@@ -1085,8 +1037,13 @@ import { profiles } from "./check-profiles.js";
       };
       strip.append(note, copy);
     } else if (share === null) strip.append(el("span",{}, "Link unavailable. This report is only in this tab."));
-    const again = el("button", {type:"button"}, "New scan");
+    if (sample) {
+      strip.append(el("span", {}, "Static example · No live scan or AI request."));
+      document.title = "Fold Press example report · Consent Inspector";
+    }
+    const again = el("button", {type:"button"}, sample ? "Check your site" : "New scan");
     again.onclick = () => {
+      if (sample) return location.assign("/checker/");
       $("scan-url").focus({preventScroll:true});
       $("scan-form").scrollIntoView({block:"center"});
     };
@@ -1099,7 +1056,7 @@ import { profiles } from "./check-profiles.js";
   async function restoreReport(id) {
     const root = $("scan-results");
     root.hidden = false;
-    document.querySelector(".cs-sample").hidden = true;
+    $("scan-link").hidden = true;
     root.textContent = "Opening saved report…";
     root.scrollIntoView({block:"start"});
     const signal = AbortSignal.timeout(12000);
@@ -1161,7 +1118,7 @@ import { profiles } from "./check-profiles.js";
     busy(true);
     scan = null;
     $("scan-results").hidden = true;
-    document.querySelector(".cs-sample")?.setAttribute("hidden", "");
+    $("scan-link").hidden = true;
     $("scan-results").replaceChildren();
     try {
       status("Connecting to the scanner…");
@@ -1214,6 +1171,28 @@ import { profiles } from "./check-profiles.js";
       busy(false);
     }
   });
-  if (uuid.test(reportId)) restoreReport(reportId);
-  else render(example(), true);
+  async function demo() {
+    const root = $("scan-results");
+    document.querySelector(".cs-hero").hidden = true;
+    document.querySelector(".cs-tools").hidden = true;
+    root.hidden = false;
+    root.textContent = "Opening the Fold Press example…";
+    root.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch("./checker-demo.json", {
+        credentials:"omit", mode:"same-origin", redirect:"error", signal:AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (!valid(data, "https://foldpress.example", profiles.default) || data.results.length !== 10) throw Error();
+      const ai = aiView(true, { ai:data.ai }, data);
+      showReport(data, ai, undefined, false, true);
+    } catch {
+      root.replaceChildren(el("p", { role:"alert" }, "The example couldn’t load. ", el("a", {href:"/checker/"}, "Open the Inspector")));
+    } finally {
+      root.removeAttribute("aria-busy");
+    }
+  }
+  if (reportId === "demo") demo();
+  else if (uuid.test(reportId)) restoreReport(reportId);
 })();

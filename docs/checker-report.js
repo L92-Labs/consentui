@@ -159,7 +159,7 @@
     }
     return el("section", { class: "cr-replay", "aria-labelledby": hid },
       el("h4", { id: hid, class: "cr-replay-title" }, "Consent Replay"),
-      el("p", { class: "cr-replay-note" }, (sample ? "Synthetic example. All events and times are illustrative. " : data.simulation ? "Simulated visit in an isolated browser. " : "") + "Times are relative to the visit start. Consent defaults and updates show when they were sampled, which can be later than the original command. An attempt can be blocked or fail during retrieval. Delivered means the browser received a copy. The checker can fetch assets from third parties. Neither outcome proves a vendor recorded an event. Storage vendors are inferred from key prefixes; raw names and values are not kept."),
+      el("p", { class: "cr-replay-note" }, (sample ? "Synthetic example from the bundled sample data, using the live report layout. " : data.simulation ? "Simulated visit in an isolated browser. " : "") + "Times are relative to the visit start. Consent defaults and updates show when they were sampled, which can be later than the original command. An attempt can be blocked or fail during retrieval. Delivered means the browser received a copy. The checker can fetch assets from third parties. Neither outcome proves a vendor recorded an event. Storage vendors are inferred from key prefixes; raw names and values are not kept."),
       filters,
       data.events.length ? list : el("p", { class: "cr-replay-empty" }, "No replay events recorded."),
       data.truncated ? el("p", { class: "cr-replay-note" }, "Timeline truncated at 200 events.") : null,
@@ -433,30 +433,196 @@
     return { ok: true, base: { scored: true, total, coverage, savedAt, devices } };
   }
 
-  function illustration() {
-    // Synthetic sample only: the times below are part of the made-up example.
-    const s = svg("svg", { viewBox: "0 0 520 78", class: "cr-tl", "aria-hidden": "true", focusable: "false" });
-    s.append(
-      svg("rect", { x: 0, y: 34, width: 520, height: 8, rx: 4, class: "cr-tl-track" }),
-      svg("rect", { x: 0, y: 34, width: 218, height: 8, rx: 4, class: "cr-tl-load" }),
-      svg("rect", { x: 218, y: 34, width: 148, height: 8, class: "cr-tl-gap" }),
-      svg("circle", { cx: 4, cy: 38, r: 5, class: "cr-tl-dot" }),
-      svg("text", { x: 0, y: 68, class: "cr-tl-muted" }, "0 s"),
-      svg("line", { x1: 218, y1: 18, x2: 218, y2: 52, class: "cr-tl-bad" }),
-      svg("circle", { cx: 218, cy: 38, r: 7, class: "cr-tl-ring cr-tl-bad" }),
-      svg("text", { x: 218, y: 12, "text-anchor": "middle", class: "cr-tl-badtext" }, "_ga · 0.84 s"),
-      svg("line", { x1: 366, y1: 18, x2: 366, y2: 52, class: "cr-tl-ok" }),
-      svg("circle", { cx: 366, cy: 38, r: 7, class: "cr-tl-ring cr-tl-ok" }),
-      svg("text", { x: 366, y: 12, "text-anchor": "middle", class: "cr-tl-oktext" }, "Banner · 1.41 s"),
-      svg("text", { x: 292, y: 68, "text-anchor": "middle", class: "cr-tl-badtext" }, "0.57 s before banner"),
-      svg("text", { x: 520, y: 68, "text-anchor": "end", class: "cr-tl-muted" }, "2.0 s"),
-    );
-    return el(
-      "figure",
-      { class: "cr-illus" },
-      s,
-      el("figcaption", null, "In this example, _ga was written 0.57 seconds before the banner appeared. Live scans do not measure timing."),
-    );
+  // ---------- service evidence ----------
+  // Device × scenario comparison built from row.replay (schema v1) with a
+  // fallback to row.requests/row.storage. Counts only; no URLs or raw names.
+  const STEPS = ["initial", "reject", "accept", "withdraw", "partial"];
+  const STEP_SHORT = { initial: "First load", reject: "Reject", accept: "Accept", withdraw: "Withdraw", partial: "Analytics only" };
+  const ASSET = /\b(fonts?|maps?|tag manager|recaptcha|cdn|jsdelivr|cdnjs|unpkg)\b/i;
+  const OPTIONAL = ["analytics", "marketing", "replay"];
+  const EKIND = {
+    tracking: ["Measurement and ads", "Services associated with analytics, advertising or session replay. Check what each request carries."],
+    asset: ["Assets and tag managers", "Fonts, maps or containers. Loading alone does not show tracking, but a container can start other tags."],
+    ambiguous: ["Ambiguous", "Shared storage prefix or unclear purpose. Identify the script before assigning a purpose."],
+    unknown: ["Unknown", "Unrecognized storage names or external hosts. Counted only, never named or kept."],
+  };
+  const vname = (v) => (v === "Matomo Cloud" ? "Matomo or Piwik PRO" : v);
+  const count = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+  function evidenceOf(row) {
+    if (!row) return { state: "unrun" };
+    if (!row.observed) return { state: "unobserved" };
+    const data = replayEvents(row);
+    const req = new Map();
+    const bump = (name, key) => {
+      const c = req.get(name) || { attempted: 0, delivered: 0, known: true };
+      c[key]++;
+      req.set(name, c);
+    };
+    const stores = {}, added = {}, removed = {}, unrec = {};
+    let storageSeen = false;
+    if (data) {
+      for (const e of data.events) {
+        if (e.kind === "request") bump(typeof e.vendor === "string" ? e.vendor.slice(0, 80) : "Recognized vendor", e.outcome === "delivered" ? "delivered" : "attempted");
+        if (e.kind !== "storage") continue;
+        storageSeen = true;
+        for (const k of Object.keys(RSTORES)) {
+          if (e.stores && Array.isArray(e.stores[k])) stores[k] = strings(e.stores[k]).map(vname);
+          added[k] = [...new Set([...(added[k] || []), ...strings(e.added?.[k]).map(vname)])];
+          removed[k] = [...new Set([...(removed[k] || []), ...strings(e.removed?.[k]).map(vname)])];
+          unrec[k] = Math.max(unrec[k] || 0, count(e.unrecognized?.[k]));
+        }
+      }
+    }
+    for (const name of strings(row.requests))
+      if (!req.has(name)) req.set(name, { attempted: 0, delivered: 0, known: false });
+    const unknown = count(row.unknownCookies) + count(row.evidence?.unknownHosts) +
+      Object.values(unrec).reduce((a, n) => a + n, 0);
+    return { state: "ok", replay: Boolean(data), req, storage: new Set(strings(row.storage).map(vname)), storageSeen, stores, added, removed, unrec, unknown };
+  }
+  function evidenceSection(id, by, vendorPurpose, select) {
+    const classOf = (name) => {
+      const p = vendorPurpose[name];
+      if (name === "Matomo or Piwik PRO" || name === "Recognized vendor") return "ambiguous";
+      if (ASSET.test(name) || p === "necessary") return "asset";
+      return OPTIONAL.includes(p) ? "tracking" : "ambiguous";
+    };
+    const gaps = { unrun: [], unobserved: [], unconfirmed: new Set(), noreplay: [], ambiguous: new Set(), unknown: [], storage: new Set(), early: new Set(), refused: new Set(), assetsEarly: new Set() };
+    const devices = DEVICES.map(([device, name, sub]) => {
+      const cols = STEPS.map((s) => ({ s, key: keyFor(device, s), ev: evidenceOf(by[keyFor(device, s)]) }));
+      if (cols.every((c) => c.ev.state === "unrun")) return null;
+      const names = new Set();
+      for (const { ev } of cols) if (ev.state === "ok") [...ev.req.keys(), ...ev.storage].forEach((n) => names.add(n));
+      const byKind = { tracking: [], asset: [], ambiguous: [] };
+      [...names].sort().forEach((n) => byKind[classOf(n)].push(n));
+      let attempted = 0, delivered = 0;
+      for (const c of cols) {
+        const label = name + " · " + STEP_SHORT[c.s];
+        if (c.ev.state === "unrun") { gaps.unrun.push(label); continue; }
+        if (c.ev.state === "unobserved") { gaps.unobserved.push({ label, key: c.key }); continue; }
+        if (!c.ev.replay) gaps.noreplay.push(label);
+        if (c.ev.unknown) gaps.unknown.push(label + " (" + c.ev.unknown + ")");
+        for (const [n, r] of c.ev.req) {
+          attempted += r.attempted + r.delivered;
+          delivered += r.delivered;
+          if (r.attempted && !r.delivered) gaps.unconfirmed.add(n);
+          const kind = classOf(n);
+          if (kind === "ambiguous") gaps.ambiguous.add(n);
+          if (kind === "tracking" && c.s === "initial") gaps.early.add(n + " (" + name.toLowerCase() + ")");
+          if (kind === "tracking" && ["reject", "withdraw"].includes(c.s)) gaps.refused.add(n + " after " + STEP_SHORT[c.s].toLowerCase());
+          if (kind === "asset" && c.s === "initial") gaps.assetsEarly.add(n);
+        }
+        for (const n of c.ev.storage) {
+          if (classOf(n) === "ambiguous") gaps.ambiguous.add(n);
+          if (classOf(n) === "tracking" && (["initial","reject","withdraw"].includes(c.s) ||
+              (c.s === "partial" && vendorPurpose[n] !== "analytics")))
+            gaps.storage.add(n + " · " + label);
+        }
+      }
+      const stateCell = (ev) => ev.state === "unrun"
+        ? el("td", { class: "cr-ev is-unrun" }, "Not run")
+        : el("td", { class: "cr-ev is-unobserved" }, "Not observed");
+      const head = el("thead", null, el("tr", null, el("th", { scope: "col" }, "Service"), cols.map((c) => {
+        const th = el("th", { scope: "col" });
+        if (by[c.key]) {
+          const b = el("button", { type: "button", class: "cr-evcol", "data-evkey": c.key }, STEP_SHORT[c.s]);
+          b.addEventListener("click", () => select(c.key, true));
+          th.append(b);
+        } else th.append(STEP_SHORT[c.s]);
+        return th;
+      })));
+      const svcCell = (ev, n) => {
+        if (ev.state !== "ok") return stateCell(ev);
+        const r = ev.req.get(n), stored = ev.storage.has(n);
+        const parts = [];
+        if (r?.delivered) parts.push(el("span", { class: "cr-evb is-delivered" }, "Delivered" + (r.delivered > 1 ? " ×" + r.delivered : "")));
+        if (r?.attempted) parts.push(el("span", { class: "cr-evb is-attempted" }, "Unconfirmed" + (r.attempted > 1 ? " ×" + r.attempted : "")));
+        if (r && !r.known && !r.attempted && !r.delivered) parts.push(el("span", { class: "cr-evb is-attempted" }, "Attempted · delivery unknown"));
+        if (stored) parts.push(el("span", { class: "cr-evb is-stored" }, "Storage"));
+        return el("td", { class: "cr-ev" + (parts.length ? "" : " is-none") }, parts.length ? parts : "—");
+      };
+      const body = el("tbody", null);
+      for (const kind of ["tracking", "asset", "ambiguous"]) {
+        if (!byKind[kind].length) continue;
+        body.append(el("tr", { class: "cr-evgroup is-" + kind }, el("th", { scope: "rowgroup", colspan: String(STEPS.length + 1) }, EKIND[kind][0], el("span", null, " · " + EKIND[kind][1]))));
+        for (const n of byKind[kind])
+          body.append(el("tr", { "data-service": n, "data-class": kind }, el("th", { scope: "row" }, n), cols.map((c) => svcCell(c.ev, n))));
+      }
+      if (cols.some((c) => c.ev.state === "ok" && c.ev.unknown)) {
+        body.append(el("tr", { class: "cr-evgroup is-unknown" }, el("th", { scope: "rowgroup", colspan: String(STEPS.length + 1) }, EKIND.unknown[0], el("span", null, " · " + EKIND.unknown[1]))));
+        body.append(el("tr", { "data-class": "unknown" }, el("th", { scope: "row" }, "Unclassified"), cols.map((c) =>
+          c.ev.state !== "ok" ? stateCell(c.ev) : el("td", { class: "cr-ev" + (c.ev.unknown ? "" : " is-none") }, c.ev.unknown ? el("span", { class: "cr-evb is-unknown" }, c.ev.unknown + " counted") : "—"))));
+      }
+      if (!body.children.length)
+        body.append(el("tr", null, el("td", { colspan: String(STEPS.length + 1), class: "cr-ev is-none" }, "No recognized services in the observed scenarios.")));
+      const storeBody = el("tbody", null, Object.entries(RSTORES).map(([k, label]) => el("tr", { "data-store": k }, el("th", { scope: "row" }, label), cols.map((c) => {
+        if (c.ev.state !== "ok") return stateCell(c.ev);
+        if (!c.ev.storageSeen) return el("td", { class: "cr-ev is-none" }, "Not recorded");
+        const now = c.ev.stores[k] || [], add = c.ev.added[k] || [], rem = c.ev.removed[k] || [], u = c.ev.unrec[k] || 0;
+        const parts = [
+          el("span", { class: "cr-evn" }, now.length ? now.length + " recognized" : "None"),
+          add.length > 0 && el("span", { class: "cr-evb is-added", title: add.join(", ") }, "+" + add.join(", +")),
+          rem.length > 0 && el("span", { class: "cr-evb is-removed", title: rem.join(", ") }, "−" + rem.join(", −")),
+          u > 0 && el("span", { class: "cr-evb is-unknown" }, u + " unrecognized"),
+        ];
+        return el("td", { class: "cr-ev" + (now.length || add.length || rem.length || u ? "" : " is-none") }, parts);
+      }))));
+      const observed = cols.filter((c) => c.ev.state === "ok").length;
+      const table = (label, thead, tbody, cls) => el("div", { class: "cr-evscroll", tabindex: "0", role: "region", "aria-label": name + " " + label },
+        el("table", { class: "cr-evtable " + cls }, el("caption", { class: "cr-sr" }, name + ": " + label), thead, tbody));
+      return el("article", { class: "cr-evdev", "data-device": device, "aria-labelledby": id + "-ev-" + device },
+        el("header", { class: "cr-evhead" },
+          el("h5", { id: id + "-ev-" + device }, name, sub ? el("span", { class: "cr-devsub" }, " 390 × 844") : null),
+          el("dl", { class: "cr-evstats" },
+            [["Scenarios observed", observed + "/" + STEPS.length], ["Requests attempted", attempted], ["Delivered into sandbox", delivered], ["Services", names.size]]
+              .map(([k, v]) => el("div", null, el("dt", null, k), el("dd", null, String(v)))))),
+        table("service requests by scenario", head, body, "is-services"),
+        el("h6", { class: "cr-evsub" }, "Storage types and transitions"),
+        table("storage by scenario", head.cloneNode(true), storeBody, "is-storage"));
+    }).filter(Boolean);
+    for (const device of devices) {
+      device.querySelector(".is-storage th").textContent = "Storage";
+      const picker = el("select", { "aria-label": device.dataset.device + " evidence scenario" });
+      const columns = [...device.querySelectorAll(".is-services thead th")].slice(1);
+      columns.forEach((column, i) => picker.add(new Option(column.textContent, String(i))));
+      const update = () => {
+        for (const row of device.querySelectorAll("tr")) {
+          [...row.cells].slice(1).forEach((cell,i) => cell.classList.toggle("cr-other-step", i !== picker.selectedIndex));
+        }
+      };
+      picker.onchange = update;
+      update();
+      device.querySelector(".cr-evhead").append(el("label", {class:"cr-evpicker"}, "Compare by choice", picker));
+    }
+    // Cloned headers lose listeners; rebind scenario buttons.
+    devices.forEach((d) => d.querySelectorAll(".is-storage .cr-evcol").forEach((b) => b.addEventListener("click", () => select(b.dataset.evkey, true))));
+    if (!devices.length) return null;
+    const groups = [
+      gaps.storage.size && ["review", "Storage outside the selected purposes", [...gaps.storage], "Identify the writer and inspect expiry. Check whether rejection or withdrawal stops new writes and clears optional identifiers."],
+      gaps.refused.size && ["review", "Requests after rejection or withdrawal", [...gaps.refused], "Check for identifiers and optional events. A denied ping or library load alone cannot establish tracking."],
+      gaps.early.size && ["review", "Requests before a choice", [...gaps.early], "Check whether these were library loads, denied pings or optional events. Verify what left the browser."],
+      gaps.unobserved.length && ["incomplete", "Not observed", gaps.unobserved.map((g) => g.label), "The scanner could not make this choice. Check that the banner controls are recognizable and test the step by hand."],
+      gaps.unrun.length && ["incomplete", "Not run", gaps.unrun, "Run a full scan to cover every choice on both devices. Unrun steps lower coverage, they are not failures."],
+      gaps.unconfirmed.size && ["info", "Attempted, delivery unconfirmed", [...gaps.unconfirmed], "In DevTools › Network, check whether these requests were blocked or failed. Neither outcome proves the vendor recorded an event."],
+      gaps.ambiguous.size && ["info", "Ambiguous services", [...gaps.ambiguous], "Identify the script that owns this storage or request and give it a purpose in your notice."],
+      gaps.unknown.length && ["info", "Unknown storage or hosts", gaps.unknown, "Inspect DevTools › Application and Network on that step, then classify or remove the unrecognized entries."],
+      gaps.assetsEarly.size && ["info", "Assets and tag managers on first load", [...gaps.assetsEarly], "Confirm these load no optional tags before consent. A tag manager container must respect the consent state."],
+      gaps.noreplay.length && ["info", "No replay recorded", gaps.noreplay, "These steps fall back to matched names only. Delivery and storage types are unknown for them."],
+    ].filter(Boolean);
+    const hid = id + "-h-ev";
+    return el("section", { class: "cr-sec cr-evidence", id: "scan-evidence", "aria-labelledby": hid },
+      el("h4", { id: hid }, "Service evidence by device"),
+      el("p", { class: "cr-sub" }, "Attempted requests compared with copies delivered into the scanner’s sandbox, for each choice on each device. Delivered means the browser received a copy. This does not prove the vendor recorded an event."),
+      el("ul", { class: "cr-evlegend", "aria-label": "Service classes" }, ["tracking", "asset", "ambiguous", "unknown"].map((k) =>
+        el("li", { class: "is-" + k }, el("b", null, EKIND[k][0])))),
+      el("div", { class: "cr-evdevs" }, devices),
+      el("div", { class: "cr-gaps", id: "scan-gaps" },
+        el("h5", null, "Gaps and next steps"),
+        groups.length ? el("ul", null, groups.map(([level, title, items, next]) =>
+          el("li", { class: "cr-gap is-" + level },
+            el("div", { class: "cr-gaphead" }, el("span", { class: "pill" }, LEVEL[level] || "Note"), el("b", null, title), el("span", { class: "cr-gapn" }, String(items.length))),
+            el("p", { class: "cr-gapitems" }, items.slice(0, 12).join(" · ") + (items.length > 12 ? " · +" + (items.length - 12) + " more" : "")),
+            el("p", { class: "cr-gapnext" }, el("b", null, "Next: "), next))))
+          : el("p", { class: "cr-sub" }, "Every step on both devices has replay evidence and no gap was detected.")));
   }
 
   function zoomDialog(id) {
@@ -489,12 +655,12 @@
     "verify-storage": ["Verify storage before consent", "Clear site data, reload without choosing and check DevTools › Application. No analytics or replay cookies or storage keys should appear until a visitor accepts."],
     "check-google": ["Check Google Consent Mode", "Confirm the consent default runs before any Google tag, sets analytics_storage, ad_storage, ad_user_data and ad_personalization to denied, and that the update after a choice matches it."],
     "verify-controls": ["Verify the banner controls", "Make reject as easy as accept: on the same layer, with comparable size, contrast and wording, and no optional purpose ticked in advance."],
-    "inspect-requests": ["Inspect network requests", "In DevTools › Network, filter for the services listed here. No collection requests should be sent before a choice or after rejection."],
+    "inspect-requests": ["Inspect network requests", "In DevTools › Network, filter for the services listed here. Distinguish library downloads and denied pings from optional events carrying identifiers."],
     "test-withdrawal": ["Test withdrawal", "Accept, reopen the notice from its persistent link, withdraw, and confirm that trackers stop and their storage is removed on both desktop and phone."],
   };
   const AI_PROVIDERS = ["L92 Labs AI Smart Router","Anthropic","OpenAI","OpenRouter"];
 
-  function aiSection(id, ai, by, select) {
+  function aiSection(id, ai, by, select, sample) {
     if (!ai || typeof ai !== "object") return null;
     const status = ["assisted", "unavailable", "unused"].includes(ai.status) ? ai.status : "unavailable";
     const provider = AI_PROVIDERS.includes(ai.provider) ? ai.provider : "";
@@ -507,8 +673,9 @@
     const body = [];
     if (status === "assisted" && provider) {
       body.push(el("p", { class: "cr-sub", id: "scan-ai-attribution" },
-        "Suggested by " + provider + ", the operator's AI service, from fixed labels describing the banner controls and scenario counts. " +
-        "It did not see the address, screenshots or page text. Review each step yourself: this guidance does not change the score or the findings above."));
+        sample ? "Illustrative recommendations for this fixed example. No AI request was made." :
+        "Suggested by " + provider + " using scenario counts, request and storage changes by purpose, and Google consent states. The automatic runner can also use control types and positions to suggest fallback actions. " +
+        "The model did not see the address, screenshots or page text. This guidance does not change the score or the findings above."));
       if (tips.length)
         body.push(el("ol", { class: "cr-aitips", id: "scan-ai-tips" }, tips.map((t) =>
           el("li", { "data-tip": t }, el("b", null, AI_TIPS[t][0]), el("span", null, AI_TIPS[t][1])))));
@@ -750,7 +917,6 @@
       "section",
       { class: "cr-sec", "aria-labelledby": id + "-h-find" },
       el("h4", { id: id + "-h-find" }, "Findings"),
-      sample ? illustration() : null,
       el("ul", { class: "findings cr-findings", id: "scan-recs" }, findingItems.length ? findingItems : el("li", { class: "info cr-finding" }, el("span", { class: "pill" }, "Note"), el("span", { class: "cr-ftext" }, "No recommendations."))),
     );
 
@@ -946,8 +1112,31 @@
           ? "The browser profile sets language, time zone and GPC only. Check notices that depend on IP location from a network in each market."
           : "This scan used default browser settings. Check language, GPC and IP-based notices from each market."),
         el("li", null, "Verify saved consent records and downstream behavior, including server-side tags and requests skipped by this scan.")));
-    const aiSec = sample ? null : aiSection(id, ai, by, (key, scroll) => select(key, scroll));
-    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, head, verdict, scoreSec, matrix, findings, fixSec, aiSec, !sample && shotSec, manual, sugSec, zoom.node);
+    const aiSec = aiSection(id, ai, by, (key, scroll) => select(key, scroll), sample);
+    const evSec = evidenceSection(id, by, vendorPurpose, (key, scroll) => select(key, scroll));
+    // Same renderer for sample and live; the sample only adds this label and
+    // drops the dashboard handoff and baseline file actions.
+    const sampleNote = sample && el("p", { class: "cr-samplenote", id: "scan-sample-note", role: "note" },
+      el("b", null, "Static sample report. "),
+      "Follow the analytics cookie before consent and the advertising cookie that remains after withdrawal.");
+    const sections = [[scoreSec,"Score"],[evSec,"Services"],[matrix,"Journeys"],[findings,"Findings"],[fixSec,"Fixes"],[aiSec,"AI guidance"],[shotSec,"Screenshots"],[sugSec,"Notice"]];
+    const shortcuts = el("nav", { class:"cr-jump", "aria-label":"Report sections" });
+    for (const [section, label] of sections) {
+      if (!section) continue;
+      section.id ||= "report-" + label.toLowerCase().replaceAll(" ", "-");
+      section.tabIndex = -1;
+      shortcuts.append(el("a", {href:"#"+section.id}, label));
+    }
+    const jump = el("select", { "aria-label":"Go to report section" }, el("option", {value:""}, "Jump to section…"));
+    for (const a of shortcuts.querySelectorAll("a")) jump.add(new Option(a.textContent,a.hash.slice(1)));
+    jump.onchange = () => {
+      const section = document.getElementById(jump.value);
+      jump.selectedIndex = 0;
+      section?.focus({ preventScroll:true });
+      section?.scrollIntoView({block:"start"});
+    };
+    shortcuts.append(jump);
+    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, sampleNote, head, verdict, shortcuts, scoreSec, evSec, matrix, findings, fixSec, aiSec, shotSec, manual, sugSec, zoom.node);
     root.replaceChildren(wrap);
     if (tabOrder.length) {
       const first = tabOrder.find((r) => rowState(r)[0] === "review") || tabOrder[0];

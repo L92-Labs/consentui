@@ -72,8 +72,9 @@
           <div class="cs-kicker">Consent Inspector</div>
           <h1 id="scan-title">Does your banner<br />respect <em>choices?</em></h1>
           <p class="cs-lede">
-            Compare tracking before consent and after visitors accept, reject or withdraw. Check requests, storage and Google Consent Mode.
+            See which services load, set cookies or keep sending requests when visitors refuse, accept, withdraw or allow analytics only.
           </p>
+          <a class="cs-sample" href="/checker/demo">Explore an example report <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a>
           <form id="scan-form" class="cs-form" novalidate>
             <div class="cs-bar">
               <svg class="cs-globe" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>
@@ -108,7 +109,8 @@
               >
               <p class="cs-ai-help" id="scan-ai-help">
                 Off unless you tick it. Hosted scans use the L92 Labs AI Smart Router. Self-hosters can choose another provider. The scanner sends only
-                fixed labels describing the banner's controls (control types and position buckets) and scenario counts.
+                fixed labels describing the banner's controls (control types and position buckets), scenario counts and aggregate request, storage and consent signals.
+                On the automatic runner, AI can suggest a fallback for recognized consent controls. Browser checks verify the result.
                 It never sends the address, screenshots, page text, identifiers or cookies. Guidance is advisory, shown apart from the
                 evidence, and never changes the score. If no provider is set up, the standard checks run alone.
               </p>
@@ -136,7 +138,7 @@
             <p>Confirm you are a person to start the scan.</p>
           </div>
           <p role="status" id="scan-status" class="note" aria-live="polite"></p>
-          <a class="cs-sample" href="#scan-results">View a sample report ↓</a>
+          <a id="scan-link" href="#scan-results" hidden>View scan results ↓</a>
         </div>
         <figure class="cs-figure">
           <svg class="cs-wave" viewBox="0 0 560 304" role="img" aria-labelledby="cs-wave-label">

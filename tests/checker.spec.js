@@ -14,7 +14,8 @@ const types = {
 let server, base;
 test.beforeAll(async () => {
   server = createServer(async (req, res) => {
-    const path = normalize(new URL(req.url, "http://x").pathname).replace(/^(\.\.[/\\])+/, "");
+    const route = new URL(req.url, "http://x").pathname;
+    const path = normalize(["/checker/demo","/checker/"].includes(route) ? "/checker.html" : route.replace(/^\/checker\//, "/")).replace(/^(\.\.[/\\])+/, "");
     try {
       const body = await readFile(join(root, path === "/" ? "index.html" : path));
       res.writeHead(200, { "Content-Type": types[extname(path)] || "application/octet-stream" });
@@ -345,15 +346,21 @@ test("Example is local, responsive, and replaced entirely by a live report", asy
   page.on("pageerror", (error) => errors.push(error.message));
   const outside = await open(page);
   const report = page.locator("#scan-results");
+  await expect(report).toBeHidden();
+  await page.locator(".cs-sample").click();
+  await expect(page).toHaveURL(base + "/checker/demo");
   await expect(report).toHaveAttribute("data-report", "sample");
+  await expect(report.locator("#scan-ai-guidance")).toBeVisible();
+  await expect(report.locator("#scan-shots img")).toHaveCount(2);
+  await expect(report).toContainText("10 of 10 scenarios observed");
   await expect(report).toContainText(/sample|synthetic/i);
   await expect(report).toContainText("foldpress.example");
   await expect(report.locator("#scan-handoff")).toHaveCount(0);
   await expect(report.locator(".scenario")).toHaveCount(10);
   const replay = report.locator(".cr-replay:visible");
-  await expect(replay).toContainText("Synthetic example");
+  await expect(replay).toBeVisible();
   await replay.locator(".cr-event-row").first().click();
-  await expect(replay.locator(".cr-event-context")).toContainText("Google Analytics");
+  await expect(replay.locator(".cr-event-context")).toBeVisible();
   const toggle = replay.locator('button[data-kind="action"]');
   await toggle.click();
   await expect(replay.locator(".is-action").first()).toBeHidden();
@@ -365,6 +372,8 @@ test("Example is local, responsive, and replaced entirely by a live report", asy
   }
   expect(calls).toEqual([]);
   expect(outside).toEqual([]);
+  await page.getByRole("button", {name:"Check your site"}).click();
+  await expect(page).toHaveURL(base + "/checker/");
   await page.fill("#scan-url", "shop.example.org/catalog?q=private#token");
   await page.check("#scan-approved");
   await page.click("#scan-start");
@@ -622,4 +631,42 @@ test("First-load evidence separates shared cookies, resource requests and denied
   await replay.locator(".cr-event-row").click();
   await expect(replay).toContainText("100, 150, 200, 210, 230");
   await expect(page.locator(".cr-fix").filter({ hasText: "Test the action manually" })).toHaveCount(1);
+});
+
+test("a granted default remains in effect after refusal unless overridden", async ({page})=>{
+  const result=structuredClone(SCAN);
+  for(const row of result.results.filter(r=>["reject","withdraw"].includes(r.scenario))){
+    row.observed=true;
+    row.google={default:{ad_storage:"granted", analytics_storage:"granted"},update:{analytics_storage:"denied"}};
+  }
+  await mockApi(page,{config:{},result});
+  await open(page);
+  await page.fill("#scan-url",result.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  for(const stage of ["After reject","After withdrawal"])
+    await expect(page.locator("#scan-recs")).toContainText(stage + ", the default still grants ad_storage with no overriding update observed.");
+  await expect(page.locator("#scan-recs")).not.toContainText("No recognized storage or granted update");
+});
+
+test("static report presents actual evidence without triggering a scan, live AI or a project write",async({page})=>{
+  const apiCalls=[];
+  page.on("request",req=>{if(req.url().includes("/api/")||req.method()!=="GET")apiCalls.push(req.method())});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(base+"/checker/demo");
+  await expect(page.locator("#scan-score")).toHaveAttribute("data-coverage","100");
+  await expect(page.locator("#scan-ai-attribution")).toContainText("Illustrative");
+  await expect(page.locator("#scan-ai-attribution")).not.toContainText("Suggested by");
+  await expect(page.locator("#scan-evidence")).not.toContainText("None000");
+  await expect(page.locator("#scan-gaps")).toContainText("Meta Pixel");
+  const desktop=page.locator('.cr-evdev[data-device="desktop"]');
+  await desktop.locator("select").selectOption("3");
+  expect(await desktop.locator(".is-services thead th:visible").last().evaluate(th => th.clientWidth)).toBeGreaterThan(120);
+  await expect(desktop.locator('[data-service="Meta Pixel"] .is-stored:visible')).toHaveCount(1);
+  await desktop.locator(".is-services [data-evkey=withdraw]").click();
+  await expect(page.locator(".scenario[data-scenario=withdraw]")).toBeVisible();
+  await page.locator(".cr-jump select").selectOption("scan-ai-guidance");
+  await expect(page.locator("#scan-ai-guidance")).toBeInViewport();
+  await expect(page.locator("#scan-baseline,#scan-handoff")).toHaveCount(0);
+  expect(apiCalls).toEqual([]);
 });

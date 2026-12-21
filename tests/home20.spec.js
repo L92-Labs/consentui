@@ -14,7 +14,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 function fileFor(pathname) {
   const clean = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, "");
   let file = clean.startsWith("/docs/") ? join(root, "docs", clean.slice(6)) : join(root, "public", clean);
-  if (clean === "/checker/") file = join(root, "docs/checker.html");
+  if (clean === "/checker/" || clean === "/checker/demo") file = join(root, "docs/checker.html");
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   return existsSync(file) ? file : null;
 }

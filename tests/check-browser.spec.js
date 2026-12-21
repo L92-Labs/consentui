@@ -168,9 +168,9 @@ test("replayed cookies clear on withdrawal and partial Consent Mode updates comp
     async () =>
       new Response(
         `<body>
- <button id="onetrust-accept-btn-handler">Yes</button>
- <button class="ot-sdk-show-settings">Open</button>
- <button id="reject-all-handler" onclick="document.cookie='_ga=; Max-Age=0; path=/'">Reject</button>
+ <button id="onetrust-accept-btn-handler" onclick="this.hidden=true">Yes</button>
+ <button class="ot-sdk-show-settings" onclick="this.nextElementSibling.hidden=false">Open</button>
+ <button hidden id="reject-all-handler" onclick="this.hidden=true;document.cookie='_ga=; Max-Age=0; path=/'">Reject</button>
  <script>window.dataLayer=[['consent','update',{analytics_storage:'granted'}],['consent','update',{ad_storage:'denied'}]]</script>`,
         {
           headers: {
@@ -208,7 +208,7 @@ test("late banner requests stay in the pre-choice phase and font parameters are 
       }, 1550);
       setTimeout(() => {
         document.body.insertAdjacentHTML("beforeend",
-          '<button class="cc-allow">Accept</button><button class="cc-deny">Reject</button>');
+          '<button class="cc-allow" onclick="this.hidden=true">Accept</button><button class="cc-deny" onclick="this.hidden=true">Reject</button>');
       }, 1900);
     </script>`) : new Response("fixture"));
   const row = key => report.results.find(r => r.scenario === key);
