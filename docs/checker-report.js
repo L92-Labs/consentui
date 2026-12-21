@@ -445,7 +445,7 @@
   // screenshots, request URLs, storage names or finding text.
   function comparisonKey(data, profile) {
     const route = data.network;
-    return profileKey(profile) + (data.results?.some(r => r.followUp) ? "|extended" : "") + (route ? "|" + route.runner + "|" + (route.colo || "unknown") : "");
+    return profileKey(profile) + (data.deep ? "|deep" : "") + (data.results?.some(r => r.followUp) ? "|extended" : "") + (route ? "|" + route.runner + "|" + (route.colo || "unknown") : "");
   }
   function baselineOf(data, profile, score) {
     return {
@@ -749,6 +749,20 @@
         sample ? "Illustrative recommendations for this fixed example. No AI request was made." :
         "Suggested by " + provider + " using scenario counts, request and storage changes by purpose, and Google consent states. The automatic runner can also use control types and positions to suggest fallback actions. " +
         "The model did not see the address, screenshots or page text. This guidance does not change the score or the findings above."));
+      const reviewed = {
+        "request-after-action":"A request followed the action. It may be a cookieless ping. Compare its storage signals with the saved setting.",
+        "repeat-difference":"Activity varied between visits. Compare loading order before changing any triggers.",
+        "repeat-write":"A matching service wrote storage again. Check for a shared trigger across pages.",
+        "repeat-grant":"A grant appeared again. Compare the update time with the first outgoing request.",
+        "request-before-default":"The request preceded the captured default. Look for a late default or a separate queue.",
+        "choice-write":"Storage changed during this choice. A documented measurement exemption could change the assessment.",
+        "choice-grant":"A grant appeared during this choice. A delayed update could explain the order.",
+        "device-difference":"The results differed by device. Check whether each layout offers the same choices.",
+      };
+      for (const check of Array.isArray(ai.checks) ? ai.checks : []) {
+        if (actions.includes(check.scenario) && typeof check.evidence === "string" && Object.hasOwn(reviewed,check.evidence))
+          body.push(el("p",{class:"cr-sub"},el("strong",null,NAMES[check.scenario][0]+" · "),reviewed[check.evidence]));
+      }
       if (tips.length)
         body.push(el("ol", { class: "cr-aitips", id: "scan-ai-tips" }, tips.map((t) =>
           el("li", { "data-tip": t }, el("b", null, AI_TIPS[t][0]), el("span", null, AI_TIPS[t][1])))));
@@ -1217,7 +1231,7 @@
 
     const untested = [
       !partialRun && "partial choices",
-      "a return visit",
+      !results.some(r=>r.followUp?.observed && typeof r.followUp.persisted==="boolean") && "a return visit",
       !(has("withdraw") && (has("mobile-withdraw") || !has("mobile"))) && "withdrawal",
     ].filter(Boolean);
     const manual = el("section", { class: "cr-sec cr-manual" },
@@ -1225,8 +1239,8 @@
       el("p", null, "This scan supports a CMP compliance review. It cannot certify legal compliance."),
       el("ul", null,
         el("li", null, "Compare the purposes and vendors shown in your notice with the services you actually use."),
-        el("li", null, "Test " + (untested.length > 1 ? untested.slice(0, -1).join(", ") + " and " + untested.at(-1) : untested[0]) + " on mobile and desktop in each market you serve."),
-        partialRun && el("li", null, "This scan tried analytics only. Test other combinations, such as marketing without analytics, in your notice."),
+        untested.length > 0 && el("li", null, "Test " + (untested.length > 1 ? untested.slice(0, -1).join(", ") + " and " + untested.at(-1) : untested[0]) + " on mobile and desktop in each market you serve."),
+        partialRun && !data.deep && el("li", null, "This scan tried analytics only. Test other combinations, such as marketing without analytics, in your notice."),
         el("li", null, profile
           ? "The browser profile sets language, time zone and GPC only. Check notices that depend on IP location from a network in each market."
           : "This scan used default browser settings. Check language, GPC and IP-based notices from each market."),

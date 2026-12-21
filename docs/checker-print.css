@@ -8,8 +8,8 @@
   @page { size: A4; margin: 12mm 14mm 11mm; }
 
   /* Only the brief prints: hide everything that neither is nor contains it. */
-  html:has(#scan-print) body :not(#scan-print):not(#scan-print *):not(:has(#scan-print)) { display: none !important; }
-  html:has(#scan-print), html:has(#scan-print) body, html:has(#scan-print) body :has(#scan-print) {
+  html:not(.dp-print):has(#scan-print) body :not(#scan-print):not(#scan-print *):not(:has(#scan-print)) { display: none !important; }
+  html:not(.dp-print):has(#scan-print), html:not(.dp-print):has(#scan-print) body, html:not(.dp-print):has(#scan-print) body :has(#scan-print) {
     display: block !important; position: static !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; box-shadow: none !important; background: #fff !important;
     width: auto !important; max-width: none !important; min-height: 0 !important; height: auto !important;
@@ -193,4 +193,80 @@
   #scan-print .crp-ledger thead th {background:var(--wash);font-weight:650}
   #scan-print .crp-ledger th:first-child {width:24%}
   #scan-print .crp-impl a {color:inherit}
+}
+@media print {
+  /* Executive summary: what works · needs correction · business impact. */
+  #scan-print .crp-exec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4mm; padding: 3mm 0 2.6mm; border-bottom: .6pt solid var(--line); break-inside: avoid; }
+  #scan-print .crp-exec h2 { font-size: 6.8pt; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  #scan-print .crp-exec .is-ok h2 { color: var(--green); }
+  #scan-print .crp-exec .is-bad h2 { color: var(--red); }
+  #scan-print .crp-exec ul { margin: 1mm 0 0; padding: 0; list-style: none; }
+  #scan-print .crp-exec li { position: relative; padding-left: 2.6mm; margin-top: .7mm; font-size: 7.8pt; line-height: 1.32; }
+  #scan-print .crp-exec li::before { content: ""; position: absolute; left: 0; top: 1.5mm; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: var(--muted); }
+  #scan-print .crp-exec .is-ok li::before { background: var(--green); }
+  #scan-print .crp-exec .is-bad li::before { background: var(--red); }
+  #scan-print .crp-exec p { margin-top: 1mm; font-size: 7.8pt; line-height: 1.36; font-weight: 600; }
+  #scan-print[lang="fr"] .crp-exec li, #scan-print[lang="fr"] .crp-exec p { font-size: 7.4pt; }
+  /* Shared consent + tracking scores. */
+  #scan-print .crp-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 3mm; }
+  #scan-print .crp-duo .crp-num b { font-size: 20pt; }
+  #scan-print .crp-duo > .crp-cov { grid-column: 1 / -1; margin-top: .8mm; }
+  #scan-print .crp-done { margin-top: 1mm; font-size: 7.8pt; font-weight: 650; color: var(--green); }
+  /* Page 4: evidence appendix. */
+  #scan-print .crp-evidence { break-before: page; }
+  #scan-print .crp-evidence .crp-lede { margin: 2mm 0 1mm; font-size: 8.6pt; }
+  #scan-print .crp-evid { break-before: auto; padding-top: 2mm; }
+  #scan-print .crp-evid thead th:first-child { width: 20%; }
+  #scan-print .crp-sources { margin: 1.4mm 0 0; padding-left: 4mm; font-size: 7.6pt; line-height: 1.4; }
+  #scan-print .crp-sources a { color: inherit; text-decoration: underline; }
+}
+@media print {
+  /* The summary strip takes the room the lede used to: keep the brief to one page. */
+  #scan-print .crp-brief .crp-hero { padding: 4.6mm 0 4mm; }
+  #scan-print .crp-brief .crp-hero h1 { font-size: 19pt; }
+  #scan-print .crp-brief .crp-lede { margin-top: 2mm; font-size: 8.8pt; line-height: 1.42; }
+  #scan-print .crp-brief .crp-sec { padding-top: 3.4mm; }
+  #scan-print .crp-brief .crp-action { padding: 2.2mm 0; }
+  #scan-print .crp-brief .crp-action p { font-size: 8.2pt; }
+  #scan-print[lang="fr"] .crp-brief .crp-hero h1 { font-size: 17pt; }
+  #scan-print .crp-brief:has(.crp-france) .crp-exec { padding-block: 2mm; }
+}
+@media print {
+  /* France guidance adds a block: tighten the brief a step further. */
+  #scan-print .crp-brief:has(.crp-france) .crp-hero { padding-block: 2.4mm; }
+  #scan-print .crp-brief:has(.crp-france) .crp-lede { font-size: 8.2pt; line-height: 1.36; }
+  #scan-print .crp-brief:has(.crp-france) .crp-exec { gap: 3mm; padding-block: 1.6mm; }
+  #scan-print .crp-brief:has(.crp-france) .crp-exec :is(li, p) { font-size: 7pt; line-height: 1.28; }
+  #scan-print .crp-brief:has(.crp-france) .crp-action { padding-block: 1.5mm; }
+  #scan-print .crp-brief:has(.crp-france) .crp-action p { font-size: 7.8pt; line-height: 1.34; }
+  #scan-print .crp-brief:has(.crp-france) .crp-action .crp-where { font-size: 7pt; }
+  #scan-print .crp-brief:has(.crp-france) .crp-journeys :is(th, td) { padding-block: .6mm; }
+  #scan-print .crp-brief:has(.crp-france) .crp-foot { margin-top: 2.4mm; }
+}
+@media print {
+  #scan-print .crp-duo .crp-kicker { font-size: 6pt; letter-spacing: .05em; }
+  /* French runs ~15% longer than English: one more notch on the brief. */
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-hero { padding-block: 3.4mm 3mm; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-lede { font-size: 8.4pt; line-height: 1.38; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-exec { padding-block: 2mm; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-exec :is(li, p) { font-size: 7.1pt; line-height: 1.28; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-sec { padding-top: 2.8mm; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-action { padding-block: 1.7mm; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-action p { font-size: 7.9pt; line-height: 1.34; }
+  #scan-print[lang="fr"] .crp-brief:not(:has(.crp-france)) .crp-journeys :is(th, td) { padding-block: .7mm; }
+}
+
+@media print {
+  #scan-print .crp-duo .crp-num b.crp-pending { font-size: 12pt; }
+  #scan-print .crp-duo .crp-band { font-size: 7pt; }
+  #scan-print .crp-duo .crp-num { min-height: 23pt; display: flex; align-items: baseline; }
+}
+@media print {
+  #scan-print .crp-evid table { line-height: 1.16; }
+  #scan-print .crp-evid :is(th, td) { padding: .65mm .85mm .65mm 0; }
+  #scan-print .crp-evid thead th:first-child { width: 18%; }
+  #scan-print .crp-evid thead th:nth-child(2) { width: 8%; }
+  #scan-print .crp-evid thead th:nth-child(5) { width: 17%; }
+  #scan-print .crp-evid thead th:nth-child(6) { width: 8%; }
+  #scan-print .crp-evid thead th:nth-child(8) { width: 13%; }
 }

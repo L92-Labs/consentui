@@ -133,7 +133,7 @@ export async function detectWoptimo(page) {
   }
 }
 
-export async function woptimoAction(page, action, onSaved) {
+export async function woptimoAction(page, action, onSaved, beforeFinal) {
   try {
     const url = page.url();
     const press = async (selector) => {
@@ -178,6 +178,7 @@ export async function woptimoAction(page, action, onSaved) {
           return false;
       }
       if (current.selected.length !== 0) return false;
+      if (action === "withdraw") await beforeFinal?.();
       await press(selectors.save);
     } else await press(selectors[action]);
     await page.waitForTimeout(500);

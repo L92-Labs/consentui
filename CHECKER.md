@@ -27,10 +27,24 @@ With a dashboard configured, the handoff opens an unsaved project using the repo
 
 Choose a completed step in **Consent evidence**. Recorded events describe the isolated replay. The comparison checklist for Google Tag Assistant runs in this tab. A human must reproduce the journey independently. Checking a box never changes the score.
 
-- **Cookie lifecycle** compares each context with its prior checkpoint. Created means newly visible. Renewed means a matching write attempt or extended expiry. Retained means still visible with no detected renewal. Deleted means no longer visible, including possible expiry. A named lookup records an attempt. A whole-jar read cannot tell which value a script used. A vendor label is inferred from a name pattern. Changes between checkpoints can be missed.
+- **Cookie lifecycle** compares each context with its prior checkpoint. Created means newly visible. Current reports count an observed expiry extension as renewal. Older reports may include a write attempt. Retained means still visible with no detected renewal. Deleted means no longer visible, including possible expiry. A named lookup records an attempt. A whole-jar read cannot tell which value a script used. A vendor label is inferred from a name pattern. Changes between checkpoints can be missed.
 - **Possible identifier fields** checks query names and supported form or JSON POST keys up to 65,536 characters for user ID, UID, email and custom dimension patterns. Only predefined field classes and service labels appear in reports. The checker blocks POST delivery. Values, raw bodies and cookie contents are excluded from this evidence. A category cannot establish that the value was personal or that a server received it.
 - **Command timing** compares observed data layer pushes with selected resource start times relative to page navigation. A tag can replace the queue or use a custom layer. The older replay samples commands at checkpoints. Its timestamps cannot prove when consent changed. Commands and requests made during a click can precede the saved setting. Verify their order before acting.
 - Service checks link to vendor setup documentation where available. Unmapped services get a manual review link. Scoring remains deterministic and independent of AI suggestions.
+
+## Deep audit
+
+Select **Deep audit** in the Inspector or send `journey: true` and `deep: true` in the approved check request. Deep mode includes the extended return visits. Allow up to four minutes for an interactive check. Set proxy timeouts accordingly.
+
+The ten desktop and phone rows stay comparable. Additional visits look for delayed activity after 15 seconds, a same-site follow-up page and changes of mind. Supported controls can isolate marketing or preferences, restrict an earlier acceptance, or accept after rejection. A banner that cannot isolate a purpose leaves that visit incomplete. Extra visits share retrieval limits and a 165-second browser budget. The report separates unavailable actions, timed-out visits and skipped requests.
+
+- **Consent choices** evaluates the saved purposes for four actions on each device, including persistence when a return visit was attempted.
+- **Tracking** evaluates recognized browser storage before a choice and after rejection, withdrawal and analytics-only consent. It compares cookies, local storage, session storage and IndexedDB observations. Missing or truncated reads are flagged. A setter attempt alone cannot prove that storage changed.
+- **Evidence coverage** counts decisive checks. Each score needs at least 70% coverage in its own category. A conditional storage change prevents a perfect storage rating. A repeatable storage issue requires the same recognized service on the original and two comparable repeats. Withdrawal requires a checkpoint at the final save. A network request alone never deducts points.
+- **Before and after** accepts a downloaded snapshot or one explicitly remembered in this browser. Match the origin, browser profile, devices, mode, runner and scoring version. Scores are compared only for matching decisive checks. Check the same page both times. The snapshot omits URL paths and cannot detect a path change.
+- **PDF** defaults to a one-page brief in English or French. Add the action plan, technical detail and evidence appendix for the service observations and repeat counts.
+
+The scores describe the replay only. They cannot establish an audience-measurement exemption, server-side delivery or compliance. AI is optional and may suggest additional repeat visits and review guidance. It cannot change the evidence or grades.
 
 ## Browser profiles and partial choices
 
@@ -96,7 +110,7 @@ gcloud run deploy consentui-checker \
   --image REGION-docker.pkg.dev/PROJECT/REPO/consentui-checker:TAG \
   --region REGION \
   --no-allow-unauthenticated \
-  --concurrency 1 --cpu 2 --memory 2Gi --timeout 120 \
+  --concurrency 1 --cpu 2 --memory 2Gi --timeout 300 \
   --max-instances 3 \
   --set-env-vars CHECK_PUBLIC_URL=https://SERVICE_URL
 ```

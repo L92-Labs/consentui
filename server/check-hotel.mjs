@@ -113,12 +113,13 @@ async function clickInPlace(page, target) {
 }
 
 // Exactly one visible, enabled CMP button, clicked as a user would.
-async function press(page, selector, scope = OWN) {
+async function press(page, selector, scope = OWN, beforeFinal) {
   if (await conflicting(page)) return false;
   const target = page.locator(selector).filter({ visible: true });
   if ((await target.count()) !== 1) return false;
   if (!(await target.isEnabled())) return false;
   if (!(await plain(target, scope, ["BUTTON"]))) return false;
+  await beforeFinal?.();
   return clickInPlace(page, target);
 }
 
@@ -258,12 +259,12 @@ async function reopen(page) {
   );
 }
 
-async function withdraw(page, onSaved) {
+async function withdraw(page, onSaved, beforeFinal) {
   const before = await saved(page);
   // Withdrawal needs something to withdraw.
   if (!before || !(before.analytics || before.ads)) return false;
   if (!(await modalReady(page)) && !(await reopen(page))) return false;
-  if (!(await press(page, M_REFUSE))) return false;
+  if (!(await press(page, M_REFUSE, OWN, beforeFinal))) return false;
   await settle(page);
   return (await expectSaved(page, { analytics: false, ads: false }, onSaved)) && (await closed(page));
 }
@@ -283,13 +284,13 @@ async function partial(page, onSaved) {
   return (await expectSaved(page, { analytics: true, ads: false }, onSaved)) && (await closed(page));
 }
 
-export async function hotelAction(page, action, onSaved) {
+export async function hotelAction(page, action, onSaved, beforeFinal) {
   if (!ACTIONS.includes(action)) return false;
   try {
     if (action === "accept") return await decide(page, true, onSaved);
     if (action === "reject") return await decide(page, false, onSaved);
     if (action === "reopen") return await reopen(page);
-    if (action === "withdraw") return await withdraw(page, onSaved);
+    if (action === "withdraw") return await withdraw(page, onSaved, beforeFinal);
     return await partial(page, onSaved);
   } catch {
     return false;

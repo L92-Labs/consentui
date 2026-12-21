@@ -48,11 +48,78 @@ export function fieldKinds(params, body, indicators) {
   return [...kinds];
 }
 
+// This function also runs serialized in the main document. Only look up a
+// nonstandard global when a Google loader explicitly identifies the queue.
+export function readGoogleQueues() {
+  const queues = new Set(), queueIndicators = new Set();
+  const { own } = {
+    own(obj, key) { return obj == null ? undefined : Object.getOwnPropertyDescriptor(obj, key)?.value; },
+  };
+  let standard;
+  try { standard = window.dataLayer; } catch { /* inaccessible page global */ }
+  if (Array.isArray(standard)) queues.add(standard);
+  for (const script of document.querySelectorAll("script[src]")) {
+    if (queues.size >= 8) break;
+    try {
+      const url = new URL(script.src);
+      if (url.origin !== "https://www.googletagmanager.com" || url.username || url.password) continue;
+      const id = url.searchParams.get("id") || "";
+      if (!(url.pathname === "/gtm.js" && /^GTM-[A-Z0-9]{1,32}$/.test(id)) &&
+          !(url.pathname === "/gtag/js" && /^(?:(?:G|GT)-[A-Z0-9]{1,32}|AW-\d{1,20})$/.test(id))) continue;
+      const key = url.searchParams.get("l");
+      if (!key || !/^[A-Za-z_$][\w$]{0,63}$/.test(key)) continue;
+      const queue = own(window, key);
+      if (Array.isArray(queue)) queues.add(queue);
+    } catch { /* unreadable loader or global */ }
+  }
+  const google = {}, sequence = [];
+  let regionalDefaults = false, truncated = false, active = 0, customQueue = false;
+  for (const queue of queues) {
+    const before = sequence.length;
+    try {
+      const length = own(queue, "length");
+      if (!Number.isSafeInteger(length)) continue;
+      if (length > 250) truncated = true;
+      for (let i = Math.max(0, length - 250); i < length; i++) {
+        const cmd = own(queue, i), kind = own(cmd, 0), phase = own(cmd, 1), args = own(cmd, 2);
+        if (kind === "config" || kind === "event") sequence.push(kind);
+        if (kind === "set") {
+          for (const flag of ["ads_data_redaction", "url_passthrough"]) {
+            if ((phase === flag && args === true) || own(phase, flag) === true)
+              queueIndicators.add(flag.replaceAll("_", "-"));
+          }
+        }
+        if (kind !== "consent" || !["default", "update"].includes(phase)) continue;
+        sequence.push(phase);
+        if (phase === "default") {
+          if (args && Object.hasOwn(args, "region")) regionalDefaults = true;
+          const wait = own(args, "wait_for_update");
+          if (Number.isSafeInteger(wait) && wait > 0) queueIndicators.add("wait-for-update");
+        }
+        for (const key of ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"]) {
+          const state = own(args, key);
+          if (state === "denied" || state === "granted") (google[phase] ??= {})[key] = state;
+        }
+      }
+    } catch { truncated = true; }
+    if (sequence.length > before) {
+      active++;
+      if (queue !== standard) customQueue = true;
+    }
+  }
+  if (regionalDefaults) delete google.default;
+  // Snapshots cannot establish ordering or precedence between queues.
+  const ambiguous = active > 1;
+  return { google: ambiguous ? {} : google, sequence: ambiguous ? [] : sequence,
+    regionalDefaults, truncated: truncated || ambiguous, customQueue, queueIndicators: [...queueIndicators] };
+}
+
 // Serialized into each main document. All returned data is untrusted.
 export function installObserver() {
   if (window !== top) return;
   let jar = false, start = 0, commands = [];
-  const reads = new Set(), writes = new Map(), configs = new Set();
+  const reads = new Set(), writes = new Map(), configs = new Set(), events = [];
+  const incompleteStores = new Set();
   let duplicateConfig = false;
   // Method syntax keeps the Worker bundler's function-name helper outside
   // this serialized browser callback. There is no module scope on the page.
@@ -64,15 +131,22 @@ export function installObserver() {
       if (configs.has(id)) duplicateConfig = true;
       else if (configs.size < 200) configs.add(id);
     },
-    write(name) {
-      if (!name || name.length > 256 || (writes.size >= 200 && !writes.has(name))) return;
-      const item = { name, ms: performance.now() };
+    observe(name, store, action) {
+      if (typeof name !== "string" || !name) return;
+      if (name.length > 256) {
+        incompleteStores.add(store);
+        return;
+      }
+      const item = { name, store, action, ms: performance.now() };
       const script = document.currentScript;
       if (script && typeof script.src === "string") {
         const url = script.src ? new URL(script.src) : null;
         if (!url || url.origin === location.origin) item.firstParty = true;
         else if (url.protocol === "https:" && !url.port) item.host = url.hostname;
       }
+      if (events.length < 200) events.push(item);
+      else incompleteStores.add(store);
+      if (store !== "cookie" || action !== "setter-attempt" || (writes.size >= 200 && !writes.has(name))) return;
       const prior = writes.get(name);
       if (prior && (prior.firstParty !== item.firstParty || prior.host !== item.host))
         writes.set(name, { name });
@@ -96,21 +170,49 @@ export function installObserver() {
         cookie.set.call(this, value);
         if (this !== document || typeof value !== "string" || !value.includes("=")) return;
         try {
-          helpers.write(value.slice(0, value.indexOf("=")).trim());
+          helpers.observe(value.slice(0, value.indexOf("=")).trim(), "cookie", "setter-attempt");
         } catch { /* source inspection must not interfere with the page */ }
       },
     });
   }
   if (window.CookieStore) {
-    for (const method of ["get", "getAll"]) {
+    for (const method of ["get", "getAll", "set", "delete"]) {
       const original = CookieStore.prototype[method];
       if (!original) continue;
       CookieStore.prototype[method] = function (...args) {
         const result = original.apply(this, args);
-        const name = typeof args[0] === "string" ? args[0] :
-          args[0] && Object.getOwnPropertyDescriptor(args[0], "name")?.value;
-        if (name == null) jar = true;
-        else helpers.remember(reads, name);
+        try {
+          const name = typeof args[0] === "string" ? args[0] :
+            args[0] && Object.getOwnPropertyDescriptor(args[0], "name")?.value;
+          const action = method === "set" ? "setter-attempt" : method === "delete" ? "delete-attempt" : "read";
+          if (action === "read") {
+            if (name == null) jar = true;
+            else helpers.remember(reads, name);
+          }
+          helpers.observe(name, "cookie", action);
+        } catch { /* unreadable options */ }
+        return result;
+      };
+    }
+  }
+
+  // Never fetch values, enumerate records or open a database. An open()
+  // call alone is not a write. Database existence comes from snapshots.
+  for (const [proto, methods] of [
+    [window.Storage?.prototype, { getItem: "read", setItem: "setter-attempt", removeItem: "delete-attempt" }],
+    [window.IDBFactory?.prototype, { deleteDatabase: "delete-attempt" }],
+  ]) {
+    for (const [method, action] of Object.entries(methods)) {
+      const original = proto?.[method];
+      if (typeof original !== "function") continue;
+      proto[method] = function (...args) {
+        const result = original.apply(this, args);
+        try {
+          const store = method === "deleteDatabase" ? "indexedDB" :
+            this === window.localStorage ? "localStorage" :
+            this === window.sessionStorage ? "sessionStorage" : null;
+          if (store) helpers.observe(args[0], store, action);
+        } catch { /* storage may be restricted */ }
         return result;
       };
     }
@@ -167,7 +269,9 @@ export function installObserver() {
         } catch { /* non-URL resource */ }
       }
       start = performance.now();
-      const sample = { commands, resources, jar, reads: [...reads], writes: [...writes.values()], duplicateConfig };
+      const sample = { commands, resources, jar, reads: [...reads], writes: [...writes.values()],
+        events: events.splice(0), incompleteStores: [...incompleteStores], duplicateConfig };
+      incompleteStores.clear();
       duplicateConfig = false;
       commands = [];
       reads.clear();
@@ -212,14 +316,36 @@ function measurement(vendor, params, { path, firstParty, kind }, indicators) {
   );
 }
 
+const validMs = ms => Number.isFinite(ms) && ms >= 0 && ms <= 3600000;
+const webStores = { localStorage: "local", sessionStorage: "session", indexedDB: "idb" };
+const stores = ["cookie", ...Object.keys(webStores)];
+
+function projectTiming(timing, requests) {
+  if (!validMs(timing?.elapsedMs)) return;
+  const { elapsedMs, actionStartMs, actionEndMs } = timing;
+  const result = {
+    elapsedMs: Math.round(elapsedMs),
+    requests: requests.filter(r => r.ms <= elapsedMs).map(({ vendor, ms }) => ({ vendor, ms: Math.round(ms) })),
+  };
+  if (validMs(actionStartMs) && validMs(actionEndMs) && actionStartMs <= actionEndMs && actionEndMs <= elapsedMs) {
+    result.actionStartMs = Math.round(actionStartMs);
+    result.actionEndMs = Math.round(actionEndMs);
+  }
+  return result;
+}
+
 // Cookie identity stays private to a single browser context. Compare expiry
 // metadata and explicit rewrites without saving cookie contents or digests.
 export function observations() {
-  let previous = new Map();
+  let previous = new Map(), previousIncomplete = new Set();
+  const snapshots = new Map(), requests = [];
   const fields = new Map(), indicators = new Set(), scripts = new Map();
   return {
     request(vendor = "Unknown", params, body, context = {}) {
-      const { kind, host, path } = context;
+      const { kind, host, path, ms } = context;
+      if (!catalog.has(vendor)) vendor = "Unknown";
+      if (vendor !== "Unknown" && ["fetch", "xhr", "ping", "image", "other"].includes(kind) &&
+          validMs(ms) && requests.length < limit) requests.push({ vendor, ms });
       if (kind === "script") {
         if (vendor === "Google Tag Manager" && path === "/gtm.js" &&
             /^GTM-[A-Z0-9]{1,32}$/.test(params.get("id") || "")) indicators.add("gtm");
@@ -233,12 +359,38 @@ export function observations() {
       for (const kind of fieldKinds(params, body, hints))
         if (fields.size < limit) fields.set(vendor + ":" + kind, { vendor, kind });
     },
-    checkpoint(cookies, sample = {}, attempts = new Set()) {
-      const current = new Map(), storage = new Map();
+    checkpoint(cookies, sample = {}, attempts = new Set(), timing, data = {}) {
+      sample ??= {};
+      const current = new Map(), storage = new Map(), lifecycle = new Map();
+      const browserSample = !!timing || Object.values(webStores).some(key => Object.hasOwn(data, key));
+      const incomplete = new Set(list(sample.incompleteStores).filter(store => stores.includes(store)));
+      if (sample.events?.length > limit) for (const store of stores) incomplete.add(store);
+      if (sample.writes?.length > limit || sample.reads?.length > limit) incomplete.add("cookie");
+      // Observations are vendor-level, but compare private identities first.
+      // A new key and a removed key for one vendor must not look retained.
+      const record = (store, vendor, action, event) => {
+        if (!vendor) return;
+        const row = { store, vendor, action };
+        if (validMs(event?.ms)) {
+          row.ms = Math.round(event.ms);
+          const writer = event.firstParty === true ? "First party" : scripts.get(event.host);
+          if (writer) {
+            row.writer = writer;
+            row.writerKind = writer === "First party" ? "first-party" :
+              writer === "Google Tag Manager" ? "tag-manager" : "vendor";
+          }
+        }
+        const key = JSON.stringify(row);
+        if (!lifecycle.has(key) && lifecycle.size >= limit) incomplete.add(store);
+        else lifecycle.set(key, row);
+      };
       const add = (vendor, action, write) => {
         if (!vendor) return;
         const key = vendor + ":" + action;
-        if (!storage.has(key) && storage.size >= limit) return;
+        if (!storage.has(key) && storage.size >= limit) {
+          incomplete.add("cookie");
+          return;
+        }
         const entry = { vendor, action };
         const writer = write?.firstParty === true ? "First party" : scripts.get(write?.host);
         if (writer && Number.isFinite(write.ms) && write.ms >= 0 && write.ms <= 3600000) {
@@ -261,6 +413,11 @@ export function observations() {
       }
       // The cookie setter identifies a name, not its resolved domain or path.
       const seen = new Set();
+      const jarAvailable = Array.isArray(cookies) && cookies.every(c => typeof c?.name === "string");
+      if (!jarAvailable) {
+        incomplete.add("cookie");
+        cookies = [];
+      }
       for (const { name } of cookies) {
         if (seen.has(name)) writes.delete(name);
         else seen.add(name);
@@ -269,17 +426,77 @@ export function observations() {
         const vendor = storageLabel(name);
         if (!vendor) continue;
         const id = JSON.stringify([name, path, domain, partitionKey]);
-        const before = previous.get(id);
         current.set(id, { vendor, expires });
-        const action = !before ? "created" :
-          writes.has(name) || expires > before.expires ? "renewed" : "retained";
-        add(vendor, action, writes.get(name));
+        if (!previous) continue;
+        const before = previous.get(id);
+        const extended = Number.isFinite(before?.expires) && before.expires > 0 &&
+          Number.isFinite(expires) && expires > before.expires;
+        record("cookie", vendor, !before ? "created" : extended ? "expiry-extended" : "retained");
+        // Old callers sent only a writes list and expect the legacy summary.
+        // Current samples separate setter attempts from observed extensions.
+        const legacyRewrite = !timing && !Array.isArray(sample.events) && writes.has(name);
+        const action = !before ? "created" : extended || legacyRewrite ? "renewed" : "retained";
+        add(vendor, action, action === "retained" ? undefined : writes.get(name));
       }
-      for (const [id, { vendor }] of previous)
-        if (!current.has(id)) add(vendor, "deleted");
-      previous = current;
+      for (const [id, { vendor }] of (jarAvailable && previous) || []) {
+        if (current.has(id)) continue;
+        add(vendor, "deleted");
+        record("cookie", vendor, "deleted");
+      }
+      previous = jarAvailable ? current : null;
+
+      for (const [store, field] of Object.entries(webStores)) {
+        const names = data[field];
+        // Enumeration can fail or be capped. Never infer a deletion from
+        // such a sample, or infer when a change occurred across a gap.
+        if (!Array.isArray(names) || names.length >= (field === "idb" ? 100 : 300) ||
+            names.some(name => typeof name !== "string")) {
+          incomplete.add(store);
+          snapshots.set(store, null);
+          continue;
+        }
+        const before = snapshots.get(store), now = new Map();
+        for (const name of names) {
+          const vendor = storageLabel(name);
+          if (!vendor) continue;
+          now.set(name, vendor);
+          if (before !== null) record(store, vendor, before?.has(name) ? "retained" : "created");
+        }
+        for (const [name, vendor] of before || [])
+          if (!now.has(name)) record(store, vendor, "deleted");
+        snapshots.set(store, now);
+      }
+      for (const event of list(sample.events)) {
+        if (typeof event?.name !== "string" || event.name.length > 256 ||
+            !stores.includes(event.store) ||
+            !["read", "setter-attempt", "delete-attempt"].includes(event.action) ||
+            (event.store === "indexedDB" && event.action !== "delete-attempt")) continue;
+        record(event.store, storageLabel(event.name), event.action, event);
+      }
+      if (!Array.isArray(sample.events)) {
+        for (const item of list(sample.writes)) {
+          const name = typeof item === "string" ? item : item?.name;
+          if (typeof name === "string") record("cookie", storageLabel(name), "setter-attempt", item);
+        }
+        for (const name of list(sample.reads))
+          if (typeof name === "string") record("cookie", storageLabel(name), "read");
+      }
+      if (data.customQueue === true) indicators.add("custom-queue");
+      for (const flag of list(data.queueIndicators))
+        if (["ads-data-redaction", "url-passthrough", "wait-for-update"].includes(flag)) indicators.add(flag);
       if (sample.duplicateConfig === true) indicators.add("duplicate-config");
+      // A delta needs two complete checkpoints. Carry gaps for one interval,
+      // without turning older cookie-only callers into browser observations.
+      const incompleteStores = browserSample
+        ? stores.filter(store => incomplete.has(store) || previousIncomplete.has(store))
+        : [];
+      previousIncomplete = browserSample ? incomplete : new Set();
+      const clock = projectTiming(timing, requests);
+      requests.length = 0;
       const result = {
+        ...(clock ? { timing: clock } : {}),
+        ...(incompleteStores.length ? { incompleteStores } : {}),
+        ...(lifecycle.size ? { lifecycle: [...lifecycle.values()] } : {}),
         storage: [...storage.values()], fields: [...fields.values()],
         commands: timeline(sample, attempts), indicators: [...indicators],
       };

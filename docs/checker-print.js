@@ -71,6 +71,54 @@
         manual: () => ["Some choices could not be tested", "Test these choices by hand", "Our test browser could not find the banner button for these steps, so they were not checked."],
       },
       trace: "Keep optional analytics off when visitors refuse",
+      exec: {
+        works: "What works", fix: "Needs correction", impact: "Business impact",
+        w: {
+          refusal: "Reject and withdrawal saved essentials only, on both devices",
+          accept: "Accept saved every purpose, on both devices",
+          google: "Google tags started with every signal denied",
+          noWrites: "No optional cookie written after a refusal",
+          journeys: (n, t) => n + " of " + t + " completed journeys matched the choice",
+          none: "Nothing confirmed yet. Fix the first priority, then retest.",
+        },
+        noFix: "No correction flagged in the journeys tested.",
+        im: {
+          none: "No result yet. Do not base a decision on this run.",
+          choice: "Check which tags feed campaign reports. Exclude optional events when visitors decline that purpose.",
+          accept: "Visitors who accept may be missing from ad and analytics reports until Google signals follow their choice.",
+          check: "Nothing here confirms a problem yet. Clear these checks before you share the result as clean.",
+          ok: "Tracking matched each choice tested. Share this result with partners and retest after every tag or banner change.",
+        },
+        owner: "Owner: ", done: "Done when: ", writer: "Writer seen: ", site: "site script",
+      },
+      owner: { audience: "Privacy + analytics", google: "Google tags", manual: "QA", web: "Web team" },
+      doneWhen: {
+        audience: "every always-on tool has a documented exemption",
+        early: "a fresh visit writes no optional cookie before a choice",
+        refused: "Reject and withdrawal write no new or refreshed optional cookie",
+        partial: "“Analytics only” changes analytics storage only",
+        "google-refused": "Tag Assistant shows denied signals after refusal, before the next Google event",
+        "google-first": "Tag Assistant shows denied defaults before the first Google event",
+        "google-default": "the denied default runs before any Google tag",
+        "google-accept": "Accept sends a Google update granting the matching signals",
+        "google-verify": "Tag Assistant shows the starting consent state on arrival",
+        attempt: "each request before a choice is identified, with what it carried",
+        fields: "the tag owner confirms what each flagged field holds",
+        other: "each flagged journey is reviewed in the online report",
+        manual: "each untested choice is checked by hand on both devices",
+      },
+      metrics: { consent: "Consent choices", tracking: "Tracking control", coverage: (n) => "Coverage " + n + "%", none: "—" },
+      ev: {
+        title: "Evidence appendix · ", h1: "How we know", lede: "The browser attempted these requests. Delivery and downstream use are unknown.",
+        deep: (n) => n + " " + (n === 1 ? "run" : "runs") + " planned across all journeys, including repeats.",
+        single: "One run per journey. Repeat runs were not part of this report.",
+        cols: ["Journey", "Runs seen", "Same result", "Storage changes", "Requests seen", "Google ping", "Recorded", "Time (median / max)"],
+        same: (n, t) => n + "/" + t + " identical", varied: (n, t) => "varied · " + n + "/" + t + " alike",
+        skipped: "Not run: ", missed: "Not observed: ", sources: "Sources", srcRun: (host, date) => "Fresh headless browser visits to " + host + ", " + date + ".",
+        srcNames: "Vendor names come from cookie and host patterns. They suggest a service; they cannot prove who received data.",
+        srcGcs: "Google ping codes (G1xx) are read from requests to Google. They show the stated consent, not the data sent.",
+      },
+      evidenceCtl: "Evidence appendix",
       tested: (n, t) => n + " of " + t + " visitor journeys", done: (n, t) => n + " of " + t + " visitor journeys completed",
       sum: {
         none: ["The check could not complete any visitor journey", (host) => "No page visit finished, so this run says nothing about how " + host + " handles consent. Run the check again."],
@@ -154,6 +202,54 @@
         manual: () => ["Certains choix n’ont pas pu être testés", "Tester ces choix à la main", "Notre navigateur de test n’a pas trouvé le bouton de la bannière pour ces étapes : elles n’ont pas été vérifiées."],
       },
       trace: "Couper les statistiques optionnelles dès le refus",
+      exec: {
+        works: "Ce qui fonctionne", fix: "À corriger", impact: "Enjeu business",
+        w: {
+          refusal: "Refus et retrait n’enregistrent que l’essentiel, sur les deux appareils",
+          accept: "L’acceptation enregistre toutes les finalités, sur les deux appareils",
+          google: "Les balises Google démarrent avec tous les signaux refusés",
+          noWrites: "Aucun cookie optionnel écrit après un refus",
+          journeys: (n, t) => n + " parcours terminés sur " + t + " respectent le choix",
+          none: "Rien de confirmé pour l’instant. Corrigez la première priorité, puis retestez.",
+        },
+        noFix: "Aucune correction signalée dans les parcours testés.",
+        im: {
+          none: "Aucun résultat pour l’instant. Ne fondez aucune décision sur ce passage.",
+          choice: "Identifiez les balises qui alimentent les rapports de campagne. Excluez les événements facultatifs lorsque le visiteur refuse cette finalité.",
+          accept: "Les visiteurs qui acceptent peuvent manquer dans les rapports publicitaires et statistiques tant que les signaux Google ne suivent pas leur choix.",
+          check: "Rien ici ne confirme un problème. Levez ces vérifications avant de présenter le résultat comme propre.",
+          ok: "Le suivi correspond à chaque choix testé. Partagez ce résultat avec vos partenaires et retestez après chaque changement de balise ou de bandeau.",
+        },
+        owner: "Responsable : ", done: "Terminé quand : ", writer: "Auteur observé : ", site: "script du site",
+      },
+      owner: { audience: "Données & mesure", google: "Balises Google", manual: "QA", web: "Équipe web" },
+      doneWhen: {
+        audience: "chaque outil toujours actif a une exemption documentée",
+        early: "une visite neuve n’écrit aucun cookie optionnel avant le choix",
+        refused: "refus et retrait n’écrivent ni ne rafraîchissent aucun cookie optionnel",
+        partial: "« Statistiques seules » ne modifie que le stockage statistique",
+        "google-refused": "Tag Assistant montre des signaux refusés après le refus, avant le prochain événement Google",
+        "google-first": "Tag Assistant montre des valeurs refusées avant le premier événement Google",
+        "google-default": "le refus par défaut s’exécute avant toute balise Google",
+        "google-accept": "l’acceptation envoie à Google une mise à jour accordant les signaux correspondants",
+        "google-verify": "Tag Assistant montre l’état de consentement initial dès l’arrivée",
+        attempt: "chaque requête avant le choix est identifiée, avec son contenu",
+        fields: "le responsable des balises confirme le contenu de chaque champ signalé",
+        other: "chaque parcours signalé est examiné dans le rapport en ligne",
+        manual: "chaque choix non testé est vérifié à la main sur les deux appareils",
+      },
+      metrics: { consent: "Choix de consentement", tracking: "Maîtrise du suivi", coverage: (n) => "Couverture " + n + " %", none: "—" },
+      ev: {
+        title: "Annexe des preuves · ", h1: "D’où viennent ces résultats", lede: "Le navigateur a tenté ces requêtes. Leur réception et leur utilisation restent inconnues.",
+        deep: (n) => n + " passage" + (n === 1 ? "" : "s") + " prévus, répétitions comprises.",
+        single: "Un passage par parcours. Aucune répétition dans ce rapport.",
+        cols: ["Parcours", "Passages vus", "Même résultat", "Stockage modifié", "Requêtes vues", "Ping Google", "Enregistré", "Durée (médiane / max)"],
+        same: (n, t) => n + "/" + t + " identiques", varied: (n, t) => "variable · " + n + "/" + t + " concordants",
+        skipped: "Non joués : ", missed: "Non observés : ", sources: "Sources", srcRun: (host, date) => "Visites neuves en navigateur sans interface sur " + host + ", le " + date + ".",
+        srcNames: "Les noms de fournisseurs viennent de motifs de cookies et d’hôtes. Ils suggèrent un service ; ils ne prouvent pas qui a reçu les données.",
+        srcGcs: "Les codes de ping Google (G1xx) sont lus dans les requêtes vers Google. Ils indiquent le consentement déclaré, pas les données envoyées.",
+      },
+      evidenceCtl: "Annexe des preuves",
       tested: (n, t) => n + " parcours visiteur sur " + t, done: (n, t) => n + " parcours visiteur sur " + t + (n > 1 ? " terminés" : " terminé"),
       sum: {
         none: ["Le contrôle n’a pu terminer aucun parcours visiteur", (host) => "Aucune visite n’a abouti : ce passage ne dit rien de la façon dont " + host + " gère le consentement. Relancez le contrôle."],
@@ -243,7 +339,21 @@
     return { score: a.score === null ? null : pct(a.score), coverage, google: a.google === null ? null : pct(a.google), checks, findings };
   }
 
-  const prefs = { lang: "en", implementation: false, appendix: false };
+  // window.auditMetrics10(data): the shared consent and tracking scores, as
+  // given (floored, never filled in). Absent or invalid → the live score is read.
+  function metrics10(data) {
+    if (typeof window.auditMetrics10 !== "function") return null;
+    let m;
+    try { m = window.auditMetrics10(data); } catch { return null; }
+    if (!m || typeof m !== "object") return null;
+    const pct = (v) => (Number.isFinite(v) && v >= 0 && v <= 100 ? Math.floor(v) : null);
+    const part = (o) => ({ score: pct(o?.score), coverage: pct(o?.coverage) });
+    const r = { consent: part(m.consent), tracking: part(m.tracking), coverage: pct(m.coverage) };
+    // No comparable score yet (coverage under the engine's bar): keep the live score.
+    return !data.deep && r.consent.score == null && r.tracking.score == null ? null : r;
+  }
+
+  const prefs = { lang: "en", implementation: false, appendix: false, evidence: false };
   let last = null;
 
   function controls(root) {
@@ -255,17 +365,20 @@
         el("option", { value: "en", lang: "en" }, "English"), el("option", { value: "fr", lang: "fr" }, "Français"));
       const impl = el("input", { type: "checkbox", id: "scan-print-impl" });
       const appx = el("input", { type: "checkbox", id: "scan-print-appendix" });
+      const evid = el("input", { type: "checkbox", id: "scan-print-evidence" });
       box = el("span", { class: "crp-controls", role: "group", "aria-label": "PDF options" },
         el("label", { class: "crp-ctl", for: "scan-print-lang" }, "Report language", lang),
         el("label", { class: "crp-ctl", for: "scan-print-impl" }, impl, "Action plan"),
-        el("label", { class: "crp-ctl", for: "scan-print-appendix" }, appx, "Technical appendix"));
+        el("label", { class: "crp-ctl", for: "scan-print-appendix" }, appx, "Technical appendix"),
+        el("label", { class: "crp-ctl", for: "scan-print-evidence" }, evid, "Evidence appendix"));
       const update = () => {
         prefs.lang = lang.value === "fr" ? "fr" : "en";
         prefs.implementation = impl.checked;
         prefs.appendix = impl.checked && appx.checked;
-        if (last) render({ ...last, lang: undefined, implementation: undefined, appendix: undefined });
+        prefs.evidence = evid.checked;
+        if (last) render({ ...last, lang: undefined, implementation: undefined, appendix: undefined, evidence: undefined });
       };
-      for (const c of [lang, impl, appx]) c.addEventListener("change", update);
+      for (const c of [lang, impl, appx, evid]) c.addEventListener("change", update);
       pdf.after(box);
     }
     box.querySelector("#scan-print-lang").value = prefs.lang;
@@ -273,6 +386,7 @@
     const appx = box.querySelector("#scan-print-appendix");
     appx.checked = prefs.appendix;
     appx.disabled = !prefs.implementation;
+    box.querySelector("#scan-print-evidence").checked = prefs.evidence;
   }
 
   function render(args) {
@@ -282,6 +396,7 @@
     if (args.lang === "en" || args.lang === "fr") prefs.lang = args.lang;
     if (typeof args.implementation === "boolean") prefs.implementation = args.implementation;
     if (typeof args.appendix === "boolean") prefs.appendix = args.appendix;
+    if (typeof args.evidence === "boolean") prefs.evidence = args.evidence;
     if (!prefs.implementation) prefs.appendix = false;
     last = { root, data, recs, sample, ai };
     const lang = prefs.lang, L = TEXT[lang];
@@ -530,6 +645,36 @@
     const actions = [...issues, ...(groups.has("manual") ? ["manual"] : [])];
     const shown = actions.filter(id=>changeIds.includes(id)).concat(actions.filter(id=>!changeIds.includes(id))).slice(0, MAX_ACTIONS);
     const cookieLed = (id) => ["early", "refused", "partial"].includes(id) && [...groups.get(id).keys].some(k => writes(k).length);
+    const ownerOf = (id) => L.owner[id === "audience" ? "audience" : id.startsWith("google") ? "google" : id === "manual" ? "manual" : "web"];
+    // Writer as observed by the runner for a changed cookie: attribution, not cause.
+    const writersOf = (id) => {
+      const keys = groups.get(id).keys;
+      const key = [...priority.filter(k => keys.has(k)), ...keys].find(k => writes(k).length);
+      if (!key) return [];
+      const events = writes(key);
+      const shown = events.filter(e => e.action === events[0].action).slice(0, 2);
+      const writer = str(shown[0]?.writer, 60);
+      if (!writer || !shown.every(e => e.writer === writer)) return [];
+      return [writer === "First party" ? L.exec.site : writer];
+    };
+    // Brief: owner (+ observed writer). Success criteria live on the action plan.
+    const metaLine = (id) => [L.exec.owner + ownerOf(id),
+      cookieLed(id) && writersOf(id).length && L.exec.writer + list(writersOf(id))].filter(Boolean).join(" · ");
+
+    // ---------- executive summary: what works, what to correct, why it matters ----------
+    const savedBoth = (step, choices) => DEVICES.every((d) => by[keyFor(d, step)]?.observed && choices.includes(by[keyFor(d, step)].recordedChoice));
+    const clean = observed.filter((k) => cell(k)[0] === "ok");
+    const works = [
+      ["reject", "withdraw"].every((s) => savedBoth(s, ["necessary-only"])) && L.exec.w.refusal,
+      savedBoth("accept", ["all", "analytics-and-ads"]) && L.exec.w.accept,
+      observed.some((k) => by[k].google?.default) && observed.every((k) => SIGNALS.every((x) => by[k].google?.default?.[x] === "denied")) && L.exec.w.google,
+      checks > 0 && observed.some(refusal) && observed.filter(refusal).every((k) => !writes(k).length) && L.exec.w.noWrites,
+      clean.length > 0 && L.exec.w.journeys(clean.length, observed.length),
+    ].filter(Boolean).slice(0, 2);
+    const fixes = actions.slice(0, 3).map((id) => describe(id)[0]);
+    const CHOICE = ["audience", "early", "refused", "partial", "google-refused", "google-first"];
+    const impact = !observed.length ? L.exec.im.none : actions.some((id) => CHOICE.includes(id)) ? L.exec.im.choice
+      : actions.includes("google-accept") ? L.exec.im.accept : actions.length ? L.exec.im.check : L.exec.im.ok;
 
     // ---------- summary ----------
     const doneText = L.done(observed.length, ORDER.length);
@@ -564,7 +709,15 @@
 
     const dots = el("div", { class: "crp-dots", "aria-hidden": "true" }, DEVICES.map((d) =>
       el("div", { class: "crp-dotrow" }, el("span", null, L.device[d]), STEPS.map((s) => el("i", { class: "is-" + cell(keyFor(d, s))[0] })))));
-    const score = el("div", { class: "crp-score" + (!saved && total == null ? " is-none" : "") },
+    const shared = metrics10(data);
+    const duo = shared && el("div", { class: "crp-score crp-duo" + (shared.consent.score == null && shared.tracking.score == null ? " is-none" : "") },
+      ["consent", "tracking"].map((k) => el("div", { class: "crp-metric", "data-metric": k },
+        el("span", { class: "crp-kicker" }, L.metrics[k]),
+        el("p", { class: "crp-num" }, el("b", {class:shared[k].score == null ? "crp-pending" : ""}, shared[k].score == null ? (shared[k].coverage != null ? (lang === "fr" ? "Partiel" : "Partial") : L.metrics.none) : String(shared[k].score)), shared[k].score != null && el("span", null, "/100")),
+        shared[k].coverage != null && el("p", { class: "crp-band" }, L.metrics.coverage(shared[k].coverage)))),
+      shared.coverage != null && el("p", { class: "crp-cov" }, L.metrics.coverage(shared.coverage)),
+      el("p", { class: "crp-cov" }, doneText));
+    const score = duo || el("div", { class: "crp-score" + (!saved && total == null ? " is-none" : "") },
       el("span", { class: "crp-kicker" }, saved ? L.score.saved : total != null ? L.score.technical : L.score.journeys),
       el("p", { class: "crp-num" }, el("b", null, saved ? String(matched) : total != null ? String(total) : String(observed.length)), el("span", null, saved ? "/" + checked : total != null ? "/100" : "/10")),
       el("p", { class: "crp-band" }, conditional.length ? L.score.conditional(conditional.length) : saved ? L.score.savedNote : total != null
@@ -580,6 +733,11 @@
         el("p", { class: "crp-lede" }, lede)),
       score);
 
+    const exec = el("div", { class: "crp-exec" },
+      el("div", { class: "crp-col is-ok" }, el("h2", null, L.exec.works), el("ul", null, (works.length ? works : [L.exec.w.none]).map((t) => el("li", null, t)))),
+      el("div", { class: "crp-col is-bad" }, el("h2", null, L.exec.fix), el("ul", null, (fixes.length ? (fixes.length > 1 ? fixes.filter((t) => t !== headline) : fixes).slice(0, 2) : [L.exec.noFix]).map((t) => el("li", null, t)))),
+      el("div", { class: "crp-col is-impact" }, el("h2", null, L.exec.impact), el("p", null, impact)));
+
     const impl = prefs.implementation;
     const todo = shown.length ? el("div", { class: "crp-sec" },
       el("h2", null, issues.length ? L.start : L.next),
@@ -591,9 +749,9 @@
           el("div", null,
             el("h3", null, action),
             el("p", null, seen),
-            !cookieLed(id) && where([...g.keys]) && el("p", { class: "crp-where" }, where([...g.keys]))));
+            el("p", { class: "crp-where" }, [!cookieLed(id) && where([...g.keys]), metaLine(id)].filter(Boolean).join(" · "))));
       })),
-      actions.length > shown.length && el("p", { class: "crp-more" }, L.more(actions.length - shown.length, false) + (impl ? lang === "fr" ? " Retrouvez les trois priorités dans le plan d’action." : "See the top three priorities in the action plan." : "")))
+      actions.length > shown.length && el("p", { class: "crp-more" }, L.more(actions.length - shown.length, false) + (impl ? lang === "fr" ? " Retrouvez les trois priorités dans le plan d’action." : " See the top three priorities in the action plan." : "")))
       : null;
 
     const hasRecorded = results.some((r) => r.observed && recordedLabel(r.recordedChoice));
@@ -615,14 +773,16 @@
         }))));
 
     if (checks > 0) journeys.append(el("p", {class:"crp-more"}, L.table.note));
+    // The summary strip takes room: with corrections to show, name three services.
+    const maxSvc = issues.length || conditional.length ? MAX_SERVICES - 1 : MAX_SERVICES;
     const services = el("div", { class: "crp-sec crp-services" },
       el("h2", null, L.services.title),
-      tracking.length ? el("ul", { class: "crp-svc" }, tracking.slice(0, MAX_SERVICES).map(({ n, notes, bad }) =>
+      tracking.length ? el("ul", { class: "crp-svc" }, tracking.slice(0, maxSvc).map(({ n, notes, bad }) =>
         el("li", { class: bad ? "is-bad" : notes.length ? "is-neutral" : "is-ok" },
           el("b", null, n), el("span", { class: "crp-purpose" }, L.purpose[purposeOf[n]] || L.purpose.review),
           el("span", { class: "crp-when" }, notes.length ? notes.join(" · ") : L.svc.allowed))))
         : el("p", { class: "crp-empty" }, L.services.none),
-      tracking.length > MAX_SERVICES && el("p", { class: "crp-more" }, L.services.more(tracking.length - MAX_SERVICES)),
+      tracking.length > maxSvc && el("p", { class: "crp-more" }, L.services.more(tracking.length - maxSvc)),
       (assets.length || unclear.length || unknown) ? el("dl", { class: "crp-other" },
         assets.length > 0 && el("div", null, el("dt", null, L.services.assets), el("dd", null, list(assets.slice(0, 4)) + (assets.length > 4 ? " +" + (assets.length - 4) : ""))),
         unclear.length > 0 && el("div", null, el("dt", null, L.services.unclear), el("dd", null, list(unclear.slice(0, 4)) + (unclear.length > 4 ? " +" + (unclear.length - 4) : ""))),
@@ -651,9 +811,10 @@
       el("a", {href: CNIL}, L.france[2]), " · ",
       el("a", {href: CNIL_FAQ}, L.france[3]));
 
-    const article = el("article", { class: "crp", id: "scan-print", "aria-hidden": "true", "data-tone": tone, lang, "data-pages": impl ? "2" : "1" },
-      el("section", { class: "crp-page crp-brief" }, head, hero, france, todo, el("div", { class: "crp-grid" }, journeys, services), foot));
+    const article = el("article", { class: "crp", id: "scan-print", "aria-hidden": "true", "data-tone": tone, lang, "data-pages": String(1 + (impl ? 1 : 0) + (impl && prefs.appendix ? 1 : 0) + (prefs.evidence ? 1 : 0)) },
+      el("section", { class: "crp-page crp-brief" }, head, hero, exec, france, todo, el("div", { class: "crp-grid" }, journeys, services), foot));
     if (impl) article.append(implementation());
+    if (prefs.evidence) article.append(evidencePage());
     root.append(article);
 
     // ---------- page 2: implementation ----------
@@ -732,7 +893,6 @@
         const services=unique([...groups.get(id).vendors]);
         return [short(services),id.startsWith("google") && pings.map(code=>L.sig.ping[code]?L.sig.ping[code]+" ("+code+")":code).join(", "),where(keys)].filter(Boolean).join(" · ")||describe(id)[0];
       }
-      const ownerOf = id=>id==="audience"?t("Privacy + analytics","Données & mesure"):id.startsWith("google")?t("Google tags","Balises Google"):id==="manual"?"QA":t("Web team","Équipe web");
       const table = (labels, recordRows) => el("table",{class:"crp-ledger"},
         el("thead",null,el("tr",null,labels.map(l=>el("th",{scope:"col"},l)))),
         el("tbody",null,recordRows.map(row=>el("tr",null,row.map((v,i)=>i?el("td",null,v):el("th",{scope:"row"},v))))));
@@ -752,7 +912,8 @@
             el("span",{class:"crp-n"},String(i+1)),
             el("div",null,el("span",{class:"crp-owner"},ownerOf(id)),el("h3",null,title),
               el("p",{class:"crp-proof"},evidence(id,keys)),
-              el("p",{class:"crp-fix"},instruction(id,keys))));
+              el("p",{class:"crp-fix"},instruction(id,keys)),
+              L.doneWhen[id] && el("p",{class:"crp-done"},L.exec.done+L.doneWhen[id])));
         })) : el("p",{class:"crp-empty"},I.none),
         rows.length>0 && el("div",{class:"crp-measures"},
           el("h2",null,t("Cookie changes by device","Cookies modifiés par appareil")),
@@ -798,6 +959,71 @@
         audit && I.engineNote && el("p", { class: "crp-more" }, I.engineNote));
       page.append(appendix);
       return page;
+    }
+
+    // ---------- optional page 4: evidence appendix ----------
+    // Deep runs when the report carries them, else the single run per journey.
+    // Facts only: what was seen, how often, how long. No cause is inferred.
+    function evidencePage() {
+      const E = L.ev;
+      const t = (en, french) => lang === "fr" ? french : en;
+      const deep = data.deep && typeof data.deep === "object" ? data.deep : null;
+      const gcsOf = (a) => strings(a).filter((v) => /^G1[01-]{2}$/.test(v));
+      const deepRuns = (Array.isArray(deep?.runs) ? deep.runs : []).filter((r) => r && str(r.scenario, 40)).slice(0, 200).map((r) => ({
+        scenario: str(r.scenario, 40) === "mobile-initial" ? "mobile" : str(r.scenario, 40), observed: r.observed === true, reason: str(r.reason, 80),
+        requests: strings(r.requests).map(vname), storage: strings(r.storage).map(vname), writes: strings(r.writes).map(vname),
+        gcs: gcsOf(r.gcs), recorded: recordedLabel(r.recordedChoice), elapsed: Number.isFinite(r.elapsedMs) && r.elapsedMs >= 0 ? r.elapsedMs : null,
+      }));
+      const coreRuns = results.map((r) => ({
+        scenario: r.scenario, observed: r.observed === true, reason: null,
+        requests: strings(r.requests).map(vname), storage: strings(r.storage).map(vname), writes: (r.observations?.lifecycle ?? writes(r.scenario)).filter(e => ["created", "expiry-extended", "renewed"].includes(e.action)).map(e => vname(e.vendor)),
+        gcs: gcsOf((Array.isArray(r.hits) ? r.hits : []).map((h) => h?.gcs)), recorded: recordedLabel(r.recordedChoice),
+        elapsed: r.observations?.timing?.elapsedMs ?? null,
+      }));
+      const runs = coreRuns.concat(deepRuns);
+      const uniq = (v) => [...new Set(v)];
+      const short = (v) => v.slice(0, 2).join(", ") + (v.length > 2 ? " +" + (v.length - 2) : "");
+      const secs = (ms) => (ms / 1000).toFixed(1).replace(".", lang === "fr" ? "," : ".") + " s";
+      const label = (k) => {
+        const key = k.replace(/^mobile-/, "");
+        const labels = {idle:t("Wait 15 s","Attente 15 s"),secondary:t("Second page","Deuxième page"),marketing:t("Marketing only","Publicité seule"),preferences:t("Preferences only","Préférences seules"),"accept-restrict":t("Accept then restrict","Accepter puis limiter"),"reject-accept":t("Reject then accept","Refuser puis accepter")};
+        return (ORDER.includes(k) ? L.journey[stepOf(k)] : Object.hasOwn(labels,key) ? labels[key] : key) + " · " + L.deviceLow[deviceOf(k)];
+      };
+      const scenarios = uniq(runs.map((r) => r.scenario)).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+      const rowsOut = scenarios.map((k) => {
+        const all = runs.filter((r) => r.scenario === k), seen = all.filter((r) => r.observed);
+        const sig = (r) => [uniq(r.requests).sort(), uniq(r.writes).sort(), uniq(r.storage).sort(), uniq(r.gcs).sort(), r.recorded || ""].map(String).join("|");
+        const tally = new Map();
+        seen.forEach((r) => tally.set(sig(r), (tally.get(sig(r)) || 0) + 1));
+        const top = Math.max(0, ...tally.values());
+        const times = seen.map((r) => r.elapsed).filter((v) => v != null).sort((a, b) => a - b);
+        const mid = times.length ? (times.length % 2 ? times[(times.length - 1) / 2] : (times[times.length / 2 - 1] + times[times.length / 2]) / 2) : null;
+        return [label(k), seen.length + "/" + all.length,
+          seen.length < 2 ? "—" : top === seen.length ? E.same(top, seen.length) : E.varied(top, seen.length),
+          short(uniq(seen.flatMap((r) => r.writes))) || "—", short(uniq(seen.flatMap((r) => r.requests))) || "—",
+          short(uniq(seen.flatMap((r) => r.gcs))) || "—", short(uniq(seen.map((r) => r.recorded).filter(Boolean))) || "—",
+          mid == null ? "—" : secs(mid) + " / " + secs(times.at(-1))];
+      });
+      const why = (key) => ({ unsupported:t("purpose cannot be isolated","finalité non isolable"),budget:t("time limit","délai atteint"),failed:t("interrupted","interrompu"),unconfirmed:t("choice unreadable","choix illisible"),navigation:t("page unavailable","page indisponible") })[key] || key;
+      const missed = uniq(runs.filter((r) => !r.observed && !Object.hasOwn(deep?.skipped ?? {}, r.reason)).map((r) => label(r.scenario) + (r.reason ? " (" + r.reason + ")" : "")));
+      const skipped = deep?.skipped && typeof deep.skipped === "object"
+        ? Object.entries(deep.skipped).filter(([k, v]) => str(k, 60) && count(v)).slice(0, 8).map(([k, v]) => why(str(k, 60)) + " × " + v) : [];
+      return el("section", { class: "crp-page crp-evidence" }, header(E.title),
+        el("div", { class: "crp-implhead" }, el("div", null, el("p", { class: "crp-site" }, host), el("h1", null, E.h1))),
+        el("p", { class: "crp-lede" }, E.lede + " " + (deepRuns.length ? E.deep(runs.length) : E.single)),
+        el("div", { class: "crp-appx crp-evid" },
+          el("table", null,
+            el("thead", null, el("tr", null, E.cols.map((c) => el("th", { scope: "col" }, c)))),
+            el("tbody", null, rowsOut.map((row) => el("tr", null, row.map((v, i) => (i ? el("td", { class: i === 5 ? "crp-mono" : null }, v) : el("th", { scope: "row" }, v))))))),
+          missed.length > 0 && el("p", { class: "crp-more" }, E.missed + missed.slice(0, 10).join(" · ")),
+          skipped.length > 0 && el("p", { class: "crp-more" }, E.skipped + skipped.join(" · ")),
+          el("h2", null, E.sources),
+          el("ul", { class: "crp-sources" },
+            el("li", null, E.srcRun(host, date)),
+            el("li", null, E.srcNames),
+            el("li", null, E.srcGcs),
+            el("li", null, el("a", { href: GOOGLE[lang] }, L.linkGoogle), " · ", el("a", { href: TAG_ASSISTANT[lang] }, L.linkTag), " · ",
+              el("a", { href: CNIL }, L.france[2]), " · ", el("a", { href: COMMUNITY }, L.linkCommunity)))));
     }
   }
 

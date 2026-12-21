@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.9"
+    "version": "2.0.0-alpha.10"
   },
   "paths": {
     "/api/check/reports/{id}": {
@@ -110,6 +110,119 @@
   },
   "components": {
     "schemas": {
+      "DeepRun": {
+        "type": "object",
+        "properties": {
+          "scenario": {
+            "type": "string"
+          },
+          "observed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storage": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incompleteStores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "finalBoundary": {
+            "type": "boolean"
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gcs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recordedChoice": {
+            "type": "string"
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600000
+          }
+        },
+        "required": [
+          "scenario",
+          "observed",
+          "requests",
+          "storage",
+          "writes",
+          "gcs"
+        ]
+      },
+      "Lifecycle": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "cookie",
+              "localStorage",
+              "sessionStorage",
+              "indexedDB"
+            ]
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "expiry-extended",
+              "retained",
+              "deleted",
+              "setter-attempt",
+              "delete-attempt",
+              "read"
+            ]
+          },
+          "writer": {
+            "type": "string"
+          },
+          "writerKind": {
+            "type": "string",
+            "enum": [
+              "first-party",
+              "tag-manager",
+              "vendor"
+            ]
+          },
+          "ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600000
+          }
+        },
+        "required": [
+          "store",
+          "vendor",
+          "action"
+        ]
+      },
       "ReplayEvent": {
         "oneOf": [
           {
@@ -534,6 +647,10 @@
           "extended": {
             "type": "boolean"
           },
+          "deep": {
+            "type": "boolean",
+            "description": "Requires journey. Includes follow-ups and bounded extra visits."
+          },
           "share": {
             "type": "boolean"
           },
@@ -663,11 +780,74 @@
           "observations": {
             "type": "object",
             "properties": {
+              "incompleteStores": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "lifecycle": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Lifecycle"
+                }
+              },
+              "timing": {
+                "type": "object",
+                "properties": {
+                  "finalBoundary": {
+                    "type": "boolean"
+                  },
+                  "elapsedMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600000
+                  },
+                  "actionStartMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600000
+                  },
+                  "actionEndMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600000
+                  },
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "vendor": {
+                          "type": "string"
+                        },
+                        "ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3600000
+                        }
+                      },
+                      "required": [
+                        "vendor",
+                        "ms"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "elapsedMs",
+                  "requests"
+                ]
+              },
               "indicators": {
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
+                    "custom-queue",
+                    "ads-data-redaction",
+                    "url-passthrough",
+                    "wait-for-update",
                     "duplicate-config",
                     "gtm",
                     "first-party-relay",
@@ -1008,6 +1188,32 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "string"
+                    },
+                    "alternative": {
+                      "type": "string"
+                    },
+                    "tip": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "scenario",
+                    "evidence",
+                    "alternative",
+                    "tip"
+                  ]
+                }
               }
             },
             "required": [
@@ -1015,6 +1221,35 @@
               "status",
               "actions",
               "tips"
+            ]
+          },
+          "deep": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DeepRun"
+                }
+              },
+              "skipped": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "requestSkips": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "runs",
+              "skipped"
             ]
           },
           "results": {
@@ -1211,6 +1446,32 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "string"
+                    },
+                    "alternative": {
+                      "type": "string"
+                    },
+                    "tip": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "scenario",
+                    "evidence",
+                    "alternative",
+                    "tip"
+                  ]
+                }
               }
             },
             "required": [
@@ -1218,6 +1479,35 @@
               "status",
               "actions",
               "tips"
+            ]
+          },
+          "deep": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DeepRun"
+                }
+              },
+              "skipped": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "requestSkips": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "runs",
+              "skipped"
             ]
           },
           "results": {

@@ -18,6 +18,9 @@
   <link rel="stylesheet" href="checker-evidence.css" />
   <script src="checker-evidence.js" defer></script>
   <script src="checker-audit.js" defer></script>
+  <link rel="stylesheet" href="checker-deep.css" />
+  <script src="checker-metrics.js" defer></script>
+  <script src="checker-deep.js" defer></script>
   <script src="checker-markets.js" defer></script>
   <script src="checker-vendors.js" defer></script>
   <script src="theme.js"></script>
@@ -111,6 +114,8 @@
             >
             <label class="cs-line"><input type="checkbox" id="scan-extended" aria-describedby="extended-help" />Test return visits and another page</label>
             <p id="extended-help" class="cs-ai-help">Adds scrolling, reloading, return visits and a same-site page when available. Allow extra time. No bookings or form submissions.</p>
+            <label class="cs-line"><input type="checkbox" id="scan-deep" aria-describedby="deep-help" />Deep audit</label>
+            <p id="deep-help" class="cs-ai-help">Includes return visits. Waits for delayed activity, tries additional choices and repeats selected checks. Allow up to four minutes. Unsupported choices stay outside the score.</p>
             <div class="cs-ai" id="scan-ai-box">
               <label class="cs-line cs-ai-opt"
                 ><input type="checkbox" id="scan-ai" aria-describedby="scan-ai-help" />Add optional AI guidance
@@ -119,7 +124,7 @@
               <p class="cs-ai-help" id="scan-ai-help">
                 Off unless you tick it. Hosted scans use the L92 Labs AI Smart Router. Self-hosters can choose another provider. The scanner sends only
                 fixed labels describing the banner's controls (control types and position buckets), scenario counts and aggregate request, storage and consent signals.
-                On the automatic runner, AI can suggest a fallback for recognized consent controls. Browser checks verify the result.
+                On the automatic runner, AI can suggest a fallback for recognized consent controls and prioritize repeat checks in deep audits. Browser checks verify the result.
                 It never sends the address, screenshots, page text, identifiers or cookies. A second AI review may compare conflicting evidence. Guidance is advisory, shown apart from the
                 evidence, and never changes the score. If no provider is set up, the standard checks run alone.
               </p>

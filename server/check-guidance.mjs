@@ -21,6 +21,13 @@ const scenarios = [
   "mobile-withdraw",
   "mobile-partial",
 ];
+function plannerModel(env, client) {
+  return env.AI_MODEL_PLANNER ||
+    env["AI_" + (env.AI_PROVIDER || "l92").toUpperCase() + "_MODEL_PLANNER"]
+    ? client.select("planner")
+    : client.select("checker");
+}
+
 function meter(env) {
   return budget((q, ...args) => env.DB.prepare(q).bind(...args), "public", env);
 }
@@ -55,11 +62,7 @@ export async function planControls(env, summary) {
     if (!available.length) return [];
     const client = createClient(env);
     if (!client) return [];
-    const model =
-      env.AI_MODEL_PLANNER ||
-      env["AI_" + (env.AI_PROVIDER || "l92").toUpperCase() + "_MODEL_PLANNER"]
-        ? client.select("planner")
-        : client.select("checker");
+    const model = plannerModel(env, client);
     const prompt =
       'Rank distinct consent controls to verify in separate visits, refusal first. Omit uncertain controls. Return only {"intents":[]} with unique intent strings from this list. ' +
       JSON.stringify(available);
@@ -87,6 +90,11 @@ export async function planControls(env, summary) {
 }
 
 const stores = ["cookie", "localStorage", "sessionStorage", "indexedDB"];
+const choices = ["all", "audience-only", "necessary-only", "analytics-only", "analytics-and-ads"];
+const repeatable = [
+  "initial", "reject", "withdraw", "partial",
+  "mobile", "mobile-reject", "mobile-withdraw", "mobile-partial",
+];
 const purposes = ["analytics", "marketing", "replay", "preferences", "review"];
 const signals = [
   "analytics_storage",
@@ -101,6 +109,25 @@ const vector = (states) =>
     )
     .join("");
 const list = (items) => (Array.isArray(items) ? items : []);
+// Request clocks and action bounds share the navigation origin. Never
+// correlate a particular grant or storage change by proximity alone.
+function actionTiming(timing, byPurpose) {
+  if (!timing || !Array.isArray(timing.requests) || timing.requests.length >= 200) return;
+  const { actionStartMs: start, actionEndMs: end, elapsedMs } = timing;
+  if (![start, end, elapsedMs].every(Number.isInteger) ||
+      start < 0 || start > end || end > elapsedMs || elapsedMs > 3600000) return;
+  const before = [], after = [], uncertain = [];
+  for (const request of timing.requests) {
+    if (!Number.isInteger(request?.ms) || request.ms < 0 || request.ms > elapsedMs ||
+        !validName(request.vendor)) continue;
+    if (request.ms <= start - 50) before.push(request.vendor);
+    else if (request.ms >= end + 50) after.push(request.vendor);
+    else uncertain.push(request.vendor);
+  }
+  if (before.length || after.length || uncertain.length)
+    return { before: byPurpose(before), duringOrNear: byPurpose(uncertain), after: byPurpose(after) };
+}
+
 // Only compare events inside one sample. Near times and multiple updates
 // cannot establish which consent state applied to a particular request.
 function requestTiming(commands) {
@@ -124,8 +151,17 @@ function requestTiming(commands) {
   if (Object.keys(timing).length) return timing;
 }
 
+// Prefer snapshot changes over legacy setter-derived events. Attempts alone
+// cannot establish a renewal. Compare service identities only in this process.
+function storageEvents(row) {
+  const events = row.observations?.lifecycle;
+  if (!Array.isArray(events)) return row.observations?.storage;
+  return events.slice(0, 200).map((event) =>
+    event?.action === "expiry-extended" ? { action: "renewed", vendor: event.vendor } : event);
+}
+
 function lifecycle(row, byPurpose) {
-  const storage = row.observations?.storage;
+  const storage = storageEvents(row);
   if (!Array.isArray(storage)) return;
   const actions = {};
   const writes = new Set();
@@ -141,7 +177,7 @@ function lifecycle(row, byPurpose) {
   // do not independently corroborate a write.
   if (writes.size)
     counts.writtenAndRequested = byPurpose(list(row.requests).filter((name) => writes.has(name)));
-  if (storage.length >= 200) counts.possiblyTruncated = true;
+  if (storage.length >= 200 || list(row.observations?.incompleteStores).length) counts.possiblyTruncated = true;
   return counts;
 }
 
@@ -169,6 +205,60 @@ function compareDevices(rows) {
   return comparisons;
 }
 
+const validGrant = (gcs) => typeof gcs === "string" && /^G1(?:1[01-]|[0-]1)$/.test(gcs);
+const validName = (name) => typeof name === "string" && name.length > 0 && name !== "Unknown";
+
+// Compare explicit states only. A missing ping or mixed states within a
+// single visit cannot establish a difference between visits.
+function pingState(values, index) {
+  const states = new Set(values.filter((value) =>
+    typeof value === "string" && /^G1[01-]{2}$/.test(value) && value[index] !== "-",
+  ).map((value) => value[index]));
+  if (states.size === 1) return states.has("1") ? "granted" : "denied";
+}
+
+function repeatEvidence(row, runs, byPurpose) {
+  if (!repeatable.includes(row.scenario)) return;
+  const id = row.scenario === "mobile" ? "mobile-initial" : row.scenario;
+  const matches = list(runs).slice(0, 32).filter((run) => run?.scenario === id).slice(0, 2);
+  if (!matches.length) return;
+  const events = storageEvents(row);
+  const original = new Set(list(events).slice(0, 200)
+    .filter((e) => ["created", "renewed"].includes(e?.action))
+    .map((e) => e.vendor));
+  const pings = list(row.hits).slice(0, 200).map((hit) => hit?.gcs);
+  const grants = pings.filter(validGrant);
+  return matches.map((run) => {
+    if (run.observed !== true) return { observed: false };
+    const fresh = { observed: true };
+    if (choices.includes(run.recordedChoice)) fresh.recordedChoice = run.recordedChoice;
+    if (Array.isArray(run.requests)) fresh.requestedServices = byPurpose(run.requests);
+    if (Array.isArray(run.storage)) fresh.storedServices = byPurpose(run.storage);
+    if (!list(run.incompleteStores).length && !list(row.observations?.incompleteStores).length &&
+        (!row.scenario.endsWith("withdraw") || (row.observations?.timing?.finalBoundary && run.finalBoundary)) &&
+        Array.isArray(run.writes) && run.writes.length < 200 && run.writes.every(validName)) {
+      fresh.writes = byPurpose(run.writes);
+      if (Array.isArray(events) && events.length < 200 && [...original].every(validName)) {
+        fresh.sameServiceWrites = byPurpose(run.writes.filter((name) => original.has(name)));
+        fresh.differentWrites = run.writes.some((name) => !original.has(name)) ||
+          [...original].some((name) => !run.writes.includes(name));
+      }
+    }
+    if (Array.isArray(run.gcs) && run.gcs.length < 200) {
+      const seen = run.gcs.filter(validGrant);
+      fresh.differentGrants = [2, 3].some((index) => {
+        const before = pingState(pings, index), after = pingState(run.gcs, index);
+        return before && after && before !== after;
+      });
+      fresh.adGrant = seen.some((gcs) => gcs[2] === "1");
+      fresh.analyticsGrant = seen.some((gcs) => gcs[3] === "1");
+      fresh.sameGrantType = (fresh.adGrant && grants.some((gcs) => gcs[2] === "1")) ||
+        (fresh.analyticsGrant && grants.some((gcs) => gcs[3] === "1"));
+    }
+    return fresh;
+  });
+}
+
 function evidence(report) {
   const categories = new Map(
     list(report.suggestions?.vendors).map((v) => [v?.name, v?.purpose]),
@@ -191,8 +281,7 @@ function evidence(report) {
         }
         return counts;
       };
-      const grants = list(r.hits).filter((h) =>
-        typeof h?.gcs === "string" && /^G1(?:1[01-]|[0-]1)$/.test(h.gcs));
+      const grants = list(r.hits).filter((h) => validGrant(h?.gcs));
       const fieldHints = list(r.observations?.fields).slice(0, 200)
         .filter((f) => ["uid", "user_id", "email", "custom_dimension"].includes(f?.kind))
         .map((f) => f.vendor);
@@ -201,7 +290,7 @@ function evidence(report) {
       return {
         scenario: r.scenario,
         observed: true,
-        ...(["all", "audience-only", "necessary-only", "analytics-only", "analytics-and-ads"].includes(r.recordedChoice)
+        ...(choices.includes(r.recordedChoice)
           ? { recordedChoice: r.recordedChoice }
           : {}),
         storageGrantPings: grants.length,
@@ -210,10 +299,14 @@ function evidence(report) {
           analyticsGrantPings: grants.filter((h) => h.gcs[3] === "1").length,
         } : {}),
         lifecycle: lifecycle(r, byPurpose),
+        repeats: repeatEvidence(r, report.deep?.runs, byPurpose),
         ...(fieldHints.length ? { fieldHintServices: byPurpose(fieldHints) } : {}),
         ...(r.evidence?.truncated === true
           ? { signalsTruncated: true }
-          : { googleRequestTiming: requestTiming(r.observations?.commands) }),
+          : {
+              googleRequestTiming: requestTiming(r.observations?.commands),
+              actionTiming: actionTiming(r.observations?.timing, byPurpose),
+            }),
         requestedServices: byPurpose(r.requests),
         storedServices: byPurpose(r.storage),
         ...(r.replay
@@ -234,6 +327,45 @@ function evidence(report) {
     });
 }
 
+// Scanner owns the visit budget and execution. Only rank existing journeys,
+// using categorical facts (no vendor names, timings, counts or page text).
+export async function planRepeats(env, results) {
+  try {
+    if (!Array.isArray(results) || results.length > scenarios.length) return [];
+    const rows = evidence({ results });
+    const candidates = rows.filter((row) =>
+      row.observed && repeatable.includes(row.scenario) &&
+      rows.filter((other) => other.scenario === row.scenario).length === 1)
+      .map((row) => ({
+        scenario: row.scenario,
+        recordedChoice: row.recordedChoice,
+        writeSeen: !!(row.lifecycle?.created || row.lifecycle?.renewed),
+        matchingRequest: !!Object.keys(row.lifecycle?.writtenAndRequested ?? {}).length,
+        adGrant: !!row.adGrantPings,
+        analyticsGrant: !!row.analyticsGrantPings,
+        updates: row.updates,
+        requestBeforeDefault: !!row.googleRequestTiming?.beforeFirstDefault,
+        requestAfterAction: !!Object.keys(row.actionTiming?.after ?? {}).length,
+        truncated: !!(row.signalsTruncated || row.truncated || row.lifecycle?.possiblyTruncated),
+      }));
+    if (!candidates.length) return [];
+    const client = createClient(env);
+    if (!client) return [];
+    const model = plannerModel(env, client);
+    const prompt =
+      "Rank up to four independent repeats to resolve uncertain findings. Prioritize writes with matching requests, grants inconsistent with saved choices, requests before defaults and device differences. " +
+      "Updates encode analytics, ad storage, ad user data and personalization (G granted, D denied, - unseen). False means unseen. Truncation can hide evidence. " +
+      'Return only {"scenarios":[]} with distinct scenario strings from these candidates. ' +
+      JSON.stringify(candidates);
+    const { value } = await infer(client, meter(env), model, prompt, model === "auto" ? 1024 : 384, 4000);
+    if (!allowed(value?.scenarios, candidates.map((row) => row.scenario)) ||
+        value.scenarios.length > 4 || Object.keys(value).length !== 1) return [];
+    return value.scenarios;
+  } catch {
+    return [];
+  }
+}
+
 function allowed(xs, options) {
   return Array.isArray(xs) &&
     xs.length <= 5 &&
@@ -243,14 +375,41 @@ function allowed(xs, options) {
 
 // A second opinion can only corroborate a manual check. A grant or a write
 // may predate the saved choice, so none of these are compliance verdicts.
-function contradictsChoice(row) {
+function choiceConflict(row) {
   const necessary = row.recordedChoice === "necessary-only";
-  if (!necessary && !["analytics-only", "audience-only"].includes(row.recordedChoice))
-    return false;
+  if (!necessary && !["analytics-only", "audience-only"].includes(row.recordedChoice)) return;
   const wrote = (purpose) => row.lifecycle?.created?.[purpose] || row.lifecycle?.renewed?.[purpose];
-  return row.adGrantPings > 0 || row.updates.slice(1).includes("G") ||
-    wrote("marketing") || wrote("replay") || wrote("preferences") ||
-    (necessary && (row.analyticsGrantPings > 0 || row.updates[0] === "G" || wrote("analytics")));
+  if (wrote("marketing") || wrote("replay") || wrote("preferences") ||
+      (necessary && wrote("analytics"))) return "choice-write";
+  if (row.adGrantPings > 0 || row.updates.slice(1).includes("G") ||
+      (necessary && (row.analyticsGrantPings > 0 || row.updates[0] === "G"))) return "choice-grant";
+}
+
+// These alternatives are hypotheses to test, never findings or model text.
+const checks = {
+  "repeat-difference": ["variable-loading", "inspect-requests"],
+  "repeat-write": ["shared-trigger", "verify-storage"],
+  "repeat-grant": ["delayed-update", "check-google"],
+  "request-before-default": ["late-default", "check-google"],
+  "request-after-action": ["cookieless-request", "inspect-requests"],
+  "choice-write": ["exempt-service", "verify-storage"],
+  "choice-grant": ["delayed-update", "check-google"],
+  "device-difference": ["different-layout", "verify-controls"],
+};
+
+function checkFor(row, paired) {
+  const repeats = list(row.repeats).filter((run) => run.observed);
+  if (repeats.some((run) => run.differentWrites || run.differentGrants ||
+      (row.recordedChoice && run.recordedChoice && row.recordedChoice !== run.recordedChoice)))
+    return "repeat-difference";
+  if (repeats.some((run) => Object.keys(run.sameServiceWrites ?? {}).length)) return "repeat-write";
+  if (repeats.some((run) => run.sameGrantType)) return "repeat-grant";
+  if (row.googleRequestTiming?.beforeFirstDefault) return "request-before-default";
+  const conflict = choiceConflict(row);
+  if (conflict) return conflict;
+  if (paired) return "device-difference";
+  if (repeatable.includes(row.scenario) && Object.keys(row.actionTiming?.after ?? {}).length)
+    return "request-after-action";
 }
 
 async function reviewAdvice(env, client, model, advice, rows) {
@@ -262,20 +421,32 @@ async function reviewAdvice(env, client, model, advice, rows) {
     (pair.differentSavedChoices || pair.writesSeenDesktopOnly || pair.writesSeenPhoneOnly) &&
     (advice.actions.includes(pair.desktop) || advice.actions.includes(pair.phone)));
   const relevant = new Set(pairs.flatMap((pair) => [pair.desktop, pair.phone]));
-  for (const row of reliable)
-    if (advice.actions.includes(row.scenario) && contradictsChoice(row))
-      relevant.add(row.scenario);
-  const reviewedScenarios = advice.actions.filter((id) => relevant.has(id));
-  if (!reviewedScenarios.length) return advice;
+  const supported = [];
+  for (const scenario of advice.actions) {
+    const row = reliable.find((r) => r.scenario === scenario);
+    if (!row) continue;
+    const evidence = checkFor(row, relevant.has(scenario));
+    if (!evidence) continue;
+    relevant.add(scenario);
+    const [alternative, tip] = checks[evidence];
+    supported.push({ scenario, evidence, alternative, tip });
+  }
+  if (!supported.length) return advice;
+  advice = { ...advice, checks: supported };
+  if (env.AI_CHECK_REVIEW !== "true") return advice;
+  const reviewedScenarios = supported.map((item) => item.scenario);
 
   const prompt =
     "Independently verify which candidates merit a manual consent check. " +
-    "Require a device difference by purpose or saved choice, or a saved choice inconsistent with a creation, renewal, Google update or grant ping. " +
+    "Challenge the proposed checks against their alternative explanations. Require a device difference, a saved choice conflict, repeat evidence, a request after the action or one before the first observed default. " +
+    "Consider variable loading, shared triggers, different layouts, exemptions, late defaults and delayed consent propagation. Repeats are fresh visits. Compare matching writes and grant types, not cookie identity. " +
     "Updates encode analytics, ad storage, ad user data and personalization (G granted, D denied, - unseen). Audience-only allows measurement for this comparison. " +
+    "Action timing counts distinct services by purpose. A request after the action could be cookieless. It does not date a grant or prove the choice took effect. " +
     "Missing or truncated evidence is unknown. A difference does not prove absence. Timing cannot establish a violation. " +
     'Return only {"actions":[]} with distinct supported candidate IDs. Omit uncertain cases. ' +
     JSON.stringify({
       candidates: reviewedScenarios,
+      checks: supported.map(({ scenario, evidence, alternative }) => ({ scenario, evidence, alternative })),
       rows: reliable.filter((row) => relevant.has(row.scenario)).map((row) => ({
         scenario: row.scenario,
         recordedChoice: row.recordedChoice,
@@ -284,17 +455,21 @@ async function reviewAdvice(env, client, model, advice, rows) {
         adGrantPings: row.adGrantPings,
         analyticsGrantPings: row.analyticsGrantPings,
         updates: row.updates,
+        repeats: row.repeats,
+        googleRequestTiming: row.googleRequestTiming,
+        actionTiming: row.actionTiming,
       })),
       comparisons: pairs,
     });
   try {
-    const { value } = await infer(client, meter(env), model, prompt, model === "auto" ? 1024 : 384, 6000);
+    const { value } = await infer(client, meter(env), model, prompt, model === "auto" ? 1536 : 384, 18000);
     if (!allowed(value?.actions, reviewedScenarios) || Object.keys(value).length !== 1)
       return { ...advice, review: "unavailable" };
     const actions = advice.actions.filter((id) => !relevant.has(id) || value.actions.includes(id));
     return {
       ...advice,
       actions,
+      checks: supported.filter((check) => actions.includes(check.scenario)),
       review: actions.length === advice.actions.length ? "agreed" : "disputed",
       reviewedScenarios,
     };
@@ -324,8 +499,10 @@ export async function guidance(env, report, controls) {
     const prompt =
       "Rank manual consent checks by evidence. First check optional cookie creation or renewal before choice, on refusal or withdrawal, or outside the saved choice. " +
       "Favor matching requests (writtenAndRequested counts same services), repeated evidence and desktop/phone differences. Device comparisons are by purpose, not identity. Single-device observations do not prove absence elsewhere. " +
+      "Repeats are fresh visits. sameServiceWrites matches original writes locally, sameGrantType matches storage grant categories. Differences in writes, explicit grant states or saved choices may reflect variable loading. Unobserved repeats are unknown. " +
       "Compare initial vs reject, accept vs withdraw, and partial (analytics only). Audience-only records a measurement setting. After refusal or withdrawal it proves neither a breach nor an exemption. Check cookie changes independently. Retained, read, deleted, stored or inferred added/removed service-store pairs do not establish new writes. " +
       "Compare saved choices with Google storage grant pings by type. Google defaults/updates encode analytics, ad storage, ad user data, personalization (G granted, D denied, - unseen). " +
+      "Action timing groups distinct requesting services by purpose before, during or near, and after the action. The action end is not an effective consent timestamp. " +
       "Google request timing counts relative to observed commands cannot date individual grants or prove the save happened first. Requests may be cookieless. Sandbox copies and field hints prove neither identification nor delivery. " +
       "Missing or truncated evidence is unknown. Use unobserved visits only for manual control checks. Reply with one JSON object only. No reasoning, prose, markdown, or extra keys. " +
       'Use exactly this shape: {"actions":[],"tips":[]}. Each array must contain 0 to 5 distinct strings. ' +
@@ -352,9 +529,7 @@ export async function guidance(env, report, controls) {
     )
       return empty;
     const advice = { ...empty, ...value, status: "assisted" };
-    return env.AI_CHECK_REVIEW === "true"
-      ? reviewAdvice(env, client, model, advice, rows)
-      : advice;
+    return reviewAdvice(env, client, model, advice, rows);
   } catch {
     return empty;
   }

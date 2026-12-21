@@ -353,10 +353,15 @@
       c.reason =
         prefix +
         (frReasons[reason] ||
-          reason.replace(/^(\d) of 4 choices could be read on return\.$/, "Choix lisibles à la visite suivante : $1 sur 4.").replace(
-            "Granted outside this test choice:",
-            "Accord hors du choix testé :",
-          ));
+          reason
+            .replace(
+              /^(\d) of 4 choices could be read on return\.$/,
+              "Choix lisibles à la visite suivante : $1 sur 4.",
+            )
+            .replace(
+              "Granted outside this test choice:",
+              "Accord hors du choix testé :",
+            ));
     });
     a.findings = a.findings.map((f) => ({
       ...f,
@@ -477,6 +482,109 @@
         ),
       ),
     );
+    const events = [];
+    const signalsSeen = new Set();
+    const labels = {
+      "custom-queue": "Custom Google queue",
+      "ads-data-redaction": "Ads data redaction requested",
+      "url-passthrough": "URL passthrough requested",
+      "wait-for-update": "Wait for update configured",
+    };
+    for (const row of data.results) {
+      if (!row.observed) continue;
+      const obs = row.observations,
+        t = obs?.timing;
+      if (!t) continue;
+      for (const code of list(obs.indicators))
+        if (Object.hasOwn(labels, code)) signalsSeen.add(labels[code]);
+      const sequence = [];
+      const add = (ms, event, detail) => {
+        if (Number.isSafeInteger(ms) && ms >= 0)
+          sequence.push({ ms, event, detail });
+      };
+      add(t.actionStartMs, "Action started", label(row.scenario));
+      add(t.actionEndMs, "Action completed", "Browser check finished");
+      for (const request of list(t.requests))
+        add(request.ms, "Request attempt", request.vendor);
+      for (const c of list(obs.commands)) {
+        if (c.kind === "default" || c.kind === "update")
+          add(c.ms, "Google queue", c.kind);
+      }
+      for (const e of list(obs.lifecycle)) {
+        const detail = [e.vendor, e.writer, e.writerKind]
+          .filter(Boolean)
+          .join(" · ");
+        add(e.ms, e.store + " · " + e.action, detail);
+      }
+      for (const item of sequence.sort((a, b) => a.ms - b.ms))
+        events.push([
+          label(row.scenario),
+          item.ms + " ms",
+          item.event,
+          item.detail,
+        ]);
+      for (const e of list(obs.lifecycle)) {
+        if (!Number.isInteger(e.ms) && e.action !== "retained")
+          events.push([
+            label(row.scenario),
+            "At snapshot",
+            e.store + " · " + e.action,
+            e.vendor,
+          ]);
+      }
+    }
+    if (events.length)
+      section.append(
+        block(
+          "Action timing & storage evidence",
+          el(
+            "p",
+            "Each page starts its own clock. A click starts a check. Completion marks the end of verification, not when a tag applied the choice. A setter attempt can fail. Only snapshots establish creation or a longer expiry.",
+          ),
+          ...(signalsSeen.size ? [el("p", [...signalsSeen].join(" · "))] : []),
+          table(
+            ["Journey", "Time", "Event", "Source or match"],
+            events.slice(0, 400),
+          ),
+          ...(events.length > 400
+            ? [
+                el(
+                  "p",
+                  "Showing the first 400 of " + events.length + " events.",
+                ),
+              ]
+            : []),
+        ),
+      );
+    if (data.deep?.requestSkips) {
+      const names = {
+        method: "Non-GET method",
+        resource: "Unsupported resource",
+        external: "External data call",
+        measurement: "Measurement endpoint",
+        failed: "Asset unavailable",
+      };
+      const rows = Object.entries(data.deep.requestSkips).filter(
+        ([, n]) => Number.isInteger(n) && n > 0,
+      );
+      if (rows.length)
+        section.append(
+          block(
+            "Requests omitted from replay",
+            el(
+              "p",
+              "An attempt can be counted even when the browser did not receive a response.",
+            ),
+            table(
+              ["Reason", "Count"],
+              rows.map(([k, n]) => [
+                Object.hasOwn(names, k) ? names[k] : k,
+                String(n),
+              ]),
+            ),
+          ),
+        );
+    }
     if (report.writes.length)
       section.append(
         block(
@@ -507,13 +615,21 @@
       );
     if (report.follow.length) {
       const returns = report.follow.filter((f) => savedStep.test(f.scenario));
-      const count = (value) => returns.filter((f) => f.observed && f.persisted === value).length;
-      const restored = count(true), changed = count(false);
+      const count = (value) =>
+        returns.filter((f) => f.observed && f.persisted === value).length;
+      const restored = count(true),
+        changed = count(false);
       section.append(
         block(
           "Return visits & page interactions · " +
-            restored + "/" + returns.length + " restored · " + changed + " changed · " +
-            (returns.length - restored - changed) + " unread",
+            restored +
+            "/" +
+            returns.length +
+            " restored · " +
+            changed +
+            " changed · " +
+            (returns.length - restored - changed) +
+            " unread",
           el(
             "p",
             "Requests were attempted in replay. Widget detection does not imply that a widget received data.",
@@ -525,11 +641,13 @@
               f.kind,
               !f.observed
                 ? "Not reached"
-                : f.kind === "scroll" ? "No choice yet" : f.persisted === true
-                  ? "Preserved"
-                  : f.persisted === false
-                    ? "Changed"
-                    : "Unknown",
+                : f.kind === "scroll"
+                  ? "No choice yet"
+                  : f.persisted === true
+                    ? "Preserved"
+                    : f.persisted === false
+                      ? "Changed"
+                      : "Unknown",
               ...[f.requests, f.storage, f.widgets].map((a) =>
                 f.observed ? list(a).join(", ") || "None seen" : "—",
               ),

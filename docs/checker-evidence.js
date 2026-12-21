@@ -169,7 +169,7 @@
             el("tbody", null, body)))
         : el("p", { class: "ce-empty" }, "No storage changes recorded for this scenario."),
       el("p", { class: "ce-note" }, "Names are vendor matches, never values. Inferred rows come from storage checkpoints or from a read of the whole cookie jar, which does not show which cookie was used."),
-      m.life.some((l) => !l.timed) && el("p", { class: "ce-note" }, "These are grouped observations. They do not establish the order of reads and writes. Renewal may reflect a write attempt."));
+      m.life.some((l) => !l.timed) && el("p", { class: "ce-note" }, "These are grouped observations. They do not establish the order of reads and writes. Current scans distinguish an expiry extension from a write attempt. Older reports may group the two."));
   }
   function fieldView(id, m) {
     if (!m.obs) return null;

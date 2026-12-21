@@ -31,7 +31,18 @@ const event = (kind, basis, fields, required = Object.keys(fields)) => object(
   { t: {type: "integer", minimum: 0}, kind: {const: kind}, basis: oneOf(basis), ...fields },
   ["t","kind","basis",...required],
 );
+const ms = {type:"integer",minimum:0,maximum:3600000};
+const counts = {type:"object", additionalProperties:{type:"integer",minimum:0}};
 const schemas = {
+  DeepRun: object({
+    scenario:str, observed:bool, reason:str, requests:array(str), storage:array(str),
+    incompleteStores:array(str), finalBoundary:bool, writes:array(str), gcs:array(str), recordedChoice:str, elapsedMs:ms,
+  },["scenario","observed","requests","storage","writes","gcs"]),
+  Lifecycle: object({
+    store:oneOf(["cookie","localStorage","sessionStorage","indexedDB"]),vendor:str,
+    action:oneOf(["created","expiry-extended","retained","deleted","setter-attempt","delete-attempt","read"]),
+    writer:str, writerKind:oneOf(["first-party","tag-manager","vendor"]),ms,
+  },["store","vendor","action"]),
   ReplayEvent: { oneOf: [
     event("request", ["observed"], {
       vendor: str, resource: oneOf(["script","xhr","fetch","ping","image","other"]),
@@ -62,6 +73,7 @@ const schemas = {
       ai: bool,
       journey: bool,
       extended: bool,
+      deep: { ...bool, description: "Requires journey. Includes follow-ups and bounded extra visits." },
       share: bool,
       runner: oneOf(["eu","asia","us"]),
       region: oneOf(Object.keys(profiles)),
@@ -81,7 +93,9 @@ const schemas = {
         persisted:{type:["boolean","null"]},
       }),
       observations: object({
-        indicators: array(oneOf(["duplicate-config","gtm","first-party-relay","enhanced-conversion-fields","advertising-fields"])),
+        incompleteStores:array(str), lifecycle:array(ref("Lifecycle")),
+        timing:object({finalBoundary:bool,elapsedMs:ms,actionStartMs:ms,actionEndMs:ms,requests:array(object({vendor:str,ms}))},["elapsedMs","requests"]),
+        indicators: array(oneOf(["custom-queue","ads-data-redaction","url-passthrough","wait-for-update","duplicate-config","gtm","first-party-relay","enhanced-conversion-fields","advertising-fields"])),
         storage: array(object({vendor:str, action:oneOf(["created","renewed","deleted","retained","read","jar-read"]),writer:str,ms:{type:"integer",minimum:0,maximum:3600000}},["vendor","action"])),
         fields: array(object({vendor:str, kind:oneOf(["user_id","uid","email","custom_dimension"])})),
         commands: array(object({kind:oneOf(["default","update","request"]), ms:{type:"integer",minimum:0}, vendor:str}, ["kind","ms"])),
@@ -105,7 +119,8 @@ const schemas = {
     {
       origin: str,
       share: {oneOf:[object({id:{...str,format:"uuid"},created:{type:"integer"},expires:{type:"integer"}}),{type:"null"}]},
-      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str),review:oneOf(["agreed","disputed","unavailable"]),reviewedScenarios:array(str)},["provider","status","actions","tips"]),
+      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str),review:oneOf(["agreed","disputed","unavailable"]),reviewedScenarios:array(str),checks:array(object({scenario:str,evidence:str,alternative:str,tip:str}))},["provider","status","actions","tips"]),
+      deep:object({runs:array(ref("DeepRun")),skipped:counts,requestSkips:counts},["runs","skipped"]),
       results: array(ref("Observation")),
       skipped: { type: "integer" },
       network: object({ runner: oneOf(["eu","asia","us"]), colo: nullable }),
@@ -169,6 +184,7 @@ function ts(s) {
   if ("const" in s) return JSON.stringify(s.const);
   if (Array.isArray(s.type)) return s.type.join(" | ");
   if (s.type === "array") return "Array<" + ts(s.items) + ">";
+  if (s.type === "object" && s.additionalProperties) return "Record<string, "+ts(s.additionalProperties)+">";
   if (s.type === "object")
     return (
       "{ " +
@@ -202,8 +218,8 @@ export function checkSite(input: CheckInput, signal?: AbortSignal) {
   if (url.protocol !== "https:" || url.port || url.username || url.password)
     throw new Error("Expected a public HTTPS site");
   url.search = url.hash = "";
-  const { approved, region, runner, gpc, token, ai, share, extended, journey = true } = input;
-  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, extended, journey}, signal);
+  const { approved, region, runner, gpc, token, ai, share, extended, deep, journey = true } = input;
+  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, extended, deep, journey}, signal);
 }
 `;
 for (const [file, source] of [

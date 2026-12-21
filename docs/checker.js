@@ -727,6 +727,7 @@ import { profiles } from "./check-profiles.js";
       ...(assisted && ["agreed","disputed","unavailable"].includes(ai.review) ? {
         review: ai.review, reviewedScenarios: pick(ai.reviewedScenarios, v => ids.has(v))
       } : {}),
+      checks: assisted && Array.isArray(ai.checks) ? ai.checks.filter(c => c && ids.has(c.scenario) && AI_TIPS.includes(c.tip)).slice(0,5) : [],
       actions: assisted ? pick(ai.actions, (v) => ids.has(v)) : [],
       tips: assisted ? pick(ai.tips, (v) => AI_TIPS.includes(v)) : [],
     };
@@ -1007,6 +1008,22 @@ import { profiles } from "./check-profiles.js";
     window.renderCheckerReport({
       root, data, sample, scenario, recs, dashboard: config?.dashboard, ai,
     });
+    if (window.renderDeep10) {
+      const detail = el("div", {id:"scan-deep-results"});
+      const summary = root.querySelector("#scan-score");
+      if (data.deep && summary) {
+        summary.before(detail);
+        const jump = root.querySelector('.cr-jump a[href="#scan-score"]');
+        if (jump) jump.href = "#scan-deep-results";
+        const option = root.querySelector('.cr-jump option[value="scan-score"]');
+        if (option) option.value = detail.id;
+        detail.tabIndex = -1;
+        const legacy = el("details",{class:"cr-rubric"},el("summary",{},"Original device rubric and baseline tools"));
+        for (const node of summary.querySelectorAll(":scope > h4, :scope > .cr-scorehead, :scope > .cr-devs, :scope > .cr-rubric")) legacy.append(node);
+        summary.append(legacy);
+      } else summary?.after(detail);
+      window.renderDeep10(detail, data, {sample});
+    }
     window.renderCheckerEvidence?.({root, data});
     window.renderCheckerVendors?.({root, data});
     window.renderCheckerMarkets?.({root,data});
@@ -1125,11 +1142,19 @@ import { profiles } from "./check-profiles.js";
   }
 
   // ---------- form ----------
+  const deepAudit = $("scan-deep");
+  let previousExtended = false;
+  deepAudit.onchange = () => {
+    if (deepAudit.checked) previousExtended = $("scan-extended").checked;
+    $("scan-extended").checked = deepAudit.checked || previousExtended;
+    $("scan-extended").disabled = deepAudit.checked;
+  };
   function busy(on) {
     $("scan-region").disabled = on;
     $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
-    $("scan-extended").disabled = on;
+    deepAudit.disabled = on;
+    $("scan-extended").disabled = on || deepAudit.checked;
     $("scan-ai").disabled = on;
     $("scan-share").disabled = on;
     $("scan-url").readOnly = on;
@@ -1157,11 +1182,12 @@ import { profiles } from "./check-profiles.js";
     controller?.abort();
     if (uuid.test(location.pathname.split("/").pop())) history.replaceState(null,"","/checker/");
     const share = $("scan-share").checked;
-    const extended = $("scan-extended").checked;
+    const deep = deepAudit.checked;
+    const extended = deep || $("scan-extended").checked;
     const wantAi = $("scan-ai").checked;
     controller = new AbortController();
     const { signal } = controller;
-    const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), 180000);
+    const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), deep ? 240000 : 180000);
     let submitted = false;
     busy(true);
     scan = null;
@@ -1174,14 +1200,16 @@ import { profiles } from "./check-profiles.js";
       signal.throwIfAborted();
       if (runner && !cfg.runners?.includes(runner)) throw Error("This network runner is unavailable.");
       const token = cfg.siteKey ? await challenge(signal) : "";
-      status("Scanning " + new URL(url).host + " in the cloud. This usually takes under a minute…");
+      status("Scanning " + new URL(url).host + (deep ? " with extra journeys and repeats…" : " in the cloud. This usually takes under a minute…"));
+      progress.querySelector(".progress-bottom span").textContent = deep ? "Allow up to four minutes" : extended ? "Allow up to three minutes" : "Usually under a minute";
+      $("progress-detail").textContent = deep ? "Testing choices on desktop and phone, checking return visits and repeating selected journeys in fresh browsers." : "Testing desktop and phone visits, from first load through rejection, acceptance, withdrawal and analytics only.";
       startProgress(url);
       submitted = true;
       const res = await fetch(api + "/api/check", {
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(extended ? {extended:true} : {}), ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(deep ? {deep:true} : {}), ...(extended ? {extended:true} : {}), ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
         signal,
       });
       const data = await res.json().catch(() => null);
