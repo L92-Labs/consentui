@@ -143,7 +143,7 @@ test("partial 2/10 run: audience measurement after refusal leads, not scored, ga
   expect(await page.locator("#scan-print h1").textContent()).toBe("Audience measurement stays on after refusal");
   expect(text).toContain("Audience on");
   expect(text).toContain("Check which tags start on arrival");
-  expect(text).toContain("For example, Google Analytics data was present on the first visit");
+  expect(text).toContain("Storage matching Google Analytics was present on the first visit");
   expect(text).toContain("Not tested");
   expect(text).toContain("Not checked:");
   expect(text).toContain("3 requests not replayed");

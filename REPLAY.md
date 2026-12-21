@@ -31,6 +31,10 @@ monotonic. Each row holds at most 200 events (`truncated: true` past that).
 - **Observed vs inferred.** Requests and Consent Mode commands are observed.
   Storage vendors are inferred from catalog key prefixes.
 
+## Additional observations
+
+Alpha.7 adds optional `observations` beside `replay`. The [Inspector guide](CHECKER.md#reading-the-evidence-panel) describes the available lifecycle hints, field categories and timing limits. The page clock measures command pushes and selected resource start times. Replay samples consent at checkpoints on a different clock. Never sort the two series together. Location-specific defaults require independent verification.
+
 ## Privacy
 
 Kept: catalog vendor names, fixed labels, `G1xx` gcs values, counts.

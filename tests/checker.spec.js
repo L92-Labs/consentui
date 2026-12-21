@@ -271,7 +271,7 @@ test("Hosted scan: disclosed, only on start, scenarios and dashboard handoff", a
   const recs = page.locator("#scan-recs");
   await expect(recs).toContainText("Storage matching Hotjar was present before any choice");
   await expect(recs).toContainText("default grants ad_storage");
-  await expect(recs).toContainText("does not set ad_user_data, ad_personalization");
+  await expect(recs).toContainText("No default was captured for ad_user_data, ad_personalization");
   await expect(recs).toContainText("No recognized reject button");
   await expect(recs).toContainText("could not be reopened");
   await expect(recs).toContainText("7 request(s) were skipped");
@@ -657,6 +657,10 @@ test("static report presents actual evidence without triggering a scan, live AI 
   await expect(page.locator("#scan-score")).toHaveAttribute("data-coverage","100");
   await expect(page.locator("#scan-ai-attribution")).toContainText("Illustrative");
   await expect(page.locator("#scan-ai-attribution")).not.toContainText("Suggested by");
+  await expect(page.locator("#ce-details")).toBeHidden();
+  await page.locator(".cr-jump select").selectOption("scan-observations");
+  await expect(page.locator("#ce-details")).toBeVisible();
+  await expect(page.locator("#scan-vendors details").first()).toBeAttached();
   await expect(page.locator("#scan-evidence")).not.toContainText("None000");
   await expect(page.locator("#scan-gaps")).toContainText("Meta Pixel");
   const desktop=page.locator('.cr-evdev[data-device="desktop"]');
@@ -684,4 +688,65 @@ test("saved audience measurement after refusal is visible even without recognize
   await expect(page.locator("#scan-recs")).toContainText("After refusal, the banner still recorded audience measurement as on");
   await expect(page.locator("#scan-recs")).toContainText("After withdrawal, the banner still recorded audience measurement as on");
   await expect(page.locator("#scan-recs")).not.toContainText("No recognized storage or granted update");
+});
+
+for (const mode of ["advanced", "ping only", "gcd only", "mixed", "retained", "grant", "accept mismatch", "partial mismatch", "truncated", "field hint", "blank acceptance"]) {
+  test("Consent Mode evidence · " + mode, async ({ page }) => {
+    const denied = { analytics_storage:"denied", ad_storage:"denied", ad_user_data:"denied", ad_personalization:"denied" };
+    const result = structuredClone(SCAN);
+    result.profile = { id:"default", locale:"en-US", label:"Browser default", timezoneId:"UTC", gpc:false };
+    result.suggestions = { vendors:[{ name:"Google Analytics", purpose:"analytics" }], cookies:[] };
+    result.results = ["initial","reject","accept","withdraw","partial","mobile","mobile-reject","mobile-accept","mobile-withdraw","mobile-partial"].map(scenario => {
+      const yes = /accept|partial/.test(scenario);
+      return { scenario, observed:true, requests:["Google Analytics"], storage:[],
+        hits:[{ gcs:yes ? "G101" : "G100" }],
+        google:{ default:denied, update:yes ? {...denied, analytics_storage:"granted"} : denied } };
+    });
+    const initial = result.results[0];
+    if (mode === "ping only") initial.google = {};
+    if (mode === "gcd only") {
+      initial.google = {};
+      initial.hits = [{gcs:null, gcd:"13p3p3p3p5l1"}];
+    }
+    if (mode === "mixed") initial.hits.push({gcs:"G111"});
+    if (mode === "accept mismatch") result.results[2].hits = [{gcs:"G100"}];
+    if (mode === "partial mismatch") result.results[4].hits = [{gcs:"G100"}];
+    if (mode === "field hint") initial.observations = { fields:[{vendor:"Google Analytics",kind:"uid"}], commands:[], storage:[] };
+    if (mode === "blank acceptance") Object.assign(result.results[2], {google:{},hits:[],requests:[]});
+    if (mode === "truncated") initial.evidence = {truncated:true};
+    if (mode === "retained") result.results[3].storage = ["Google Analytics"];
+    if (mode === "grant") {
+      initial.google.default = {...denied, analytics_storage:"granted"};
+      initial.hits = [{gcs:"G101"}];
+    }
+    await mockApi(page, {config:{}, result});
+    await open(page);
+    await page.fill("#scan-url", result.origin);
+    await page.check("#scan-approved");
+    await page.click("#scan-start");
+    const score = page.locator("#scan-score");
+    await expect(score).toHaveAttribute("data-coverage","100");
+    await expect(score).toHaveAttribute("data-score",mode === "advanced" ? "100" : mode === "grant" ? "93" : "none");
+    await expect(score.locator('a[href*="consent-debugging"]')).toHaveCount(1);
+    if (mode === "advanced" || mode === "ping only") {
+      await expect(page.locator("#scan-gaps")).not.toContainText("Google Analytics (desktop)");
+      await expect(page.locator("#scan-print")).toContainText("does not establish anonymity");
+      await expect(page.locator("#scan-recs")).not.toContainText("signaled granted storage");
+    }
+    if (mode === "gcd only") await expect(page.locator("#scan-print")).toContainText("Devices differ");
+    if (mode === "mixed") await expect(page.locator("#scan-recs")).toContainText("signaled granted storage");
+    if (mode === "retained") await expect(page.locator("#scan-recs")).toContainText("cannot establish a new write");
+  });
+}
+
+test("Regional source and gcd-only HAR do not establish an applicable Google state", async ({ page }) => {
+  await open(page);
+  const raw = har([entry("https://www.google-analytics.com/g/collect?gcd=13r3r3r2r5l1")]);
+  await page.setInputFiles("#har-file", { name: "example.har", mimeType: "application/json", buffer: Buffer.from(raw) });
+  await page.fill("#paste", `gtag("consent","default",{analytics_storage:"granted",region:["US"]});
+    gtag("consent","default",{analytics_storage:"denied"});`);
+  await page.click("#evidence-form button[type=submit]");
+  await expect(page.locator("#findings")).toContainText("Regional defaults found");
+  await expect(page.locator("#hits")).toContainText("denied → granted");
+  await expect(page.locator("#signals")).not.toContainText(/denied|granted/);
 });

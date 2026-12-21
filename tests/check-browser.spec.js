@@ -202,9 +202,15 @@ test("extra confirmation cannot be counted as acceptance", async ({
 test("late banner requests stay in the pre-choice phase and font parameters are not consent signals", async ({ playwright }) => {
   const report = await inspect(playwright.chromium, async url =>
     url.hostname === "shop.test" ? html(`<script>
+      window.dataLayer = [
+        ["consent", "default", {analytics_storage:"denied", region:["FR"]}],
+        ["consent", "default", {analytics_storage:"granted"}],
+        ["consent", "update", {ad_storage:"denied"}]
+      ];
       setTimeout(() => {
         const image = new Image();
         image.src = "https://fonts.gstatic.com/s/example.woff2?gcs=G111";
+        new Image().src = "https://www.googletagmanager.com/gtag/js?id=G-TEST&gcs=G111";
       }, 1550);
       setTimeout(() => {
         document.body.insertAdjacentHTML("beforeend",
@@ -212,6 +218,7 @@ test("late banner requests stay in the pre-choice phase and font parameters are 
       }, 1900);
     </script>`) : new Response("fixture"));
   const row = key => report.results.find(r => r.scenario === key);
+  expect(row("initial").google).toEqual({update:{ad_storage:"denied"}});
   expect(row("initial").requests).toContain("Google Fonts");
   expect(row("initial").hits).toEqual([]);
   for (const action of ["accept", "reject"]) {

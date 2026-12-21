@@ -1,3 +1,4 @@
+import { installObserver, observations, storageLabel } from "./check-observations.mjs";
 import { detectHotel, hotelAction } from "./check-hotel.mjs";
 import { detectWoptimo, woptimoAction } from "./check-woptimo.mjs";
 import { controls, click, recommend, scopedHints } from "./check-actions.mjs";
@@ -69,8 +70,8 @@ export function storageCheckpoint(keysByStore, previous) {
     const names = new Set();
     let unknown = 0;
     for (const key of keysByStore?.[store] ?? []) {
-      const vendor = typeof key === "string" ? fromKey(key) : null;
-      if (vendor) names.add(vendor.name);
+      const vendor = typeof key === "string" ? storageLabel(key) : null;
+      if (vendor) names.add(vendor);
       else unknown++;
     }
     stores[store] = [...names].sort();
@@ -212,6 +213,8 @@ export async function inspectSite(
             configurable: true,
           }),
         );
+      const observer = observations();
+      await ctx.addInitScript(installObserver);
       const page = await ctx.newPage();
       ctx.on("page", (extra) => {
         if (extra !== page) void extra.close().catch(() => {});
@@ -232,6 +235,7 @@ export async function inspectSite(
       if (gpc) emit({ kind: "signal", signal: "gpc", basis: "simulated" });
       let names = new Set(),
         hits = [],
+        hitsTruncated = false,
         unknown = new Set(),
         proxyHints = new Set(),
         first = true;
@@ -242,6 +246,7 @@ export async function inspectSite(
               u = target(req.url()),
               kind = req.resourceType();
             const vendor = requestVendor(u);
+            observer.request(vendor, u.searchParams, req.method() === "POST" ? req.postData() : null);
             const attempt = vendor
               ? emit({
                   kind: "request",
@@ -277,11 +282,16 @@ export async function inspectSite(
             const gcs = u.searchParams.get("gcs"),
               gcd = u.searchParams.get("gcd");
             if (
-              hits.length < 12 &&
-              ["Google Analytics", "Google Ads", "Google Tag Manager"].includes(vendor) &&
-              (/^G1[01-]{2}$/.test(gcs) || /^[0-9a-z]{5,32}$/i.test(gcd))
+              kind !== "script" &&
+              ["Google Analytics", "Google Ads"].includes(vendor) &&
+              !/\.(?:js|css|woff2?)$/i.test(u.pathname) &&
+              !["/gtag/js", "/gtm.js"].includes(u.pathname) &&
+              (/^G1[01-]{2}$/.test(gcs) || /^[0-9a-z]{5,32}$/i.test(gcd) ||
+                /^\/(?:[gj]\/|mp\/)?collect\/?$/.test(u.pathname) ||
+                /^\/pagead\/(?:1p-)?(?:viewthrough)?conversion(?:\/|$)/.test(u.pathname))
             ) {
-              hits.push({
+              if (hits.length >= 12) hitsTruncated = true;
+              else hits.push({
                 gcs: /^G1[01-]{2}$/.test(gcs) ? gcs : null,
                 gcd: /^[0-9a-z]{5,32}$/i.test(gcd) ? gcd : null,
               });
@@ -384,6 +394,7 @@ export async function inspectSite(
               ? window.dataLayer
               : [];
             const truncated = queue.length > 250;
+            let regionalDefaults = false;
             for (const cmd of queue.slice(-250)) {
               if (cmd?.[0] === "config" || cmd?.[0] === "event")
                 sequence.push(cmd[0]);
@@ -393,6 +404,7 @@ export async function inspectSite(
               )
                 continue;
               sequence.push(cmd[1]);
+              if (cmd[1] === "default" && cmd[2]?.region != null) regionalDefaults = true;
               const states = {};
               for (const k of [
                 "analytics_storage",
@@ -404,8 +416,12 @@ export async function inspectSite(
                   states[k] = cmd[2][k];
               google[cmd[1]] = { ...google[cmd[1]], ...states };
             }
+            // Browser locale cannot resolve which geographic rule Google applied.
+            if (regionalDefaults) delete google.default;
             return {
               google,
+              sample: window.__consentObservation?.(),
+              regionalDefaults,
               sequence,
               truncated,
               keys: [
@@ -434,6 +450,7 @@ export async function inspectSite(
             lastStores,
           );
           lastStores = checkpoint.stores;
+          const evidence = observer.checkpoint(jar, data.sample, names);
           // A null scenario is a private, same-visit pre-action baseline.
           // Never emit a result row or add it to the suggested vendors.
           if (scenario === null) return;
@@ -446,6 +463,10 @@ export async function inspectSite(
           for (const key of keys) {
             const vendor = fromKey(key);
             if (!vendor) continue;
+            if (vendor.name === "Matomo Cloud") {
+              stored.add(storageLabel(key));
+              continue;
+            }
             stored.add(vendor.name);
             const name = vendor.cookies
               .filter((p) => key.startsWith(p))
@@ -492,7 +513,7 @@ export async function inspectSite(
             observed,
             ...(observed && recordedChoice && !scenario.endsWith("-reload") ? { recordedChoice } : {}),
             // Unobserved rows carry no evidence, replay included.
-            ...(observed ? { replay } : {}),
+            ...(observed ? { replay, observations: evidence } : {}),
             ...(scrollCheck && ["initial","mobile"].includes(scenario) ? { afterScroll: scrollCheck } : {}),
             requests: observed ? [...names] : [],
             storage: observed ? [...stored] : [],
@@ -510,7 +531,8 @@ export async function inspectSite(
                             ),
                           )
                       : [],
-                    truncated: data.truncated === true,
+                    truncated: data.truncated === true || hitsTruncated,
+                    ...(data.regionalDefaults ? { regionalDefaults: true } : {}),
                     unknownHosts: unknown.size,
                     firstParty: [...proxyHints],
                   },
@@ -521,6 +543,7 @@ export async function inspectSite(
           proxyHints.clear();
           names = new Set();
           hits = [];
+          hitsTruncated = false;
         };
         // Initial rows and screenshots come only from the reject visit (or
         // the legacy mobile load), each in a fresh context.
@@ -560,6 +583,7 @@ export async function inspectSite(
         proxyHints.clear();
         names.clear();
         hits = [];
+        hitsTruncated = false;
         // Drop load-time activity from the separate acceptance and partial
         // visits, including requests that arrived while taking screenshots.
         events = [];
@@ -592,10 +616,17 @@ export async function inspectSite(
         await recheck(choice, clicked);
         if (choice === "accept") {
           const opened = clicked && (await act("reopen", () => perform("reopen")));
+          if (opened) {
+            // Exclude reopening from the withdrawal sample without moving
+            // the legacy replay baseline away from acceptance.
+            const sample = await page.evaluate(() => window.__consentObservation?.());
+            observer.checkpoint(await ctx.cookies(), sample, names);
+          }
           unknown.clear();
           proxyHints.clear();
           names.clear();
           hits = [];
+          hitsTruncated = false;
           events = events.filter(e => e.kind === "action" && e.action === "reopen");
           eventsTruncated = false;
           const withdrawalHints = opened ? await currentHints() : [];

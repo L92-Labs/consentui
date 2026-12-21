@@ -124,25 +124,23 @@ export function templateKey(url) {
   );
 }
 
-const ANALYTICS_GRANTED = /^G1[01-]1$/;
+const STORAGE_GRANTED = /^G1(?:1[01-]|[0-]1)$/;
 
 // basic: no Google pings before consent, pings after accept.
-// advanced: cookieless pings (gcs analytics denied) before consent.
-// leak: pings with analytics granted before consent.
-// missing: Google pings without any consent default.
+// advanced: G100 on all observed pre-choice and refusal pings.
+// Legacy "leak" indicates a grant on a request, never confirmed delivery.
+// missing: insufficient observed evidence to infer either behavior.
 export function googleMode(results) {
   const by = Object.fromEntries(results.map((r) => [r.scenario, r]));
   const before = [by.initial, by.reject].filter((r) => r?.observed);
   const accept = by.accept;
   const beforeHits = before.flatMap((r) => r.hits ?? []);
-  const hasDefault = results.some((r) => r.google?.default);
-  const anyHits = results.some((r) => r.hits?.length);
-  if (!anyHits && !hasDefault) return "none";
-  if (beforeHits.some((h) => ANALYTICS_GRANTED.test(h.gcs ?? ""))) return "leak";
-  if (anyHits && !hasDefault) return "missing";
-  if (beforeHits.length) return "advanced";
-  if (accept?.hits?.length) return "basic";
-  return "basic";
+  const seen = results.filter(r => r.observed);
+  if (!seen.some(r => r.hits?.length || r.google?.default || r.google?.update || r.requests?.some(n => ["Google Analytics","Google Ads","Google Tag Manager"].includes(n)))) return "none";
+  if (beforeHits.some(h => STORAGE_GRANTED.test(h.gcs ?? ""))) return "leak";
+  if (before.some(r => r.evidence?.truncated)) return "missing";
+  if (beforeHits.length) return beforeHits.every(h => h.gcs === "G100") ? "advanced" : "missing";
+  return by.initial?.observed && accept?.observed && accept.hits?.length ? "basic" : "missing";
 }
 
 export function remediation(page) {
@@ -150,24 +148,22 @@ export function remediation(page) {
   const m = page.google;
   if (m === "leak")
     out.push(
-      "Set gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'}) before the Google tag loads.",
+      "A request indicated storage permission before a choice or during refusal. Check the timing of gtag('consent','default', …) and the consent update in Tag Assistant.",
     );
   if (m === "missing")
     out.push(
-      "Add a Consent Mode v2 default command before gtag/GTM and update it from the banner choice.",
+      "The capture cannot establish the mode. Verify the defaults and updates in Tag Assistant.",
     );
-  if (m === "advanced")
+
+  const other = page.preConsentVendors?.filter(n => !["Google Analytics", "Google Ads", "Google Tag Manager", "Google Fonts", "Google Maps"].includes(n));
+  if (other?.length)
     out.push(
-      "Advanced mode sends cookieless pings before consent; confirm this is in your policy, or switch to basic mode by loading Google tags only after accept.",
-    );
-  if (page.preConsentVendors?.length)
-    out.push(
-      `Seen before consent (after scroll): ${page.preConsentVendors.join(", ")}. Gate these tags, including lazy/scroll loaders, on the consent state.`,
+      `Verify these service matches before consent: ${other.join(", ")}. A match alone does not prove tracking.`,
     );
   if (page.choices && !page.choices.reject)
-    out.push("Reject control not found or not working: add a first-layer Reject all button.");
+    out.push("The scanner could not verify refusal. Test the reject control manually.");
   if (page.drift?.length)
-    out.push(`Differs from its template (${page.drift.join(", ")}): use the same consent setup on every page of this template.`);
+    out.push(`Differs from its template (${page.drift.join(", ")}): check whether this difference is intentional.`);
   return out;
 }
 
@@ -183,6 +179,7 @@ function summarize(url, report) {
     template: templateKey(url),
     status: results.length > 0 && results.every((r) => r.observed) ? "observed" : "incomplete",
     google: googleMode(results),
+    ...(googleMode(results) === "advanced" ? { googleNote: "G100 is consistent with cookieless pings. It does not establish anonymity or all four consent signals." } : {}),
     preConsentVendors,
     afterScroll: initial?.afterScroll ?? { scrolled: false, vendors: [] },
     choices: {

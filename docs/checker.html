@@ -15,6 +15,9 @@
   <link rel="stylesheet" href="checker.css" />
   <link rel="stylesheet" href="checker-shell.css" />
   <link rel="stylesheet" href="checker-report.css" />
+  <link rel="stylesheet" href="checker-evidence.css" />
+  <script src="checker-evidence.js" defer></script>
+  <script src="checker-vendors.js" defer></script>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="checker-print.css" />
   <script src="checker-print.js" defer></script>
@@ -129,6 +132,7 @@
                 <li>Only HTTPS GET requests are replayed. Form posts, beacons and
                   other POST requests are skipped, so redirects, assets and later
                   events can be missed.</li>
+                <li>The scanner checks cookie changes and looks for possible identifier field names in URLs and supported POST bodies before blocking delivery of those POSTs. It reports field categories without their values.</li>
                 <li>Only recognized consent banners are clicked (ConsentUI,
                   OneTrust, Didomi, Cookiebot, Complianz, Cookie Consent, DataGuard and the Woptimo banner).</li>
                 <li>A match tells you what to investigate. It does not prove that
@@ -308,7 +312,7 @@
                   <th scope="col">Signal</th>
                   <th scope="col">Default</th>
                   <th scope="col">Update</th>
-                  <th scope="col">Network</th>
+                  <th scope="col">Last decoded gcs</th>
                 </tr>
               </thead>
               <tbody id="signals"></tbody>
@@ -328,9 +332,9 @@
             </table>
           </div>
           <p class="hint">
-            gcs reports ad_storage and analytics_storage. gcd letters are
-            decoded from public community research; Google does not document
-            the format. Under advanced mode, denied pings are expected.
+            gcs reports ad_storage and analytics_storage. The exact gcs and gcd codes are
+            <a href="https://www.simoahava.com/analytics/consent-mode-v2-google-tags/">community interpretations</a>.
+            Advanced mode can send events with storage denied. Check custom fields for identifiers.
             <a href="https://developers.google.com/tag-platform/security/concepts/consent-mode">Google's consent mode overview ↗</a>
           </p>
         </div>

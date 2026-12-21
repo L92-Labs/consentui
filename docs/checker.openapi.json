@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.6"
+    "version": "2.0.0-alpha.7"
   },
   "paths": {
     "/api/check/reports/{id}": {
@@ -603,6 +603,93 @@
           "observed": {
             "type": "boolean"
           },
+          "observations": {
+            "type": "object",
+            "properties": {
+              "storage": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "vendor": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "renewed",
+                        "deleted",
+                        "retained",
+                        "read",
+                        "jar-read"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "vendor",
+                    "action"
+                  ]
+                }
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "vendor": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "user_id",
+                        "uid",
+                        "email",
+                        "custom_dimension"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "vendor",
+                    "kind"
+                  ]
+                }
+              },
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "default",
+                        "update",
+                        "request"
+                      ]
+                    },
+                    "ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "vendor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ms"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "storage",
+              "fields",
+              "commands"
+            ]
+          },
           "recordedChoice": {
             "type": "string",
             "enum": [
@@ -749,6 +836,9 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "regionalDefaults": {
+                "type": "boolean"
               }
             },
             "required": [

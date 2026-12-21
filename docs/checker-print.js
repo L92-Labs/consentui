@@ -15,8 +15,9 @@
   const OPTIONAL = ["analytics", "marketing", "replay"];
   const ASSET = /\b(fonts?|maps?|tag manager|recaptcha|cdn|jsdelivr|cdnjs|unpkg)\b/i;
   const CELL = {
-    pass: ["ok", "No issue"],
+    pass: ["ok", "Observed"],
     review: ["bad", "Review"],
+    verify: ["warn", "Verify"],
     unsupported: ["none", "Nothing seen"],
     unobserved: ["warn", "Incomplete"],
     missing: ["none", "Not tested"],
@@ -78,14 +79,19 @@
     const st = (k) => g.update?.[k] || g.default?.[k];
     const seen = SIGNALS.filter((k) => st(k));
     const s = stepOf(row.scenario);
+    const hits = Array.isArray(row.hits) ? row.hits : [];
+    const codes = hits.map(h => h?.gcs);
+    const valid = codes.filter(code => /^G1[01]{2}$/.test(code));
+    if (new Set(valid).size > 1 || valid.some(code =>
+      ["ad_storage", "analytics_storage"].some((key, i) =>
+        st(key) && st(key) !== (code[i+2] === "1" ? "granted" : "denied"))))
+      return ["warn", "Mixed signals"];
     if (!seen.length) {
-      // No consent command captured: fall back to the gcs flag on Google requests (G1<ads><analytics>).
-      const gcs = (Array.isArray(row.hits) ? row.hits : []).map((h) => h?.gcs).filter((v) => typeof v === "string" && /^G1[01-]{2}$/.test(v));
-      if (!gcs.length) return ["none", "Not seen"];
-      const on = [gcs.some((v) => v[3] === "1") && "analytics", gcs.some((v) => v[2] === "1") && "ads"].filter(Boolean);
-      if (!on.length) return ["ok", "Off (request)"];
-      return [s === "accept" || (s === "partial" && on.join() === "analytics") ? "ok" : "bad", "On: " + on.join(" + ") + " (request)"];
+      if (!hits.length) return ["none", "Not seen"];
+      if (valid.length !== hits.length) return ["warn", "Unclear"];
+      return ["none", ({G100:"Ad + analytics storage denied", G101:"Analytics storage only", G110:"Ad storage only", G111:"Both storage grants"})[valid[0]] + " (ping)"];
     }
+    if (seen.length < SIGNALS.length) return ["warn", "Partial state"];
     const on = [st("analytics_storage") === "granted" && "analytics", SIGNALS.slice(1).some((k) => st(k) === "granted") && "ads"].filter(Boolean);
     if (on.length) return [s === "accept" || (s === "partial" && on.join() === "analytics") ? "ok" : "bad", "On: " + on.join(" + ")];
     return ["ok", seen.length === SIGNALS.length ? "All off" : "Off"];
@@ -115,7 +121,7 @@
       return OPTIONAL.includes(p) ? "tracking" : "ambiguous";
     };
     const host = (() => { try { return new URL(data.origin).host; } catch { return String(data.origin || "Unknown site").slice(0, 120); } })();
-    const date = new Date(Number.isFinite(Date.parse(data.created)) ? data.created : Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const date = new Date(Number.isFinite(data.created) || Number.isFinite(Date.parse(data.created)) ? data.created : Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
     // ---------- score + coverage, read from the live report ----------
     const scoreEl = root.querySelector("#scan-score");
@@ -128,7 +134,7 @@
       if (!row.observed) return "unobserved";
       if (row.recordedChoice === "audience-only" && refusal(key)) return "review";
       const li = root.querySelector('.cr-dev[data-device="' + deviceOf(key) + '"] .cr-check[data-check="' + stepOf(key) + '"]');
-      const cls = li && ["pass", "review", "unsupported"].find((c) => li.classList.contains("is-" + c));
+      const cls = li && ["pass", "review", "verify", "unsupported"].find((c) => li.classList.contains("is-" + c));
       if (cls) return cls;
       return recs.some((r) => r.scenario === key && r.level === "review") ? "review" : "pass";
     };
@@ -159,9 +165,10 @@
     const whenList = (keys) => list([...new Set(STEPS.filter((s) => keys.some((k) => stepOf(k) === s)).map((s) => WHEN[s]))]);
     const tracking = names.filter((n) => classOf(n) === "tracking").map((n) => {
       const st = [...(stored.get(n) || [])].filter((k) => outside(n, k));
+      const google = ["Google Analytics", "Google Ads"].includes(n);
       const ct = [...(contacted.get(n) || [])].filter((k) => outside(n, k) && !st.includes(k));
-      const notes = [st.length && "Data present: " + whenList(st), ct.length && "Requests: " + whenList(ct)].filter(Boolean);
-      return { n, bad: st.length * 2 + ct.length, notes };
+      const notes = [st.length && "Data present: " + whenList(st), ct.length && (google ? "Request only: " : "Requests: ") + whenList(ct)].filter(Boolean);
+      return { n, bad: st.length * 2 + (google ? 0 : ct.length), notes };
     }).sort((a, b) => b.bad - a.bad || a.n.localeCompare(b.n));
     const assets = names.filter((n) => classOf(n) === "asset");
     const unclear = names.filter((n) => classOf(n) === "ambiguous");
@@ -189,12 +196,13 @@
       else if (r.kind === "default") bump("google-default", key);
       else if (r.kind === "verify-default") bump("google-verify", key);
       else if (r.kind === "accept") bump("google-accept", key);
+      else if (r.kind === "fields") bump("fields", key);
       else if (r.kind === "attempt") bump("attempt", key, strings(row?.requests).map(vname).filter((n) => classOf(n) === "tracking" && outside(n, key)));
       else bump("other", key);
     }
     // One named example keeps the detail concrete without vendor lists.
     const example = (g) => [...g.vendors][0] || null;
-    const kind = (g) => ([...g.vendors].some((n) => purposeOf[n] === "marketing") ? "Marketing storage" : [...g.vendors].some((n) => purposeOf[n] === "replay") ? "Session replay storage" : "Storage");
+    const kind = (g) => ([...g.vendors].some((n) => purposeOf[n] === "marketing") ? "Marketing storage match" : [...g.vendors].some((n) => purposeOf[n] === "replay") ? "Session replay storage" : "Storage");
     const refusalWord = (g) => ([...g.keys].every((k) => stepOf(k) === "withdraw") ? "withdrawal" : "refusal");
     // Google consent granted where the visitor had not agreed: names the exact signals.
     function googleIssue(g, lead, when) {
@@ -214,22 +222,22 @@
     const ISSUE = {
       audience: (g) => ["Audience measurement stays on after " + refusalWord(g),
         "Ask your analytics lead why audience measurement stays on after " + refusalWord(g),
-        "The site’s own consent record kept audience measurement on after the visitor said no. Check which cookies it uses."],
+        "The banner saved audience measurement as enabled. Check which cookies it uses."],
       early: (g) => [kind(g) + " found before visitors choose",
         "Check which tags start on arrival",
-        (example(g) ? "For example, " + example(g) + " data was" : "Optional data was") + " present on the first visit. Ask your web team to delay optional tags until visitors agree."],
+        (example(g) ? "Storage matching " + example(g) + " was" : "Optional data was") + " present on the first visit. Ask your web team to delay optional tags until visitors agree."],
       refused: (g) => [kind(g) + " still present after " + refusalWord(g),
         "Make " + refusalWord(g) + " stop optional activity",
-        (example(g) ? "For example, " + example(g) + " data was" : "Optional data was") + " still present. Ask your web team whether it was left over or written again after the visitor said no."],
+        (example(g) ? "Storage matching " + example(g) + " was" : "Optional data was") + " still present. Ask your web team whether it was left over or written again after the visitor said no."],
       "google-refused": (g) => googleIssue(g, refusalWord(g) === "withdrawal" ? "During withdrawal" : "After refusal", "after " + refusalWord(g)),
       "google-first": (g) => googleIssue(g, "Before any choice", "before any choice"),
-      "google-default": () => ["Google tags start with tracking allowed",
-        "Start Google tags with tracking switched off",
-        "Before any choice, Google’s consent setting allowed tracking or left parts of it unset."],
-      partial: (g) => ["“Analytics only” also allows other tools",
+      "google-default": () => ["Check Google’s starting consent settings",
+        "Check when Google receives permission",
+        "Check that the consent default runs before Google tags and that each permission matches the visitor’s choice."],
+      partial: (g) => ["Check the analytics-only choice",
         "Keep “analytics only” limited to analytics",
         example(g) ? "Test in a fresh browser. Check why data matching " + example(g) + " appeared when only analytics was allowed." : "Advertising signals were on or other storage was present after the visitor allowed only analytics."],
-      attempt: (g) => ["Tracking requests outside the visitor’s choice",
+      attempt: (g) => ["Check requests outside the visitor’s choice",
         "Check what tags send before consent",
         (example(g) ? "For example, " + example(g) + " requests were attempted. " : "") + "A plain script load can carry no personal data, so confirm what was sent."],
       "google-accept": () => ["Accepting does not switch Google signals on",
@@ -238,6 +246,9 @@
       "google-verify": () => ["Google’s starting consent setting was not captured",
         "Confirm Google tags start with tracking switched off",
         "Google tags ran, but this check could not read their starting consent setting."],
+      fields: () => ["Check possible identifier fields",
+        "Ask your tag owner what these fields contain",
+        "A field name suggests an ID, email or custom dimension. Check the value locally. The name alone cannot identify anyone."],
       other: () => ["Some journeys need a closer look",
         "Review the flagged journeys in the online report",
         "This check flagged activity that needs a closer look."],
@@ -245,7 +256,7 @@
         "Test these choices by hand",
         "Our test browser could not find the banner button for these steps, so they were not checked."],
     };
-    const RANK = ["audience", "early", "refused", "google-refused", "google-first", "google-default", "partial", "attempt", "google-accept", "google-verify", "other"];
+    const RANK = ["audience", "fields", "early", "refused", "google-refused", "google-first", "google-default", "partial", "attempt", "google-accept", "google-verify", "other"];
     const issues = RANK.filter((id) => groups.has(id));
     const actions = [...issues, ...(groups.has("manual") ? ["manual"] : [])];
     const shown = actions.slice(0, MAX_ACTIONS);
@@ -259,13 +270,19 @@
     } else if (issues.length) {
       tone = "bad"; headline = ISSUE[issues[0]](groups.get(issues[0]))[0];
       lede = "We visited " + host + " as a new visitor and checked the banner on desktop and phone: " + tested + " completed, " +
-        plural(issues.length, "issue", "issues") + " found." + (issues.length > MAX_ACTIONS ? " Start with the three below." : "");
+        plural(issues.length, "item", "items") + " to verify." + (issues.length > MAX_ACTIONS ? " Start with the three below." : "");
+    } else if (band === "Verification needed") {
+      tone = "warn"; headline = "Check the consent settings behind these requests";
+      lede = tested + " completed. Google can measure events without analytics cookies. Verify the four consent signals in Tag Assistant.";
     } else if (!names.length) {
       tone = "warn"; headline = "No tracking tools were recognized";
       lede = tested + " completed with no recognized analytics, advertising or replay tools. Tools loaded from your own server or after page interaction are not visible to this check.";
     } else if (unobserved.length || notRun.length) {
       tone = "warn"; headline = "No issues seen, but some journeys were not checked";
       lede = tested + " completed with no activity outside the visitor’s choice. Test the rest by hand before relying on this result.";
+    } else if (total == null) {
+      tone = "warn"; headline = "The evidence is incomplete";
+      lede = tested + " completed. Confirm the missing activity on each device before drawing conclusions.";
     } else {
       tone = "ok"; headline = "Visitor choices held in every journey tested";
       lede = "All " + tested + " completed. No recognized tool’s data or tracking signal appeared outside the visitor’s choice.";
@@ -283,7 +300,7 @@
       el("p", { class: "crp-num" }, el("b", null, total != null ? String(total) : "—"), el("span", null, total != null ? "/100" : "not scored")),
       el("p", { class: "crp-band" }, total != null
         ? [band, DEVICES.map(([d, name]) => name + " " + (devPoints(d) ?? "—")).join(" · ")].filter(Boolean).join(" · ")
-        : "A score needs all 10 journeys with recognized activity."),
+        : band === "Verification needed" ? "Verify consent signals and storage before scoring." : "A score needs all 10 journeys with recognized activity."),
       dots,
       el("p", { class: "crp-cov" }, tested + " completed"));
 
@@ -310,10 +327,9 @@
       : null;
 
     const hasRecorded = results.some((r) => r.observed && RECORDED[r.recordedChoice]);
-    const pick = (s) => by[keyFor("desktop", s)]?.observed ? by[keyFor("desktop", s)] : by[keyFor("phone", s)];
-    const recordedFor = (s) => {
-      const rows = DEVICES.map(([d]) => by[keyFor(d, s)]).map(recordedText);
-      return rows.find(([c]) => c === "bad") || rows.find(([c]) => c === "warn") || rows.find(([, t]) => t !== "—") || rows[0];
+    const acrossDevices = (s, format) => {
+      const rows = DEVICES.map(([d]) => by[keyFor(d, s)]).filter(r => r?.observed).map(format);
+      return rows.length === 2 && rows[0][1] !== rows[1][1] ? ["warn", "Devices differ"] : rows[0] || ["none", "—"];
     };
     const journeys = el("div", { class: "crp-sec crp-journeys" },
       el("h2", null, "What each choice did"),
@@ -321,19 +337,19 @@
         el("thead", null, el("tr", null, el("th", { scope: "col" }, "Visitor"), DEVICES.map(([, n]) => el("th", { scope: "col" }, n)),
           el("th", { scope: "col" }, "Google signals"), hasRecorded && el("th", { scope: "col" }, "Site recorded"))),
         el("tbody", null, STEPS.map((s) => {
-          const [sc, st] = signalText(pick(s));
+          const [sc, st] = acrossDevices(s, signalText);
           return el("tr", null, el("th", { scope: "row" }, JOURNEY[s]),
             DEVICES.map(([d]) => { const [c, t] = CELL[status(keyFor(d, s))]; return el("td", null, el("span", { class: "crp-pill is-" + c }, t)); }),
             el("td", { class: "crp-sig is-" + sc }, st),
-            hasRecorded && (() => { const [c, t] = recordedFor(s); return el("td", { class: "crp-sig is-" + c }, t); })());
+            hasRecorded && (() => { const [c, t] = acrossDevices(s, recordedText); return el("td", { class: "crp-sig is-" + c }, t); })());
         }))));
 
     const services = el("div", { class: "crp-sec crp-services" },
-      el("h2", null, "Tracking tools seen"),
-      tracking.length ? el("ul", { class: "crp-svc" }, tracking.slice(0, MAX_SERVICES).map(({ n, notes }) =>
-        el("li", { class: notes.length ? "is-bad" : "is-ok" },
+      el("h2", null, "Services seen"),
+      tracking.length ? el("ul", { class: "crp-svc" }, tracking.slice(0, MAX_SERVICES).map(({ n, notes, bad }) =>
+        el("li", { class: bad ? "is-bad" : notes.length ? "is-neutral" : "is-ok" },
           el("b", null, n), el("span", { class: "crp-purpose" }, PURPOSE[purposeOf[n]] || "Purpose unclear"),
-          el("span", { class: "crp-when" }, notes.length ? notes.join(" · ") : "Only after consent"))))
+          el("span", { class: "crp-when" }, notes.length ? notes.join(" · ") : "Seen in allowed steps"))))
         : el("p", { class: "crp-empty" }, "No analytics, advertising or replay tools recognized."),
       tracking.length > MAX_SERVICES && el("p", { class: "crp-more" }, "+" + (tracking.length - MAX_SERVICES) + " more in the online report."),
       (assets.length || unclear.length || unknown) ? el("dl", { class: "crp-other" },
@@ -347,13 +363,17 @@
     const limits = [
       gaps.length && "Not checked: " + gapText(gaps) + ".",
       Number(data.skipped) > 0 && plural(Number(data.skipped), "request", "requests") + " not replayed (form posts, beacons).",
-      "One visitor" + (pstr(p?.locale) ? " (" + [pstr(p.locale), pstr(p.timezoneId)].filter(Boolean).join(", ") + (p.gpc === true ? ", privacy signal on" : "") + ")" : "") + " from one location; banners can differ by country.",
-      "Recognized tools and Google signals only. A technical check, not legal advice.",
+      "Fresh visits" + (pstr(p?.locale) ? " (" + [pstr(p.locale), pstr(p.timezoneId)].filter(Boolean).join(", ") + (p.gpc === true ? ", privacy signal on" : "") + ")" : "") + " from one location.",
+      results.some(r => r.observed && r.hits?.some(h => h?.gcs === "G100")) && "Google can count events without analytics cookies. A denied ping does not establish anonymity.",
+      "Storage names suggest a service, not a new write. Technical review only.",
     ].filter(Boolean);
 
     const foot = el("div", { class: "crp-foot" },
       el("p", null, el("b", null, "Limits. "), limits.join(" ")),
-      el("p", { class: "crp-fine" }, "ConsentUI Inspector · " + (sample ? "Synthetic sample data · " : "") + "Evidence, screenshots and fixes are in the online report."));
+      el("p", { class: "crp-fine" }, sample ? "Synthetic sample · " : "References · ",
+        el("a", { href: "https://support.google.com/google-ads/answer/13802165?hl=en" }, "Google consent behavior"),
+        " · ", el("a", { href: "https://developers.google.com/tag-platform/security/guides/consent-debugging" }, "Verify in Tag Assistant"),
+        " · ", el("a", { href: "https://www.simoahava.com/analytics/consent-mode-v2-google-tags/" }, "Community code mapping")));
 
     root.append(el("article", { class: "crp", id: "scan-print", "aria-hidden": "true", "data-tone": tone },
       head, hero, todo, el("div", { class: "crp-grid" }, journeys, services), foot));

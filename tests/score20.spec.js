@@ -78,6 +78,10 @@ test("Score: missing phone and unsupported choices withhold the total but preser
   const s = page.locator("#scan-score");
   await expect(s).toHaveAttribute("data-score", "none");
   await expect(s.locator(".cr-gauge")).not.toContainText("/100");
+  const [partial] = await Promise.all([page.waitForEvent("download"), page.click("#scan-baseline")]);
+  const baseline = JSON.parse(Buffer.concat(await (await partial.createReadStream()).toArray()).toString());
+  expect(baseline.total).toBeNull();
+  expect(baseline.devices[0].points).toBeNull();
   // Desktop coverage 80, phone 0 → 40.
   await expect(s).toHaveAttribute("data-coverage", "40");
   await expect(s).toContainText("Partial evidence");
@@ -104,6 +108,7 @@ test("Baseline: sanitized download, same origin+profile compare, untrusted files
   const text = await (await dl.createReadStream()).toArray().then((b) => Buffer.concat(b).toString());
   const saved = JSON.parse(text);
   expect(saved.kind).toBe("consentui-baseline");
+  expect(saved.version).toBe(2);
   expect(saved.origin).toBe(ORIGIN);
   expect(text).not.toContain("SECRET");
   expect(text).not.toContain("Google Analytics");
@@ -111,6 +116,8 @@ test("Baseline: sanitized download, same origin+profile compare, untrusted files
 
   await show(page, scan({ profile }));
   const input = page.locator(".cr-file");
+  await input.setInputFiles({ name: "legacy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({...saved,version:1})) });
+  await expect(page.locator("#scan-compare-status")).toContainText("current scoring version");
   await input.setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(text) });
   await expect(page.locator("#scan-compare")).toBeVisible();
   await expect(page.locator("#scan-compare-score")).toHaveText("94 → 100 (+6)");

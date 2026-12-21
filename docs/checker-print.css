@@ -93,6 +93,7 @@
   #scan-print .crp-svc b { font-size: 8.4pt; }
   #scan-print .crp-purpose { justify-self: end; font-size: 7pt; color: var(--muted); }
   #scan-print .crp-when { grid-column: 1 / -1; font-size: 7.5pt; color: var(--green); }
+  #scan-print .crp-svc .is-neutral .crp-when { color: var(--muted); }
   #scan-print .crp-svc .is-bad .crp-when { color: var(--red); font-weight: 600; }
   #scan-print .crp-empty { color: var(--muted); }
   #scan-print .crp-other { display: grid; gap: 1mm; margin-top: 2mm; }

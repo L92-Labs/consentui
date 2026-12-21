@@ -46,7 +46,13 @@ test("Google indicators separate basic, advanced, leak and missing", () => {
   expect(googleMode([r("initial", [{ gcs: "G100" }]), r("accept", [{ gcs: "G111" }])])).toBe("advanced");
   expect(googleMode([r("initial", [{ gcs: "G111" }])])).toBe("leak");
   expect(googleMode([r("initial", [{ gcs: null, gcd: "abc12" }], {})])).toBe("missing");
+  expect(googleMode([r("initial", [{ gcs: "G100" }], {})])).toBe("advanced");
+  expect(googleMode([r("initial", [{ gcs: "G110" }])])).toBe("leak");
+  expect(googleMode([r("initial", [{ gcs: "G1--" }])])).toBe("missing");
   expect(googleMode([r("initial", [], {})])).toBe("none");
+  expect(googleMode([{...r("initial", [], {}), requests:["Google Analytics"]}])).toBe("missing");
+  expect(googleMode([{...r("initial", [{gcs:"G100"}]),evidence:{truncated:true}}])).toBe("missing");
+  expect(googleMode([r("initial", [{gcs:"G100"},{gcs:null,gcd:null}])])).toBe("missing");
 });
 
 test("template comparison flags drifted pages with actionable fixes", () => {
@@ -86,7 +92,8 @@ test("inspectPages runs only approved pages and reports per page", async () => {
   const gamma = report.pages.find((p) => p.url.includes("gamma"));
   expect(gamma.google).toBe("advanced");
   expect(gamma.afterScroll.scrolled).toBe(false);
-  expect(gamma.remediation.join(" ")).toMatch(/cookieless pings/);
+  expect(gamma.googleNote).toMatch(/cookieless pings/);
+  expect(gamma.remediation).toEqual([expect.stringContaining("Differs from its template")]);
 });
 
 test.setTimeout(120000);

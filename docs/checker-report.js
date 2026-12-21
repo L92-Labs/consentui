@@ -32,8 +32,7 @@
   function outsidePartial(row, vendorPurpose) {
     const signals = SIGNALS.filter((k) => k !== "analytics_storage" && signal(row, k) === "granted");
     const storage = strings(row?.storage).filter((name) => !["analytics", "necessary"].includes(vendorPurpose[name]));
-    if (row?.hits?.some((hit) => /^G11[01-]$/.test(hit?.gcs)) && !signals.includes("ad_storage"))
-      signals.push("ad_storage (gcs)");
+    // A ping can precede the saved update. Report it separately as a timing hint.
     return { signals, storage };
   }
   const PURPOSE = { analytics: "Analytics", marketing: "Marketing", replay: "Session replay", review: "Manual review", necessary: "Necessary" };
@@ -203,6 +202,12 @@
         snippet: DEFAULT,
         pass: "Pass: “Before any choice” shows denied for all four signals in the Default column.",
       };
+    if (rec.kind === "fields")
+      return {
+        title: "Check what the request contains",
+        steps: ["Open the evidence for this step and find the service and field category.", "Review the value locally with the tag owner. A custom dimension can be a page category. Check for account IDs or contact details separately."],
+        pass: "Repeat the action and confirm each field is appropriate for the saved choice.",
+      };
     if (rec.kind === "storage") {
       const vendors = list(strings(by[scn]?.storage));
       const early = isEarly(scn);
@@ -210,7 +215,7 @@
         title: early ? "Review when " + vendors + " starts" : "Check what " + vendors + " keeps",
         steps: early
           ? ["Identify the script that writes this storage and confirm its purpose.", "For optional storage, wait for consent to that purpose before starting the script."]
-          : ["Stop optional collection and use the service’s opt-out API.", "Check the exact cookies and local storage keys the service owns. Remove optional data using the original scope."],
+          : ["First check whether the key persisted or was written again. A stored name cannot establish active tracking.", "Check the exact cookies and local storage keys the service owns. Remove optional data using the original scope."],
         pass: "Recheck “" + name + "” in a fresh browser and verify the optional storage is absent.",
       };
     }
@@ -330,7 +335,7 @@
     ["accept", 10, "Accept updates only the accepted purposes"],
   ];
   const DEVICES = [["desktop", "Desktop", ""], ["phone", "Phone", "mobile"]];
-  const STATUS = { pass: "Passed", review: "Needs review", unsupported: "Not observed", missing: "Not tested" };
+  const STATUS = { verify: "Verify", pass: "Passed", review: "Needs review", unsupported: "Not observed", missing: "Not tested" };
   const keyFor = (device, s) => (device === "phone" ? (s === "initial" ? "mobile" : "mobile-" + s) : s);
   const profileKey = (p) => (p ? [p.label, p.locale, p.timezoneId, p.gpc == null ? "" : p.gpc ? "gpc" : "nogpc"].map((v) => v || "").join("|") : "default");
   const originOf = (v) => {
@@ -351,15 +356,32 @@
       const checks = RUBRIC.map(([s, weight, label]) => {
         const key = keyFor(device, s);
         const row = by[key];
-        const reviews = !evidence || !row?.observed ? 0 : recs.filter((r) => r.scenario === key && r.level === "review").length;
-        const status = !row ? "missing" : !row.observed || !evidence ? "unsupported" : reviews ? "review" : "pass";
-        const points = status === "pass" ? weight : status === "review" && reviews === 1 ? Math.floor(weight / 2) : 0;
+        const findings = recs.filter(r => r.scenario === key && r.level === "review");
+        // One cause may appear in both a command and a request. Count the
+        // command once. A request or a storage snapshot alone is inconclusive.
+        const reviews = new Set(findings.filter(r => !r.advisory).map(r => r.kind)).size;
+        const google = row?.evidence?.regionalDefaults || row?.hits?.length || strings(row?.requests).some(n => ["Google Analytics", "Google Ads", "Google Tag Manager"].includes(n)) ||
+          SIGNALS.some(k => row?.google?.default?.[k] || row?.google?.update?.[k]);
+        const noConfirmation = ["accept","partial","withdraw"].includes(s) && !row?.recordedChoice &&
+          !SIGNALS.some(k => row?.google?.update?.[k]) && !row?.storage?.length && !row?.hits?.length;
+        const incomplete = noConfirmation || google && (
+          SIGNALS.some(k => !["granted","denied"].includes(s === "initial" ? row.google?.default?.[k] : signal(row, k))) ||
+          row.evidence?.truncated ||
+          row.hits?.some(h => !/^G1[01]{2}$/.test(h?.gcs) ||
+            ["ad_storage","analytics_storage"].some((k,i) => (signal(row,k) === "granted") !== (h.gcs[i+2] === "1"))) ||
+          (s === "accept" && !SIGNALS.some(k => row.google?.update?.[k] === "granted")) ||
+          (s === "partial" && signal(row, "analytics_storage") !== "granted")
+        );
+        const status = !row ? "missing" : !row.observed || !evidence ? "unsupported" :
+          reviews ? "review" : findings.length || incomplete ? "verify" : "pass";
+        const points = status === "verify" ? null : status === "pass" ? weight : status === "review" && reviews === 1 ? Math.floor(weight / 2) : 0;
         return { key: s, label, weight, status, reviews, points };
       });
-      const observed = checks.filter((c) => c.status === "pass" || c.status === "review");
+      const observed = checks.filter(c => ["pass","review","verify"].includes(c.status));
+      const uncertain = checks.some(c => c.status === "verify");
       return {
         device, name, checks,
-        points: observed.length ? checks.reduce((a, c) => a + c.points, 0) : null,
+        points: observed.length === checks.length && !uncertain ? checks.reduce((a, c) => a + c.points, 0) : null,
         coverage: observed.reduce((a, c) => a + c.weight, 0),
         observed: observed.length,
       };
@@ -367,11 +389,12 @@
     const scored = devices.some(d => d.observed);
     const total = Math.round(devices.reduce((a, d) => a + d.points, 0) / devices.length);
     const coverage = Math.round(devices.reduce((a, d) => a + d.coverage, 0) / devices.length);
-    return { scored, total: scored ? total : null, coverage, devices };
+    return { scored, total: scored && devices.every(d => d.points != null) ? total : null, coverage, devices };
   }
   function band(score) {
     if (!score.scored) return ["none", "Not scored", "No recognized services, requests, storage or consent signals were observed, so no score is given."];
     if (score.coverage < 100) return ["partial", "Partial evidence", "The score is withheld until all five checks on both devices have evidence. Coverage weights each check by its point value."];
+    if (score.total == null) return ["partial", "Verification needed", "All journeys ran. Some signals or storage details need verification, so no overall score is shown."];
     if (score.total >= 90) return ["strong", "Strong", "Every check was observed and few findings were flagged."];
     if (score.total >= 70) return ["fair", "Fair", "Every check was observed. Some findings need review."];
     return ["weak", "Weak", "Every check was observed. Several findings need review."];
@@ -385,7 +408,7 @@
   function baselineOf(data, profile, score) {
     return {
       kind: "consentui-baseline",
-      version: 1,
+      version: 2,
       origin: originOf(data.origin),
       profile: comparisonKey(data, profile),
       savedAt: new Date().toISOString(),
@@ -407,8 +430,8 @@
     } catch {
       return { ok: false, error: "This file is not valid JSON." };
     }
-    if (!raw || typeof raw !== "object" || raw.kind !== "consentui-baseline" || raw.version !== 1 || !Array.isArray(raw.devices))
-      return { ok: false, error: "This file is not a ConsentUI baseline." };
+    if (!raw || typeof raw !== "object" || raw.kind !== "consentui-baseline" || raw.version !== 2 || !Array.isArray(raw.devices))
+      return { ok: false, error: "Use a ConsentUI baseline from the current scoring version." };
     if (originOf(raw.origin) !== origin) return { ok: false, error: "The baseline is for a different origin. Compare scans of the same origin." };
     if (raw.profile !== profile) return { ok: false, error: "The baseline used a different browser profile. Compare scans with the same profile and network runner." };
     const invalid = { ok: false, error: "Inconsistent baseline. Download a new baseline from the original report." };
@@ -423,16 +446,16 @@
         const c = d.checks.find(x => x?.key === key);
         if (!c || typeof c.status !== "string" || !Object.hasOwn(STATUS, c.status) ||
             int(c.reviews, 1000) === null || (c.status === "review") !== (c.reviews > 0)) return invalid;
-        const earned = c.status === "pass" ? weight : c.reviews === 1 ? Math.floor(weight / 2) : 0;
+        const earned = c.status === "verify" ? null : c.status === "pass" ? weight : c.reviews === 1 ? Math.floor(weight / 2) : 0;
         if (c.points !== earned) return invalid;
-        if (["pass", "review"].includes(c.status)) coverage += weight;
+        if (["pass", "review", "verify"].includes(c.status)) coverage += weight;
         points += earned;
         checks.push({key, status: c.status, points: earned});
       }
-      if (d.points !== (coverage ? points : null) || d.coverage !== coverage) return invalid;
+      if (d.points !== (coverage === 100 && checks.every(c => c.status !== "verify") ? points : null) || d.coverage !== coverage) return invalid;
       devices.push({device, points: d.points, coverage, checks});
     }
-    const total = Math.round(devices.reduce((a,d) => a + (d.points ?? 0), 0) / devices.length);
+    const total = devices.every(d => d.points != null) ? Math.round(devices.reduce((a,d) => a + d.points, 0) / devices.length) : null;
     const coverage = Math.round(devices.reduce((a,d) => a + d.coverage, 0) / devices.length);
     if (!coverage || raw.total !== total || raw.coverage !== coverage) return invalid;
     const savedAt = typeof raw.savedAt === "string" && !Number.isNaN(Date.parse(raw.savedAt)) ? new Date(raw.savedAt) : null;
@@ -513,8 +536,8 @@
           if (r.attempted && !r.delivered) gaps.unconfirmed.add(n);
           const kind = classOf(n);
           if (kind === "ambiguous") gaps.ambiguous.add(n);
-          if (kind === "tracking" && c.s === "initial") gaps.early.add(n + " (" + name.toLowerCase() + ")");
-          if (kind === "tracking" && ["reject", "withdraw"].includes(c.s)) gaps.refused.add(n + " after " + STEP_SHORT[c.s].toLowerCase());
+          if (kind === "tracking" && !["Google Analytics", "Google Ads"].includes(n) && c.s === "initial") gaps.early.add(n + " (" + name.toLowerCase() + ")");
+          if (kind === "tracking" && !["Google Analytics", "Google Ads"].includes(n) && ["reject", "withdraw"].includes(c.s)) gaps.refused.add(n + " after " + STEP_SHORT[c.s].toLowerCase());
           if (kind === "asset" && c.s === "initial") gaps.assetsEarly.add(n);
         }
         for (const n of c.ev.storage) {
@@ -603,7 +626,7 @@
     devices.forEach((d) => d.querySelectorAll(".is-storage .cr-evcol").forEach((b) => b.addEventListener("click", () => select(b.dataset.evkey, true))));
     if (!devices.length) return null;
     const groups = [
-      gaps.storage.size && ["review", "Storage outside the selected purposes", [...gaps.storage], "Identify the writer and inspect expiry. Check whether rejection or withdrawal stops new writes and clears optional identifiers."],
+      gaps.storage.size && ["review", "Storage names to verify", [...gaps.storage], "Identify the writer and inspect expiry. Check whether rejection or withdrawal stops new writes and clears optional identifiers."],
       gaps.refused.size && ["review", "Requests after rejection or withdrawal", [...gaps.refused], "Check for identifiers and optional events. A denied ping or library load alone cannot establish tracking."],
       gaps.early.size && ["review", "Requests before a choice", [...gaps.early], "Check whether these were library loads, denied pings or optional events. Verify what left the browser."],
       gaps.unobserved.length && ["incomplete", "Not observed", gaps.unobserved.map((g) => g.label), "The scanner could not make this choice. Check that the banner controls are recognizable and test the step by hand."],
@@ -658,7 +681,7 @@
 
   // Fixed local guidance for AI tip codes. Model output is never rendered as text.
   const AI_TIPS = {
-    "verify-storage": ["Verify storage before consent", "Clear site data, reload without choosing and check DevTools › Application. No analytics or replay cookies or storage keys should appear until a visitor accepts."],
+    "verify-storage": ["Verify storage before consent", "Clear site data, reload without choosing and check DevTools › Application. Identify which script wrote each key. Verify that optional writes wait for the matching choice."],
     "check-google": ["Check Google Consent Mode", "Confirm the consent default runs before any Google tag, sets analytics_storage, ad_storage, ad_user_data and ad_personalization to denied, and that the update after a choice matches it."],
     "verify-controls": ["Verify the banner controls", "Make reject as easy as accept: on the same layer, with comparable size, contrast and wording, and no optional purpose ticked in advance."],
     "inspect-requests": ["Inspect network requests", "In DevTools › Network, filter for the services listed here. Distinguish library downloads and denied pings from optional events carrying identifiers."],
@@ -766,12 +789,14 @@
       ),
     );
     // ---------- verdict ----------
+    const score = scoreOf(by, recs, results);
     const lead = reviewN
       ? [reviewN + (reviewN === 1 ? " finding needs review" : " findings need review"), "Check the evidence before making changes."]
       : !vendors.length
         ? ["No recognized services", "Check the setup manually. A replay may miss services."]
       : incompleteN
         ? ["Coverage is incomplete", incompleteN + (incompleteN === 1 ? " scenario was incomplete." : " scenarios were incomplete.")]
+        : score.total == null ? ["Evidence needs verification", "Check missing consent signals before drawing conclusions."]
         : ["No issues flagged in this capture", "Only recognized services and signals are checked."];
     const verdict = el(
       "div",
@@ -787,8 +812,8 @@
     );
 
     // ---------- technical score ----------
-    const score = scoreOf(by, recs, results, vendors);
-    const complete = score.coverage === 100;
+
+    const complete = score.coverage === 100 && score.total != null;
     const [bandKey, bandName, bandText] = band(score);
     const origin = originOf(data.origin);
     const pkey = comparisonKey(data, profile);
@@ -797,8 +822,8 @@
       el("article", { class: "cr-dev", "data-device": d.device, "aria-labelledby": id + "-dev-" + d.device },
         el("header", { class: "cr-devhead" },
           el("h5", { id: id + "-dev-" + d.device }, d.name, d.device === "phone" ? el("span", { class: "cr-devsub" }, " 390 × 844") : null),
-          el("span", { class: "cr-devpts" }, d.coverage === 100 ? pts(d.points) + "/100" : "—")),
-        el("p", { class: "cr-devcov" }, "Evidence coverage " + d.coverage + "% · " + d.observed + " of " + RUBRIC.length + " checks observed"),
+          el("span", { class: "cr-devpts" }, d.coverage === 100 && d.points != null ? pts(d.points) + "/100" : "—")),
+        el("p", { class: "cr-devcov" }, "Journey coverage " + d.coverage + "% · " + d.observed + " of " + RUBRIC.length + " checks observed"),
         el("div", { class: "cr-bar", "aria-hidden": "true" }, el("span", { class: "cr-bar-fill cr-w" + Math.round(d.coverage / 5) * 5 })),
         el("ul", { class: "cr-checks" }, d.checks.map((c) =>
           el("li", { class: "cr-check is-" + c.status, "data-check": c.key },
@@ -847,15 +872,21 @@
         el("div", { class: "cr-gauge", role: "img", "aria-label": complete ? "Technical score " + score.total + " out of 100, evidence coverage " + score.coverage + "%" : "Not scored, evidence coverage " + score.coverage + "%" },
           el("b", { class: "cr-gnum" }, complete ? pts(score.total) : "—"), complete ? el("span", { class: "cr-gmax" }, "/100") : null),
         el("div", { class: "cr-scoretext" },
-          el("p", null, el("span", { class: "cr-tag cr-band" }, bandName), el("span", { class: "cr-tag cr-cov" }, "Evidence coverage " + score.coverage + "%")),
+          el("p", null, el("span", { class: "cr-tag cr-band" }, bandName), el("span", { class: "cr-tag cr-cov" }, "Journey coverage " + score.coverage + "%")),
           el("p", { class: "cr-sub" }, bandText),
           el("p", { class: "cr-sub" }, "Technical checks of recognized services and Consent Mode signals only. It is not a legal compliance rating."))),
+      el("details", { class: "cr-rubric" },
+        el("summary", null, "Can Google Analytics measure visits after refusal?"),
+        el("p", null, "Yes. In Advanced Consent Mode, GA4 can send cookieless events while analytics storage is denied. Basic mode holds Google tags until consent. A ping alone proves neither identification nor anonymity."),
+        el("p", null, "Check the earliest consent event and each update in Tag Assistant. Inspect requests for user_id and custom dimensions. Compare fresh cookies with retained ones after withdrawal."),
+        el("p", null, "gcs describes only ad and analytics storage. The exact codes are community interpretations. gcd can appear without Consent Mode. Neither proves a correctly timed default."),
+        el("p", null, [["Google · Consent Mode", "https://developers.google.com/tag-platform/security/concepts/consent-mode"], ["Google · Data sent", "https://support.google.com/google-ads/answer/13802165?hl=en"], ["Google · Tag Assistant", "https://developers.google.com/tag-platform/security/guides/consent-debugging"], ["Community · Code mapping", "https://www.simoahava.com/analytics/consent-mode-v2-google-tags/"]].map(([label, href]) => el("a", { href, target:"_blank", rel:"noopener noreferrer" }, label + " ↗ ")))),
       el("div", { class: "cr-devs" }, deviceCards),
       el("details", { class: "cr-rubric" },
         el("summary", null, "How the score works"),
         el("ul", null,
           RUBRIC.map(([, w, label]) => el("li", null, label + ": " + w + " points per device.")),
-          el("li", null, "A check with one review finding earns half its points. Two or more earn none."),
+          el("li", null, "One distinct configuration finding earns half points. Two or more earn none. Request attempts and storage snapshots alone never deduct points. Verify means evidence is inconclusive and the total is withheld."),
           el("li", null, "Unobserved checks reduce coverage. They are not failed checks."),
           el("li", null, "The total averages two complete device scores. Partial baselines compare coverage without a total."))),
       el("div", { class: "cr-row cr-scoretools" }, tools),
@@ -868,16 +899,16 @@
       now.devices.forEach((d, i) => {
         d.checks.forEach((c, j) => {
           const b = base.devices[i].checks[j];
-          if (d.points !== null && base.devices[i].points !== null && (b.status !== c.status || b.points !== c.points))
+          if (b.status !== c.status || b.points !== c.points)
             changes.push(d.name + " · " + RUBRIC[j][2] + ": " + STATUS[b.status] + " → " + STATUS[c.status] + delta(b.points, c.points));
         });
       });
       return [
         el("h5", null, "Before and after"),
         el("dl", { class: "cr-cmp" },
-          el("div", null, el("dt", null, "Score"), el("dd", { id: "scan-compare-score" }, base.coverage < 100 || now.coverage < 100 ? "Incomplete" : pts(base.total) + " → " + pts(now.total) + delta(base.total, now.total))),
+          el("div", null, el("dt", null, "Score"), el("dd", { id: "scan-compare-score" }, base.total == null || now.total == null || base.coverage < 100 || now.coverage < 100 ? "Incomplete" : pts(base.total) + " → " + pts(now.total) + delta(base.total, now.total))),
           el("div", null, el("dt", null, "Coverage"), el("dd", null, base.coverage + "% → " + now.coverage + "%" + delta(base.coverage, now.coverage))),
-          now.devices.map((d, i) => el("div", null, el("dt", null, d.name), el("dd", null, base.devices[i].coverage < 100 || d.coverage < 100 ? "Incomplete" : pts(base.devices[i].points) + " → " + pts(d.points) + delta(base.devices[i].points, d.points))))),
+          now.devices.map((d, i) => el("div", null, el("dt", null, d.name), el("dd", null, base.devices[i].points == null || d.points == null || base.devices[i].coverage < 100 || d.coverage < 100 ? "Incomplete" : pts(base.devices[i].points) + " → " + pts(d.points) + delta(base.devices[i].points, d.points))))),
         changes.length ? el("ul", { class: "cr-cmpchanges" }, changes.map((t) => el("li", null, t))) : el("p", { class: "cr-sub" }, "No rubric check changed."),
       ];
     }
@@ -913,7 +944,7 @@
       return el(
         "li",
         { class: r.level + " cr-finding" },
-        el("span", { class: "pill" }, LEVEL[r.level] || "Note"),
+        el("span", { class: "pill" }, r.advisory ? "Verify" : LEVEL[r.level] || "Note"),
         label ? el("span", { class: "cr-n", "aria-hidden": "true" }, label) : null,
         el("span", { class: "cr-ftext" }, r.text),
         actions.length ? el("span", { class: "cr-row" }, actions) : null,

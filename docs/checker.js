@@ -95,7 +95,7 @@ import { profiles } from "./check-profiles.js";
           break;
         }
     const named = (n) => catalog.find((e) => e.name === n);
-    if (host.endsWith("googletagmanager.com") && path === "/gtag/js") {
+    if (hostMatches(host, "googletagmanager.com") && path === "/gtag/js") {
       const id = url.searchParams.get("id") || "";
       if (/^G-[A-Z0-9]+$/i.test(id)) out.push(named("Google Analytics"));
       if (/^AW-\d+$/i.test(id)) out.push(named("Google Ads"));
@@ -229,6 +229,7 @@ import { profiles } from "./check-profiles.js";
         if (kind === "update") r.gcm.update[key] = v[2];
       }
     }
+    if (r.gcm.region) r.gcm.default = {};
     const tag = text.search(
       /['"](config|event)['"]\s*,|googletagmanager\.com\/(gtm|gtag)\/js|['"]gtm\.start['"]/,
     );
@@ -276,7 +277,7 @@ import { profiles } from "./check-profiles.js";
     }
     for (const hit of r.hits)
       for (const sig of SIGNALS) {
-        const v = hit.gcs?.[sig] ?? (hit.gcd ? hit.gcd[sig][1] !== "not set" ? hit.gcd[sig][1] : hit.gcd[sig][0] : undefined);
+        const v = hit.gcs?.[sig];
         if (v) r.gcm.network[sig] = v;
       }
     return r;
@@ -340,6 +341,7 @@ import { profiles } from "./check-profiles.js";
     for (const part of ["default", "update", "network"])
       a.gcm[part] = { ...b.gcm[part], ...a.gcm[part] };
     a.gcm.region ||= b.gcm.region;
+    if (a.gcm.region) a.gcm.default = {};
     a.gcm.waitForUpdate ||= b.gcm.waitForUpdate;
     a.gcm.malformed.push(...b.gcm.malformed);
     a.gcm.order ||= b.gcm.order;
@@ -369,31 +371,33 @@ import { profiles } from "./check-profiles.js";
     }
     if (google) {
       const hasDefault = Object.keys(d).length > 0;
-      if (r.gcm.order === "missing" || (!hasDefault && r.kind.includes("source")))
-        add("review", "Google tags appear, but no consent default command was found.");
+      if (r.gcm.region) add("info", "Regional defaults found. Test each region in Tag Assistant. The applicable default is unknown.");
+      else if (r.gcm.order === "missing" || (!hasDefault && r.kind.includes("source")))
+        add("info", "No Google default command was visible in the supplied evidence. Check Tag Assistant before making changes.");
       else if (r.gcm.order === "after")
         add("review", "The consent default appears after a Google tag or config command. Set the default first.");
       else if (r.gcm.order === "before") add("pass", "The consent default comes before Google tags in this source.");
-      if (hasDefault) {
-        const missing = ["ad_user_data", "ad_personalization"].filter((k) => !(k in d));
+      if (hasDefault && !r.gcm.region) {
+        const missing = SIGNALS.filter((k) => !(k in d));
         if (missing.length) add("review", "Consent Mode v2 needs " + missing.join(" and ") + " in the default.");
         else add("pass", "The default sets all four Consent Mode v2 signals.");
         const granted = SIGNALS.filter((k) => d[k] === "granted");
         if (granted.length)
           add("review", "The default grants " + granted.join(", ") + " before any choice. Opt-in regions usually need denied.");
-        if (r.gcm.region) add("info", "Regional defaults found. Test each region separately.");
         if (!Object.keys(r.gcm.update).length && r.kind.includes("source"))
           add("info", "No consent update command found in this source. It may run from the notice script.");
       }
       if (r.gcm.malformed.length)
         add("review", "Values that are not 'granted' or 'denied' (or are set dynamically): " + [...new Set(r.gcm.malformed)].join(", ") + ".");
       const noState = r.hits.filter((h) => !h.gcs && !h.gcd && /collect/.test(h.endpoint));
-      if (noState.length) add("review", noState.length + " Google collection request(s) carry no consent state (gcs or gcd).");
+      if (noState.length) add("info", noState.length + " collection request(s) had no recognized consent encoding. Verify in Tag Assistant.");
+      if (r.hits.some(h => h.gcs?.analytics_storage === "denied"))
+        add("info", "GA4 can send events with analytics storage denied. Check user_id and custom dimensions separately. A denied signal cannot establish anonymity.");
       const first = r.hits.find((h) => h.gcs);
       if (first?.gcs.analytics_storage === "granted" || first?.gcs.ad_storage === "granted")
-        add("review", "The first Google request already reports granted storage. If no choice was made yet, check the default.");
+        add("info", "The first decoded Google storage signal included a grant. Check whether a choice preceded it.");
       if (r.hits.some((h) => h.gcd && SIGNALS.slice(2).some((k) => h.gcd[k][0] === "not set" && h.gcd[k][1] === "not set")))
-        add("review", "Google requests report ad_user_data or ad_personalization as not set.");
+        add("info", "The community gcd decoder could not confirm both advertising signals. Verify in Tag Assistant.");
       if (r.hits.some((h) => h.firstParty))
         add("info", "Google requests went to a first-party or server-side endpoint. Server tagging decisions are not visible here.");
       if (names.includes("Google Tag Manager"))
@@ -800,12 +804,13 @@ import { profiles } from "./check-profiles.js";
   // ---------- recommendations ----------
   function recommend(data) {
     const out = [];
-    const add = (level, text, scenario, kind) => out.push({ level, text, scenario, kind });
+    const add = (level, text, scenario, kind, advisory = false) => out.push({ level, text, scenario, kind, advisory });
     for (const row of data.results) {
       const { scenario: key, google, observed } = row;
       const action = key.replace(/^mobile-/, "");
       const prefix = key.startsWith("mobile") ? "Phone · " : "";
-      const note = (text, kind) => add("review", prefix + text, key, kind);
+      const note = (text, kind, advisory = false) => add("review", prefix + text, key, kind, advisory);
+      const info = text => add("info", prefix + text, key);
       if (!observed) {
         const message = {
           reject: "No recognized reject button was clicked. Check the banner by hand.",
@@ -816,7 +821,7 @@ import { profiles } from "./check-profiles.js";
         continue;
       }
       const storage = strings(row.storage);
-      const attempted = row.hits.some(h => h?.gcs || h?.gcd) ||
+      const attempted = row.evidence?.regionalDefaults || row.hits.some(h => h?.gcs || h?.gcd) ||
         row.requests.some(name => ["Google Analytics", "Google Ads", "Google Tag Manager"].includes(name));
       const def = google?.default || {};
       const googleSeen = attempted || SIGNALS.some(k => def[k] || google?.update?.[k]);
@@ -824,20 +829,24 @@ import { profiles } from "./check-profiles.js";
       const before = key === "initial" || key === "mobile";
       if (row.recordedChoice === "audience-only" && ["reject", "withdraw"].includes(action))
         note((action === "reject" ? "After refusal" : "After withdrawal") + ", the banner still recorded audience measurement as on. Check what this setting allows.", "audience");
+      if (row.observations?.fields?.some(f => ["uid","user_id","email","custom_dimension"].includes(f.kind)))
+        note("A request used a possible identifier or custom dimension field. Check its purpose and value locally. A field name alone does not prove identification or delivery.", "fields", true);
       if (action !== "accept") {
         const outside = row.requests.filter(name => {
           const purpose = data.suggestions.vendors.find(v => v.name === name)?.purpose;
           return ["marketing", "replay", "analytics"].includes(purpose) &&
             !(action === "partial" && purpose === "analytics") && !["Google Analytics", "Google Ads"].includes(name);
         });
-        if (outside.length) note("Check attempted requests outside the current choice · " + list(outside) + ". A library load may be cookieless. Verify what was sent.", "attempt");
+        if (outside.length) note("Check attempted requests outside the current choice · " + list(outside) + ". A library load may be cookieless. Verify what was sent.", "attempt", true);
       }
       if (before) {
+        if (row.evidence?.regionalDefaults)
+          info("Regional defaults found. Language and time zone cannot establish which default applied. Verify from the target region in Tag Assistant.");
         const sequence = Array.isArray(row.evidence?.commands) ? row.evidence.commands.slice(-250) : [];
         const firstTag = sequence.findIndex((cmd) => ["config", "event"].includes(cmd));
         if (firstTag >= 0 && sequence.indexOf("default") > firstTag && !row.evidence.truncated)
           note("A Google configuration or event appeared before the consent default in the data layer. Verify the initialization order.", "default");
-        if (storage.length) note("Storage matching " + list(storage) + " was present before any choice. Confirm whether it is necessary.", "storage");
+        if (storage.length) note("Storage matching " + list(storage) + " was present before any choice. Confirm its source and purpose.", "storage", true);
         const granted = SIGNALS.filter((k) => def[k] === "granted");
         const missing = SIGNALS.filter((k) => !def[k]);
         if (attempted && missing.length === SIGNALS.length) {
@@ -845,33 +854,43 @@ import { profiles } from "./check-profiles.js";
           const message = denied
             ? "All captured Google pings indicated denied ad and analytics storage (G100). This does not establish the default timing or the other two signals."
             : "The scanner did not capture a Consent Mode default. Check the initial state and timing in Tag Assistant.";
-          add(denied ? "info" : "review", prefix + message, key, "verify-default");
+          info(message);
         }
         if (granted.length) note("The Consent Mode default grants " + list(granted) + " before the visitor chooses.", "default");
-        if (missing.length && missing.length < SIGNALS.length) note("The Consent Mode default does not set " + list(missing) + ".", "default");
+        if (missing.length && missing.length < SIGNALS.length) info("No default was captured for " + list(missing) + ". Verify in Tag Assistant.");
+      }
+      if (row.hits.some(h => h?.gcs === "G100") && !before)
+        info("G100 indicates storage denied for ads and analytics. Advanced Consent Mode can send cookieless events in this state.");
+      if (action === "partial" || action === "accept") {
+        const mismatch = row.hits.some(h => /^G1[01]{2}$/.test(h?.gcs) &&
+          ["ad_storage","analytics_storage"].some((k,i) => {
+            const state = google?.update?.[k] ?? def[k];
+            return ["granted","denied"].includes(state) && (state === "granted") !== (h.gcs[i+2] === "1");
+          }));
+        if (mismatch) info("A Google request differs from the latest consent settings. Check whether the request preceded the update in Tag Assistant.");
       }
       if (action === "partial") {
         const extra = SIGNALS.filter((k) => k !== "analytics_storage" && (google?.update?.[k] ?? def[k]) === "granted");
         const other = storage.filter((name) => name !== sharedStorage && !["analytics", "necessary"].includes(data.suggestions.vendors.find((v) => v.name === name)?.purpose));
         if (extra.length) note("Analytics only · " + list(extra) + " still shows granted.", "partial");
-        if (other.length) note("Analytics only · storage matching other optional purposes was present: " + list(other) + ".", "partial");
+        if (other.length) note("Analytics only · storage matching other optional purposes was present: " + list(other) + ".", "partial", true);
         if (row.hits.some((hit) => /^G11[01-]$/.test(hit?.gcs)))
-          note("Analytics only · a Google request signaled granted ad storage.", "partial");
+          note("Analytics only · a Google request signaled granted ad storage. Check its timing.", "partial", true);
         if (googleSeen && google?.update?.analytics_storage !== "granted")
-          note("Analytics only · no granted analytics update was observed.", "partial");
+          info("Analytics only · no granted analytics update was observed. Check the saved choice in Tag Assistant.");
         continue;
       }
       if (action === "accept") {
-        if (googleSeen && !upd.length) note("After acceptance, no granted Consent Mode update was seen. Check whether regional restrictions or the visitor’s settings explain this.", "accept");
+        if (googleSeen && !upd.length) info("After acceptance, no granted Consent Mode update was seen. Check which purposes were offered.");
         continue;
       }
       const when = before ? "Before any choice" : action === "reject" ? "After reject" : "After withdrawal";
-      if (!before && storage.length) note(when + ", storage matching " + list(storage) + " was present.", "storage");
+      if (!before && storage.length) note(when + ", storage matching " + list(storage) + " was present. A snapshot cannot establish a new write.", "storage", true);
       const inherited = SIGNALS.filter(k => def[k] === "granted" && google?.update?.[k] == null);
       if (!before && inherited.length) note(when + ", the default still grants " + list(inherited) + " with no overriding update observed.", "update");
       if (upd.length) note(when + ", the latest observed Consent Mode update shows " + list(upd) + " as granted.", "update");
       const grants = row.hits?.some((h) => /^G1(?:1[01-]|[01-]1)$/.test(h?.gcs));
-      if (grants) note(when + ", an attempted Google request signaled granted storage (gcs). Check the order of consent updates and requests.", "update");
+      if (grants) note(when + ", an attempted Google request signaled granted storage (gcs). Check the order of consent updates and requests.", "update", true);
       if (action === "reject" && !row.recordedChoice && !storage.length && !upd.length && !inherited.length && !grants)
         add("info", prefix + "No recognized storage or granted update was observed after rejection.", key);
     }
@@ -934,6 +953,8 @@ import { profiles } from "./check-profiles.js";
           el("tbody", null, rows))),
       hits.length ? el("p", { class: "hint" }, "Google pings: " + [...pings].map(([label, n]) => n > 1 ? label + " ×" + n : label).join(" · ")) : "",
     );
+    if (hits.some(h => h.gcs === "G100"))
+      card.append(el("p", { class: "hint" }, "G100 is consistent with cookieless measurement. It cannot confirm anonymity, the other two consent signals or what the server received."));
     if (r.evidence) {
       const { commands, truncated, unknownHosts, firstParty } = r.evidence;
       const timeline = (Array.isArray(commands) ? commands.slice(-250) : []).filter((k) => ["config", "event", "default", "update"].includes(k));
@@ -961,7 +982,12 @@ import { profiles } from "./check-profiles.js";
     return {
       ...data,
       results: data.results.map(r => ({
-        ...r, storage: r.storage.map(name => name === matomo ? sharedStorage : name),
+        ...r,
+        ...(Array.isArray(r.observations?.storage) ? {observations: {
+          ...r.observations, storage: r.observations.storage.map(item =>
+            item.vendor === matomo ? {...item, vendor:sharedStorage} : item)
+        }} : {}),
+        storage: r.storage.map(name => name === matomo ? sharedStorage : name),
       })),
       suggestions: {
         ...suggestions,
@@ -978,6 +1004,8 @@ import { profiles } from "./check-profiles.js";
     window.renderCheckerReport({
       root, data, sample, scenario, recs, dashboard: config?.dashboard, ai,
     });
+    window.renderCheckerEvidence?.({root, data});
+    window.renderCheckerVendors?.({root, data});
     window.renderCheckerPrint?.({root, data, sample, recs, ai});
     scan = sample ? null : data;
     root.hidden = false;

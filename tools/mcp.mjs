@@ -333,7 +333,7 @@ async function handle(msg) {
     return {
       protocolVersion: "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "consentui", version: "2.0.0-alpha.6" },
+      serverInfo: { name: "consentui", version: "2.0.0-alpha.7" },
     };
   if (msg.method === "ping") return {};
   if (msg.method === "tools/list") return { tools };
