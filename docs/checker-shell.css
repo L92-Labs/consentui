@@ -681,3 +681,7 @@ body:has(#scan-progress[open]) { overflow:hidden }
 .checker #scan-results[data-report="sample"] .report-strip button {
   color:var(--cs-on-red);background:var(--cs-red);border-color:var(--cs-red)
 }
+
+/* Report view: the hero is hidden, so trim the dead band under the top bar */
+.checker:has(> .cs-hero[hidden]) { padding-top: clamp(8px, 1.6vw, 20px); }
+.checker:has(> .cs-hero[hidden]) > .scan-results { margin-top: 12px; }

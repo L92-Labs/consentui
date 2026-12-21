@@ -88,3 +88,16 @@ body.library{--paper:#faf8f2;--ink:#242420;--soft:#686860;--rule:#dad8ce;--tint:
 .library .sitefoot a{text-decoration:none;min-height:24px;display:inline-flex;align-items:center}
 @media(max-width:900px){.library .layout{grid-template-columns:minmax(0,1fr)}.library .layout>aside{border-right:0;border-bottom:1px solid var(--rule);padding:0 0 12px}.library .layout nav{display:flex;flex-wrap:wrap}}
 @media(max-width:660px){.library .site{display:grid;grid-template-columns:1fr auto auto;height:auto;gap:0 8px;padding-top:10px}.library .site nav{grid-column:1/-1;grid-row:2;height:48px;justify-content:space-between;gap:6px;overflow-x:auto}.library .site nav a{font-size:12px;white-space:nowrap}.library .site .brand{font-size:18px}.library .site .cta{padding:0 12px}.library .catalog form{grid-template-columns:minmax(0,1fr)}.library main.reference dl>div{grid-template-columns:minmax(0,1fr);gap:2px}.library h1{font-size:clamp(30px,9vw,44px)}}
+/* Alignment with /home/ (public/home/home.css). demo.css sizes main at 92% and turns .reference into a two-column grid; library pages use the home inset and a single reading column instead. */
+.library main,.library .sitefoot{width:auto}
+.library main.reference{display:block;width:auto;max-width:1240px;border-top:0;font-size:15px;padding:44px 0 32px}
+.library main.reference>*{max-width:910px}
+.library main.reference>h1{max-width:18ch}
+.library .site nav{gap:22px}
+.library .site nav a{margin-right:0;font-weight:400;letter-spacing:normal}
+.library .site nav a:hover{color:var(--accent)}
+.library .site nav a[aria-current]{font-weight:650}
+.library .site #theme:hover{color:var(--accent)}
+.library .catalog article{border:0;border-bottom:1px solid var(--rule)}
+@media(max-width:930px){.library .site nav{gap:14px}.library .site nav a{font-size:12px}}
+@media(max-width:690px){.library main.reference{padding:28px 0 20px}}

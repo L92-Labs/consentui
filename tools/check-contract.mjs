@@ -74,6 +74,7 @@ const schemas = {
       scenario: str,
       replay: ref("Replay"),
       observed: bool,
+      recordedChoice: oneOf(["all", "audience-only", "analytics-and-ads", "analytics-only", "necessary-only"]),
       requests: array(str),
       storage: array(str),
       google: object({ default: states, update: states }, []),

@@ -1,0 +1,107 @@
+/* ConsentUI Inspector print brief: one A4 page, print only. Pairs with checker-print.js.
+   Rules are scoped to #scan-print and reset with all:revert so page styles cannot leak in. */
+@font-face { font-family: Schibsted; src: url(schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+
+.crp { display: none; }
+
+@media print {
+  @page { size: A4; margin: 12mm 14mm 11mm; }
+
+  /* Only the brief prints: hide everything that neither is nor contains it. */
+  html:has(#scan-print) body :not(#scan-print):not(#scan-print *):not(:has(#scan-print)) { display: none !important; }
+  html:has(#scan-print), html:has(#scan-print) body, html:has(#scan-print) body :has(#scan-print) {
+    display: block !important; position: static !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; box-shadow: none !important; background: #fff !important;
+    width: auto !important; max-width: none !important; min-height: 0 !important; height: auto !important;
+    overflow: visible !important; transform: none !important; container-type: normal !important;
+  }
+
+  #scan-print, #scan-print *:not(svg, svg *) { all: revert; box-sizing: border-box; }
+  #scan-print {
+    --ink: #1c1b17; --muted: #66645b; --line: #e3e0d6; --wash: #f6f4ee;
+    --red: #b3261e; --red-wash: #fbebea; --amber: #8a5300; --amber-wash: #fbf1df; --green: #1e6a43; --green-wash: #e7f2eb;
+    display: block; width: 100%; color: var(--ink); background: #fff;
+    font: 400 8.7pt/1.42 Schibsted, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    overflow-wrap: break-word; text-align: start;
+  }
+  #scan-print :is(h1, h2, h3, p, ul, ol, dl, dd, table) { margin: 0; padding: 0; font: inherit; }
+  #scan-print :is(ul, ol) { list-style: none; }
+  #scan-print :is(b, th, h1, h2, h3) { font-weight: 700; }
+
+  /* header */
+  #scan-print .crp-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 2.4mm; border-bottom: .6pt solid var(--line); }
+  #scan-print .crp-brand { display: flex; align-items: center; gap: 1.8mm; font-size: 11pt; line-height: 1; }
+  #scan-print .crp-brand svg { display: block; width: 5.4mm; height: 5.4mm; color: #bd4026; }
+  #scan-print .crp-brand b { font-weight: 750; letter-spacing: -.01em; }
+  #scan-print .crp-brand span { color: var(--muted); font-weight: 500; }
+  #scan-print .crp-meta { display: flex; gap: 2.6mm; align-items: center; color: var(--muted); font-size: 7.8pt; }
+  #scan-print .crp-sample { color: var(--amber); background: var(--amber-wash); border-radius: 99px; padding: .4mm 2.2mm; font-weight: 700; }
+
+  /* hero */
+  #scan-print .crp-hero { display: grid; grid-template-columns: minmax(0, 1fr) 50mm; gap: 8mm; align-items: start; padding: 6.5mm 0 6mm; border-bottom: .6pt solid var(--line); }
+  #scan-print .crp-site { font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #scan-print .crp-hero h1 { margin-top: 1.6mm; font-size: 22pt; line-height: 1.08; font-weight: 800; letter-spacing: -.022em; text-wrap: balance; }
+  #scan-print .crp-hero.is-bad h1 { color: var(--red); }
+  #scan-print .crp-lede { margin-top: 3mm; font-size: 9.8pt; line-height: 1.5; text-wrap: pretty; }
+
+  #scan-print .crp-score { border-radius: 3mm; padding: 3.2mm 3.6mm 3mm; background: var(--wash); }
+  #scan-print .crp-kicker { display: block; font-size: 6.8pt; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  #scan-print .crp-num { display: flex; align-items: baseline; gap: 1.2mm; margin-top: .8mm; font-variant-numeric: tabular-nums; }
+  #scan-print .crp-num b { font-size: 26pt; line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+  #scan-print .crp-num span { color: var(--muted); font-weight: 650; }
+  #scan-print .crp-score.is-none .crp-num b { color: var(--muted); }
+  #scan-print .crp-band { margin-top: 1.2mm; font-size: 7.6pt; line-height: 1.35; color: var(--muted); }
+  #scan-print .crp-dots { display: grid; gap: 1.1mm; margin-top: 2.6mm; }
+  #scan-print .crp-dotrow { display: grid; grid-template-columns: 11mm repeat(5, 1fr); gap: 1mm; align-items: center; font-size: 6.8pt; color: var(--muted); }
+  #scan-print .crp-dotrow i { display: block; height: 2.2mm; border-radius: 1.1mm; background: #d8d5cb; }
+  #scan-print .crp-dotrow i.is-ok { background: var(--green); }
+  #scan-print .crp-dotrow i.is-bad { background: var(--red); }
+  #scan-print .crp-dotrow i.is-warn { background: #d99a2b; }
+  #scan-print .crp-cov { margin-top: 2mm; font-size: 7.6pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* sections */
+  #scan-print .crp-sec { padding-top: 5mm; break-inside: avoid; }
+  #scan-print h2 { margin-bottom: 2.4mm; font-size: 7pt; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+
+  #scan-print .crp-actions { display: grid; gap: 0; }
+  #scan-print .crp-action { display: grid; grid-template-columns: 8mm minmax(0, 1fr); gap: 3mm; padding: 3mm 0; border-top: .6pt solid var(--line); break-inside: avoid; }
+  #scan-print .crp-action:first-child { border-top: 0; padding-top: 0; }
+  #scan-print .crp-n { font-size: 17pt; line-height: 1; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; }
+  #scan-print .crp-action.is-manual .crp-n { color: var(--amber); }
+  #scan-print .crp-action h3 { font-size: 11.2pt; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; }
+  #scan-print .crp-action p { margin-top: .8mm; font-size: 8.8pt; color: #3d3b35; }
+  #scan-print .crp-action .crp-where { margin-top: 1mm; font-size: 7.4pt; font-weight: 650; color: var(--muted); }
+  #scan-print .crp-more { margin-top: 1.4mm; font-size: 7.6pt; color: var(--muted); }
+
+  /* journeys + services */
+  #scan-print .crp-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 7mm; border-top: .6pt solid var(--line); margin-top: 1mm; }
+  #scan-print .crp-journeys table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.8pt; }
+  #scan-print .crp-journeys :is(th, td) { text-align: left; padding: 1.15mm 1mm 1.15mm 0; border-bottom: .5pt solid var(--line); vertical-align: middle; overflow-wrap: break-word; }
+  #scan-print .crp-journeys thead th { font-size: 6.4pt; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: .6pt solid var(--ink); vertical-align: bottom; }
+  #scan-print .crp-journeys thead th:first-child { width: 30%; }
+  #scan-print .crp-journeys tbody th { font-weight: 650; }
+  #scan-print .crp-pill { display: inline-block; padding: .2mm 1.4mm; border-radius: 99px; font-size: 6.8pt; font-weight: 650; line-height: 1.4; white-space: nowrap; background: var(--wash); color: var(--muted); }
+  #scan-print .crp-pill.is-ok { background: var(--green-wash); color: var(--green); }
+  #scan-print .crp-pill.is-bad { background: var(--red-wash); color: var(--red); }
+  #scan-print .crp-pill.is-warn { background: var(--amber-wash); color: var(--amber); }
+  #scan-print .crp-sig { font-size: 7.4pt; color: var(--muted); }
+  #scan-print .crp-sig.is-bad { color: var(--red); font-weight: 650; }
+  #scan-print .crp-sig.is-warn { color: var(--amber); font-weight: 650; }
+
+  #scan-print .crp-svc li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2mm; padding: 1.15mm 0; border-bottom: .5pt solid var(--line); }
+  #scan-print .crp-svc b { font-size: 8.4pt; }
+  #scan-print .crp-purpose { justify-self: end; font-size: 7pt; color: var(--muted); }
+  #scan-print .crp-when { grid-column: 1 / -1; font-size: 7.5pt; color: var(--green); }
+  #scan-print .crp-svc .is-bad .crp-when { color: var(--red); font-weight: 600; }
+  #scan-print .crp-empty { color: var(--muted); }
+  #scan-print .crp-other { display: grid; gap: 1mm; margin-top: 2mm; }
+  #scan-print .crp-other div { display: grid; grid-template-columns: 24mm minmax(0, 1fr); gap: 2mm; font-size: 7.5pt; }
+  #scan-print .crp-other dt { color: var(--muted); font-weight: 650; }
+
+  /* limits */
+  #scan-print .crp-foot { margin-top: 4mm; padding-top: 2.6mm; border-top: .6pt solid var(--line); break-inside: avoid; }
+  #scan-print .crp-foot > p:first-child { font-size: 7.6pt; line-height: 1.45; color: var(--muted); }
+  #scan-print .crp-foot b { color: var(--ink); }
+  #scan-print .crp-fine { margin-top: 1.4mm; font-size: 7pt; color: var(--muted); }
+}

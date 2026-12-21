@@ -872,15 +872,18 @@ html.night .cr .cr-btn-pri:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 3.5em;
   gap: 8px;
-  align-items: baseline;
-  padding: 6px 0;
+  align-items: start;
+  padding: 11px 0;
   border-top: 1px solid var(--cr-line);
   font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
 }
 .cr .cr-checkstate { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--cr-wash); color: var(--cr-muted); white-space: nowrap; }
 .cr .cr-check.is-pass .cr-checkstate { background: var(--cr-green-wash); color: var(--cr-green); }
 .cr .cr-check.is-review .cr-checkstate { background: var(--cr-red-wash); color: var(--cr-red-ink); }
 .cr .cr-check.is-unsupported .cr-checkstate { background: var(--cr-amber-wash); color: var(--cr-amber); }
+.cr .cr-checkstate { margin-top: 1px; }
 .cr .cr-checkpts { text-align: right; font-variant-numeric: tabular-nums; color: var(--cr-muted); }
 .cr .cr-rubric summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .cr .cr-rubric summary:focus-visible,
@@ -910,6 +913,9 @@ html.night .cr .cr-btn-pri:hover {
 @media (max-width: 760px) {
   .cr .cr-devs { grid-template-columns: minmax(0, 1fr); }
   .cr .cr-score { padding: 16px; }
+  .cr .cr-check { grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 12px 0; }
+  .cr .cr-check > :first-child { grid-column: 1 / -1; }
+  .cr .cr-checkpts { text-align: left; }
   .cr .cr-scoretools .cr-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
 }
 @media print {

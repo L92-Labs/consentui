@@ -822,6 +822,8 @@ import { profiles } from "./check-profiles.js";
       const googleSeen = attempted || SIGNALS.some(k => def[k] || google?.update?.[k]);
       const upd = SIGNALS.filter((k) => google?.update?.[k] === "granted");
       const before = key === "initial" || key === "mobile";
+      if (row.recordedChoice === "audience-only" && ["reject", "withdraw"].includes(action))
+        note((action === "reject" ? "After refusal" : "After withdrawal") + ", the banner still recorded audience measurement as on. Check what this setting allows.", "audience");
       if (action !== "accept") {
         const outside = row.requests.filter(name => {
           const purpose = data.suggestions.vendors.find(v => v.name === name)?.purpose;
@@ -870,7 +872,7 @@ import { profiles } from "./check-profiles.js";
       if (upd.length) note(when + ", the latest observed Consent Mode update shows " + list(upd) + " as granted.", "update");
       const grants = row.hits?.some((h) => /^G1(?:1[01-]|[01-]1)$/.test(h?.gcs));
       if (grants) note(when + ", an attempted Google request signaled granted storage (gcs). Check the order of consent updates and requests.", "update");
-      if (action === "reject" && !storage.length && !upd.length && !inherited.length && !grants)
+      if (action === "reject" && !row.recordedChoice && !storage.length && !upd.length && !inherited.length && !grants)
         add("info", prefix + "No recognized storage or granted update was observed after rejection.", key);
     }
     if (Number(data.skipped) > 0)
@@ -904,6 +906,16 @@ import { profiles } from "./check-profiles.js";
       card.append(el("p", null, r.scenario.endsWith("partial") ? "No confirmed split between analytics and other optional purposes." : r.scenario.endsWith("withdraw") ? "No recognized button reopened and withdrew consent." : "No recognized consent button was found or clicked, so nothing was recorded."));
       return card;
     }
+    if (r.recordedChoice === "audience-only" || r.recordedChoice === "all")
+      card.append(el("p", {class:"hint"}, r.recordedChoice === "all"
+        ? "Banner record: all six purposes on."
+        : "Banner record: essential functions and audience measurement on. Ads, personalization, CRM linking and screen recording off."));
+    if (["analytics-and-ads", "analytics-only", "necessary-only"].includes(r.recordedChoice))
+      card.append(el("p", {class:"hint"}, "Saved banner choice: " + ({
+        "analytics-and-ads": "analytics and advertising on.",
+        "analytics-only": "analytics on, advertising off.",
+        "necessary-only": "analytics and advertising off."
+      })[r.recordedChoice]));
     const google = r.google || {};
     const rows = SIGNALS.map((k) => el("tr", null, el("th", { scope: "row" }, el("code", null, k)), el("td", null, value(google.default?.[k])), el("td", null, value(google.update?.[k]))));
     const hits = Array.isArray(r.hits) ? r.hits.filter((h) => h && (h.gcs || h.gcd)) : [];
@@ -962,9 +974,11 @@ import { profiles } from "./check-profiles.js";
     data = distinguishStorage(data);
     const root = $("scan-results");
     root.dataset.report = sample ? "sample" : "live";
+    const recs = recommend(data);
     window.renderCheckerReport({
-      root, data, sample, scenario, recs: recommend(data), dashboard: config?.dashboard, ai,
+      root, data, sample, scenario, recs, dashboard: config?.dashboard, ai,
     });
+    window.renderCheckerPrint?.({root, data, sample, recs, ai});
     scan = sample ? null : data;
     root.hidden = false;
     $("scan-link").hidden = sample;

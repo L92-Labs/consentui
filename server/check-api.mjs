@@ -170,7 +170,7 @@ export async function checker(req, env, adapter) {
         timer = setTimeout(() => {
           controller.abort();
           reject(Error("timeout"));
-        }, 60000);
+        }, data.journey === true ? 90000 : 60000);
       }),
     ]);
     if (profile) report.profile = profile;

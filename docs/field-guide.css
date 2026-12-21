@@ -512,3 +512,124 @@ html.night .fg .fg-theme .sun {
 .fg .reference .rail small { width:100%; }
 .fg .guide article { scroll-margin-top:24px; }
 .fg .fg-rail [hidden] { display:none; }
+
+/* Alignment with /home/ (public/home/home.css): one page inset for header,
+   docs and footer, the home header nav, quieter panels and the home footer. */
+.fg .fg-header,
+.fg .fg-docs,
+.fg > footer {
+  box-sizing: border-box;
+  width: min(1240px, 100% - 2 * clamp(16px, 3.8vw, 68px));
+  max-width: none;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+.fg .fg-nav {
+  gap: 22px;
+  align-self: stretch;
+  height: 100%;
+}
+.fg .fg-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  font-size: 13px;
+  padding: 0;
+  border: 0;
+}
+.fg .fg-nav a[aria-current="page"] {
+  font-weight: 650;
+}
+.fg .fg-nav a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  inset-inline: 0;
+  height: 2px;
+  background: currentColor;
+}
+/* #theme carries demo.css button chrome; match the borderless home toggle. */
+.fg #theme.fg-theme {
+  width: 34px;
+  height: 38px;
+  min-height: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--fg-ink);
+}
+.fg #theme.fg-theme:hover {
+  color: var(--fg-accent);
+}
+.fg .fg-theme svg {
+  width: 17px;
+  height: 17px;
+}
+.fg .fg-cta {
+  min-height: 42px;
+  padding: 12px 17px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.fg .playground,
+.fg .developers section {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.fg #stage {
+  border-radius: 0 0 0 12px;
+}
+.fg .directory article {
+  background: var(--fg-tint);
+  border-color: transparent;
+  border-radius: 12px;
+}
+.fg [data-content] .reference {
+  border-top: 0;
+  padding-top: 0;
+}
+.fg > footer {
+  justify-content: flex-end;
+  gap: 8px 18px;
+  margin-top: 20px;
+  padding-block: 22px 30px;
+}
+.fg > footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font: 11px/1.5 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--fg-soft);
+}
+.fg > footer a:hover {
+  color: var(--fg-accent);
+}
+@media (max-width: 930px) {
+  .fg .fg-nav {
+    gap: 14px;
+  }
+  .fg .fg-nav a {
+    font-size: 12px;
+  }
+}
+@media (max-width: 900px) {
+  .fg #stage {
+    border-radius: 0;
+  }
+}
+@media (max-width: 660px) {
+  .fg .fg-nav {
+    align-self: auto;
+    height: 48px;
+    gap: 6px;
+  }
+  .fg .fg-cta {
+    min-height: 36px;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+}

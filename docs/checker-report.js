@@ -184,6 +184,12 @@
       "</script>",
       "<!-- then load gtag.js or Tag Manager -->",
     ].join("\n");
+    if (rec.kind === "audience")
+      return {
+        title: "Check why audience measurement stays on",
+        steps: ["Ask your analytics lead which tools the measurement switch controls.", "If measurement is optional, switch it off by default and let visitors turn it off later."],
+        pass: "Repeat refusal and withdrawal. Compare the saved choice with the cookies each tool creates.",
+      };
     if (rec.kind === "verify-default")
       return {
         title: "Verify the initial consent state",

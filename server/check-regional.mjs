@@ -39,7 +39,7 @@ export default {
       site.search = "";
       const [report, colo] = await Promise.all([
         inspectSite(site, { ...browserAdapter(env), profile, journey: journey === true,
-          signal: AbortSignal.timeout(57000) }),
+          signal: AbortSignal.timeout(journey === true ? 87000 : 57000) }),
         trace(),
       ]);
       return Response.json({ ...report, network: { runner: env.RUNNER, colo } });

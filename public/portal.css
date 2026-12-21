@@ -1,20 +1,69 @@
+/* Client portal. Public-site palette (see /home/home.css): warm paper,
+   charcoal actions, red signal. Dark follows the system setting. */
+@font-face {
+  font-family: Schibsted;
+  src: url(/schibsted.woff2) format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+:root {
+  --paper: #faf8f2;
+  --sheet: #fffdf8;
+  --ink: #242420;
+  --ink-2: #686860;
+  --rule: #dad8ce;
+  --tint: #efece3;
+  --signal: #bd4026;
+  --accent: #a44018;
+  --field: #fffdf8;
+  --field-line: #a8a69c;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171a19;
+    --sheet: #1f2321;
+    --ink: #f2efe6;
+    --ink-2: #bbb9b0;
+    --rule: #404340;
+    --tint: #282c29;
+    --signal: #ff9979;
+    --accent: #ffb48a;
+    --field: #1b1e1d;
+    --field-line: #6a6d68;
+    color-scheme: dark;
+  }
+}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  color: #242420;
-  background: #faf8f2;
+  color: var(--ink);
+  background: var(--paper);
   font:
-    16px/1.5 system-ui,
+    16px/1.5 Schibsted,
+    Arial,
+    system-ui,
     sans-serif;
   overflow-wrap: anywhere;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 main {
   margin: clamp(12px, 7vw, 80px) auto;
   width: min(92%, 760px);
-  background: white;
-  border: 1px solid #dad8ce;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
   border-radius: 18px;
   padding: clamp(16px, 5vw, 48px);
 }
@@ -23,13 +72,13 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-top: 5px solid #176349;
+  border-top: 5px solid var(--signal);
   padding-top: 18px;
 }
 header span,
 small,
 #status {
-  color: #465e55;
+  color: var(--ink-2);
   font-size: 0.9rem;
 }
 h1 {
@@ -51,12 +100,12 @@ dl {
 dt,
 dd {
   margin: 0;
-  border-top: 1px solid #dad8ce;
+  border-top: 1px solid var(--rule);
   padding: 10px 8px 10px 0;
   white-space: pre-wrap;
 }
 dt {
-  color: #465e55;
+  color: var(--ink-2);
 }
 dd {
   font-weight: 550;
@@ -67,7 +116,7 @@ summary {
 }
 pre {
   white-space: pre-wrap;
-  background: #faf8f2;
+  background: var(--tint);
   padding: 16px;
   border-radius: 8px;
   max-height: 380px;
@@ -75,13 +124,16 @@ pre {
 }
 button {
   border: 0;
-  border-radius: 8px;
-  background: #165942;
-  color: white;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-weight: 600;
   padding: 12px 20px;
   cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 86%, var(--signal));
 }
 button:disabled {
   opacity: 0.6;

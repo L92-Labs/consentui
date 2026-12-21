@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.5"
+    "version": "2.0.0-alpha.6"
   },
   "paths": {
     "/api/check/reports/{id}": {
@@ -602,6 +602,16 @@
           },
           "observed": {
             "type": "boolean"
+          },
+          "recordedChoice": {
+            "type": "string",
+            "enum": [
+              "all",
+              "audience-only",
+              "analytics-and-ads",
+              "analytics-only",
+              "necessary-only"
+            ]
           },
           "requests": {
             "type": "array",

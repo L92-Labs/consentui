@@ -1,7 +1,17 @@
+import { detectHotel, hotelAction } from "./check-hotel.mjs";
+import { detectWoptimo, woptimoAction } from "./check-woptimo.mjs";
 import { controls, click, recommend, scopedHints } from "./check-actions.mjs";
 import { scanVendors, requestVendor, fromKey } from "../public/signals.js";
 import { summarizeControls } from "./check-controls.mjs";
 import { choosePartial } from "./check-partial.mjs";
+
+// DataGuard renders its dialog from two public static files. Preserve
+// browser CORS, and never forward query strings or browser credentials.
+export function isBannerAsset(url) {
+  return url.origin === "https://cdn.assets-dataguard.api-and-you.com" &&
+    !url.search && !url.username && !url.password &&
+    /^\/default\/(?:templates\/model\.html|languages\/dataguard\.[a-z]{2}(?:-[A-Za-z]{2})?\.json)$/.test(url.pathname);
+}
 
 export function target(value) {
   if (typeof value !== "string" || value.length > 2048) throw Error("url");
@@ -296,7 +306,7 @@ export async function inspectSite(
                 "xhr",
                 "fetch",
               ].includes(kind) ||
-              (["xhr", "fetch"].includes(kind) && u.origin !== origin) ||
+              (["xhr", "fetch"].includes(kind) && u.origin !== origin && !isBannerAsset(u)) ||
               /\/(collect|beacon|track|tr|events?)(\/|$)/i.test(u.pathname)
             ) {
               skipped++;
@@ -322,13 +332,29 @@ export async function inspectSite(
           timeout: 15000,
         });
         await page.waitForTimeout(1400);
+        // Detect by live controls, never by the hostname. A known banner
+        // must pass its own verification and cannot fall back to generic clicks.
+        const adapter = async () => {
+          const [woptimo, marker] = await Promise.all([
+            detectWoptimo(page),
+            page.locator('html[data-dataguard-model], #dataguardBanner, script[src*="assets-dataguard"][src*="/dist/script.min.js"]').count(),
+          ]);
+          const hotel = marker > 0 && await detectHotel(page);
+          if (woptimo && hotel) return async () => false;
+          return woptimo ? woptimoAction : hotel ? hotelAction : null;
+        };
+        let custom = choice ? await adapter() : null;
         // Let late CMPs mount before recording first-load evidence. Waiting
         // inside click() would misattribute pre-choice requests to the action.
-        if (choice === "reject" || choice === "accept") {
-          await page.locator(controls[choice]).filter({ visible: true }).first()
+        if (!custom && choice) {
+          const waitingFor = choice === "partial"
+            ? ".consentui > dialog[open],#CybotCookiebotDialog"
+            : controls[choice];
+          await page.locator(waitingFor + ",#ckieBnr_banner,#dataguardBanner button#btnBannerCustomize").filter({ visible: true }).first()
             .waitFor({ state: "visible", timeout: 1600 })
             .catch(error => { if (error.name !== "TimeoutError") throw error; });
         }
+        if (choice && !custom) custom = await adapter();
         let scrollCheck;
         if (scroll && (!choice || choice === "reject")) {
           const before = new Set(names);
@@ -347,6 +373,9 @@ export async function inspectSite(
           if (event) event.applied = applied === true;
           return applied;
         };
+        // Only trusted adapter checks can supply a recorded choice. The
+        // generic dismissal heuristic does not establish a saved preference.
+        let recordedChoice;
         const record = async (scenario, observed) => {
           const data = await page.evaluate(async () => {
             const google = {},
@@ -421,7 +450,7 @@ export async function inspectSite(
             const name = vendor.cookies
               .filter((p) => key.startsWith(p))
               .sort((a, b) => b.length - a.length)[0];
-            if (name)
+            if (name && observed)
               cookies.set(name, {
                 name,
                 vendor: vendor.name,
@@ -461,6 +490,7 @@ export async function inspectSite(
           results.push({
             scenario,
             observed,
+            ...(observed && recordedChoice && !scenario.endsWith("-reload") ? { recordedChoice } : {}),
             // Unobserved rows carry no evidence, replay included.
             ...(observed ? { replay } : {}),
             ...(scrollCheck && ["initial","mobile"].includes(scenario) ? { afterScroll: scrollCheck } : {}),
@@ -508,7 +538,7 @@ export async function inspectSite(
           const summary = await summarizeControls(page).catch(() => []);
           if (summary.length) {
             controlSummary?.push({ mobile: !!mobile, controls: summary });
-            if (planControls && plan === undefined &&
+            if (!custom && planControls && plan === undefined &&
                 !(await page.locator(controls.reject).filter({ visible: true }).count()))
               plan = { mobile, layout: JSON.stringify(summary), hints: await recommend(planControls, summary) };
           }
@@ -516,6 +546,15 @@ export async function inspectSite(
         // Every decision has its own context. Include delayed storage that
         // appeared during planning in the baseline, never as a choice delta.
         await record(null, false);
+        const perform = async (key, hints) => {
+          recordedChoice = undefined;
+          if (!custom) return key === "partial" ? partial(page) : click(page, key, hints);
+          try {
+            return (await custom(page, key, (value) => { recordedChoice = value; })) === true;
+          } catch {
+            return false;
+          }
+        };
         const prefix = mobile ? "mobile-" : "";
         unknown.clear();
         proxyHints.clear();
@@ -539,7 +578,7 @@ export async function inspectSite(
           await record(prefix + key + "-reload", true);
         };
         if (choice === "partial") {
-          const applied = await act("partial", () => partial(page));
+          const applied = await act("partial", () => perform("partial"));
           await record(prefix + "partial", applied);
           await recheck(choice, applied);
           return;
@@ -548,11 +587,11 @@ export async function inspectSite(
           ? scopedHints(plan, mobile, await summarizeControls(page).catch(() => []))
           : [];
         const hints = await currentHints();
-        const clicked = await act(choice, () => click(page, choice, hints));
+        const clicked = await act(choice, () => perform(choice, hints));
         await record(prefix + choice, clicked);
         await recheck(choice, clicked);
         if (choice === "accept") {
-          const opened = clicked && (await act("reopen", () => click(page, "reopen")));
+          const opened = clicked && (await act("reopen", () => perform("reopen")));
           unknown.clear();
           proxyHints.clear();
           names.clear();
@@ -560,7 +599,7 @@ export async function inspectSite(
           events = events.filter(e => e.kind === "action" && e.action === "reopen");
           eventsTruncated = false;
           const withdrawalHints = opened ? await currentHints() : [];
-          const withdrawn = opened && (await act("withdraw", () => click(page, "withdraw", withdrawalHints)));
+          const withdrawn = opened && (await act("withdraw", () => perform("withdraw", withdrawalHints)));
           await record(prefix + "withdraw", withdrawn);
           await recheck("withdraw", withdrawn);
         }

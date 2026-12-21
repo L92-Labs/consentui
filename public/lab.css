@@ -5,7 +5,7 @@
   margin:clamp(24px,5vw,64px) auto;
   padding:0;
 }
-.lab main h1 { font: 650 clamp(32px,5vw,54px)/1.08 var(--sans); letter-spacing:-.045em; margin:0 0 8px }
+.lab main h1 { font: 400 clamp(32px,5vw,54px)/1.08 var(--serif); letter-spacing:-.04em; margin:0 0 8px }
 .lab main .sec {
   display:grid;
   justify-items:start;

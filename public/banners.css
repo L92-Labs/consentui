@@ -1,12 +1,16 @@
 :root {
+  --paper: #faf8f2;
   --ink: #242420;
   --ink-2: #4a4a44;
   --rule: #dad8ce;
   --accept: #bd4026;
-  --sheet: white;
-  font: 15px/1.45 Schibsted, system-ui;
+  --hover: #a44018;
+  --sheet: #fffdf8;
+  --canvas: #e9e6df;
+  --dots: #cdc9c1;
+  font: 15px/1.45 Schibsted, Arial, system-ui, sans-serif;
   color: var(--ink);
-  background: #faf8f2;
+  background: var(--paper);
 }
 * {
   box-sizing: border-box;
@@ -25,7 +29,7 @@ header a {
 }
 header {
   padding: 9px 3%;
-  background: white;
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
 header a {
@@ -33,6 +37,7 @@ header a {
 }
 a {
   color: var(--accept);
+  text-underline-offset: 3px;
   text-decoration: none;
   font-weight: 600;
 }
@@ -77,10 +82,10 @@ p {
 }
 button,
 select {
-  font: 550 14px system-ui;
-  background: white;
+  font: 600 14px Schibsted, Arial, system-ui, sans-serif;
+  background: var(--sheet);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 7px;
   padding: 8px 12px;
   color: inherit;
   cursor: pointer;
@@ -88,7 +93,14 @@ select {
 }
 button:hover,
 select:hover {
-  border-color: var(--accept);
+  border-color: var(--hover);
+}
+a:hover {
+  color: var(--hover);
+}
+:focus-visible {
+  outline: 2px solid var(--hover);
+  outline-offset: 3px;
 }
 section {
   position: sticky;
@@ -104,8 +116,8 @@ nav strong {
   height: clamp(420px, calc(100dvh - 235px), 900px);
   margin: 15px 0;
   background:
-    radial-gradient(#cdc9c1 0.8px, transparent 1px) 0 0/14px 14px,
-    #e9e6df;
+    radial-gradient(var(--dots) 0.8px, transparent 1px) 0 0/14px 14px,
+    var(--canvas);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -192,4 +204,5 @@ summary {
 }
 h1 { font: 400 clamp(2rem,5vw,3rem)/1.08 Georgia,serif; letter-spacing:-.04em; }
 @font-face { font-family: Schibsted; src:url(/schibsted.woff2) format("woff2"); font-weight:400 900; font-display:swap; }
-body.night { --ink:#f2efe6; --ink-2:#bbb9b0; --rule:#404340; --sheet:#282c29; color:var(--ink); background:#171a19; color-scheme:dark; min-height:100vh; }
+body.night { --paper:#171a19; --ink:#f2efe6; --ink-2:#bbb9b0; --rule:#404340; --sheet:#1f2321; --accept:#ff9979; --hover:#ffb48a; --canvas:#232725; --dots:#3d413e; color:var(--ink); background:var(--paper); color-scheme:dark; min-height:100vh; }
+html:has(> body.night) { background:#171a19; }

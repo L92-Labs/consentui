@@ -188,3 +188,21 @@ test("advice rejects duplicate codes, invented scenarios and extra fields withou
     }
   });
 });
+
+test("advice compares saved choices with aggregate grants without sending raw values", async () => {
+  await mocked(async ({ env, calls, replies }) => {
+    replies.push(advice);
+    await guidance(env, { results: [
+      { scenario: "initial", observed: true, recordedChoice: "private", hits: [{ gcs: "private" }] },
+      { scenario: "reject", observed: true, recordedChoice: "audience-only", hits: [{ gcs: "G101" }, { gcs: "G100" }] },
+      { scenario: "withdraw", observed: true, recordedChoice: "necessary-only", hits: [{ gcs: "G111" }] },
+    ] }, []);
+    const prompt = calls[0].messages[0].content;
+    expect(prompt).not.toMatch(/private|G101|G100|G111/);
+    const { rows } = JSON.parse(prompt.slice(prompt.indexOf('{"rows"')));
+    expect(rows[0]).not.toHaveProperty("recordedChoice");
+    expect(rows[0].storageGrantPings).toBe(0);
+    expect(rows[1]).toMatchObject({ recordedChoice: "audience-only", storageGrantPings: 1 });
+    expect(rows[2]).toMatchObject({ recordedChoice: "necessary-only", storageGrantPings: 1 });
+  });
+});

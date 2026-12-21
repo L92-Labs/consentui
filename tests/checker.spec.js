@@ -670,3 +670,18 @@ test("static report presents actual evidence without triggering a scan, live AI 
   await expect(page.locator("#scan-baseline,#scan-handoff")).toHaveCount(0);
   expect(apiCalls).toEqual([]);
 });
+
+test("saved audience measurement after refusal is visible even without recognized storage", async ({page})=>{
+  const result=structuredClone(SCAN);
+  for(const row of result.results.filter(r=>["reject","withdraw"].includes(r.scenario))){
+    Object.assign(row,{observed:true, google:{}, storage:[], requests:[], hits:[], recordedChoice:"audience-only"});
+  }
+  await mockApi(page,{config:{},result});
+  await open(page);
+  await page.fill("#scan-url",result.origin);
+  await page.check("#scan-approved");
+  await page.click("#scan-start");
+  await expect(page.locator("#scan-recs")).toContainText("After refusal, the banner still recorded audience measurement as on");
+  await expect(page.locator("#scan-recs")).toContainText("After withdrawal, the banner still recorded audience measurement as on");
+  await expect(page.locator("#scan-recs")).not.toContainText("No recognized storage or granted update");
+});

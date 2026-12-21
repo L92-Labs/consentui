@@ -19,6 +19,18 @@ export function publicAddress(address) {
   );
 }
 
+// Some CDNs compress even with Accept-Encoding: identity. Stream decoded
+// bytes into the existing per-resource and per-scan counters.
+export function decodedBody(stream, headers) {
+  const encoding = headers.get("content-encoding")?.trim().toLowerCase();
+  if (!encoding || encoding === "identity") return stream;
+  if (!["gzip", "deflate", "br"].includes(encoding)) throw Error("encoding");
+  const decoded = stream.pipeThrough(new DecompressionStream(encoding === "br" ? "brotli" : encoding));
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  return decoded;
+}
+
 // Resolve once and connect only to the selected public address. Preserve TLS
 // verification against the hostname and never follow redirects in this layer.
 export async function read(url, signal, profile) {
@@ -51,12 +63,13 @@ export async function read(url, signal, profile) {
             new Response(null, { status: res.statusCode, headers }),
           );
         }
-        resolve(
-          new Response(Readable.toWeb(res), {
-            status: res.statusCode,
-            headers,
-          }),
-        );
+        try {
+          const body = decodedBody(Readable.toWeb(res), headers);
+          resolve(new Response(body, { status: res.statusCode, headers }));
+        } catch (error) {
+          res.destroy();
+          reject(error);
+        }
       },
     ).on("error", reject);
   });

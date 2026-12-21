@@ -27,7 +27,7 @@ With a dashboard configured, the handoff opens an unsaved project using the repo
 
 Select one region per run. The profile sets the browser language, time zone and HTTP Accept-Language. Optional GPC sets both the Sec-GPC header and navigator.globalPrivacyControl. Profiles come from [the shared catalog](docs/check-profiles.js). They do not change IP geolocation. Repeat checks from an appropriate network for IP-based rules.
 
-The analytics-only flow selects analytics and refuses the remaining optional purposes. It supports recognizable ConsentUI and Cookiebot controls. Missing or ambiguous controls, an age gate or an unconfirmed save produce an incomplete action. A storage match identifies a service by key pattern. Inspect the site by hand to confirm purpose and delivery.
+The analytics-only flow selects analytics and refuses the remaining optional purposes. It supports recognizable ConsentUI, Cookiebot, Woptimo and API & You DataGuard controls. Missing or ambiguous controls, an age gate or an unconfirmed save produce an incomplete action. A storage match identifies a service by key pattern. Inspect the site by hand to confirm purpose and delivery.
 
 ## Limits of `server/check-browser.mjs`
 
@@ -35,7 +35,7 @@ The analytics-only flow selects analytics and refuses the remaining optional pur
 - Replay is bounded: 100 requests, 3 MB per resource, about 16 MB total, then extra assets are skipped. Same-origin XHR/fetch only.
 - Non-GET requests, other resource types and tracker-looking paths (`/collect`, `/beacon`, `/track`, `/tr`, `/event(s)`) are aborted and counted in `skipped`. Vendors are still recorded by hostname before the abort.
 - Chromium processes Set-Cookie headers on the replayed document and assets in each isolated context. No browser cookies are forwarded by the fetch adapter.
-- Consent controls are matched by a fixed selector list (ConsentUI, OneTrust, Didomi, Cookiebot, Complianz, CookieConsent). Other banners report "not observed", not "absent". Buttons inside links or forms are never clicked.
+- Consent controls are matched by a fixed selector list (ConsentUI, OneTrust, Didomi, Cookiebot, Complianz, CookieConsent, Woptimo and API & You DataGuard). Other banners report "not observed", not "absent". Buttons inside links or forms are never clicked.
 - Not covered: login or geo-gated pages, other pages, bot walls, server-side tagging, timers beyond about 1.4 s plus 0.8 s after each click, redirects across hosts, non-HTML responses.
 - Google Consent Mode is read from `dataLayer` and recognized Google request parameters.
 - No per-site authorization is verified. The user ticks `approved` in the UI. Treat the beta as a self-attested tool.
@@ -161,6 +161,14 @@ On the alpha Worker, select **Network runner** separately from **Simulate region
 `GET /api/check` lists available `runners` when configured. Set the optional POST field `runner` to `eu`, `asia` or `us`. Unsupported choices fail before capacity is reserved. A failed regional check never silently retries on another network. The public endpoint validates approval and charges its shared budget once before dispatch. Private services receive only the cleaned page URL, journey flag and browser profile. The evidence baseline includes the runner and trace location. Compare runs from the same page, profile and route.
 
 To reproduce the deployment, use a separate account configuration and distinct names, database and quotas. Install root dependencies with `npm ci`. Deploy the three private `regional/alpha-*.jsonc` configurations before deploying the public Worker. Leave workers.dev and preview URLs disabled on the private services. Update the three RUN_ service bindings and the public URL in your copy of `wrangler.alpha.jsonc`. Configure the dashboard schema, checker budget and private signing key as in the operator guide. The alpha build packs the CLI before staging assets. The included alpha hostnames are specific to the project deployment. For portable runs, launch the matrix job on separate hosts in the desired markets.
+
+## Verifying saved choices
+
+The hosted ten-scenario replay has a 90-second browser budget. Short scans retain the 60-second limit.
+
+For the Woptimo banner, the checker compares the six purpose flags in a new consent event. Refusing all optional controls can still leave audience measurement enabled. For API & You DataGuard it verifies the necessary, analytics and advertising preferences. The report retains only a fixed choice label. These checks cannot prove what an external system did with a request.
+
+The replay allows public, query-free DataGuard language JSON and the banner HTML template from the fixed API & You CDN. Cross-origin data calls remain blocked. The portable runner also decodes gzip, deflate and Brotli in the response stream before counting resource bytes.
 
 ## Optional report links
 

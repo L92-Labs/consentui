@@ -83,10 +83,12 @@ h2,
 h3 {
   letter-spacing: -0.01em;
 }
-/* Red mark, matching /mark.svg and the tour. */
+/* Red mark, matching /mark.svg and the tour; peach on dark like /home/. */
 .topbar .mark,
 .mark {
-  background: url(/mark.svg) center / 22px 22px no-repeat;
+  background: var(--signal);
+  -webkit-mask: url(/mark.svg) center / 22px 22px no-repeat;
+  mask: url(/mark.svg) center / 22px 22px no-repeat;
   box-shadow: none;
   border-radius: 0;
   transform: none;
@@ -94,17 +96,19 @@ h3 {
 .topbar .mark .i {
   visibility: hidden;
 }
+/* Wordmark: Schibsted heavy, as in the /home/ header. */
 .brand {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 19px;
-  letter-spacing: -0.01em;
+  font-weight: 750;
+  letter-spacing: -0.055em;
 }
 /* Charcoal primary buttons, square-ish field controls. */
 button,
 input,
 select,
 textarea {
-  border-radius: 6px;
+  border-radius: 7px;
 }
 button.primary,
 #save,
@@ -121,7 +125,7 @@ button.primary:hover,
   background: color-mix(in srgb, var(--accept) 86%, var(--signal));
 }
 :focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 a {
@@ -134,7 +138,7 @@ a {
 #views button[aria-current="page"],
 #views button[aria-pressed="true"] {
   color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--signal);
+  box-shadow: inset 0 -2px 0 currentColor;
 }
 @media (max-width: 420px) {
   .brand {

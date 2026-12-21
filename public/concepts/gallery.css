@@ -1,15 +1,15 @@
-@font-face{font-family:Schibsted;src:url(/schibsted.woff2) format("woff2");font-display:swap}
-:root{--bg:#f6f5f0;--ink:#23211f;--muted:#615c58;--line:#d7d4ce;--red:#bb321e;--sheet:white;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#191918;--ink:#f4f3ed;--muted:#bab9b4;--line:#464542;--red:#ff977d;--sheet:#242423;color-scheme:dark}}
+@font-face{font-family:Schibsted;src:url(/schibsted.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{--bg:#faf8f2;--ink:#242420;--muted:#686860;--line:#dad8ce;--red:#bd4026;--sheet:#fffdf8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171a19;--ink:#f2efe6;--muted:#bbb9b0;--line:#404340;--red:#ff9979;--sheet:#1f2321;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0 auto;padding:0 clamp(14px,4vw,80px) 70px;max-width:1700px;background:var(--bg);color:var(--ink);font:500 15px/1.5 Schibsted,system-ui,sans-serif}
+body{margin:0 auto;padding:0 clamp(14px,4vw,80px) 70px;max-width:1700px;background:var(--bg);color:var(--ink);font:15px/1.55 Schibsted,Arial,system-ui,sans-serif}
 header,.controls,a,.logo,label{display:flex;align-items:center;gap:10px}
 header{justify-content:space-between;border-bottom:1px solid var(--line);padding:18px 0;font-size:14px}
 a{color:inherit;text-decoration:none}a:hover{color:var(--red)}
 .logo{font-weight:750;font-size:18px;letter-spacing:-.045em}
-.logo span{width:22px;height:22px;border-radius:50%;border:6px solid var(--red);border-right-color:transparent;transform:rotate(-36deg)}
+.logo span{width:24px;height:24px;background:var(--red);-webkit-mask:url(/mark.svg) center/contain no-repeat;mask:url(/mark.svg) center/contain no-repeat}
 .eyebrow{margin:50px 0 12px;font:600 12px/1.5 ui-monospace,monospace;color:var(--red);text-transform:uppercase;letter-spacing:.09em}
-h1{font-size:clamp(38px,5vw,76px);line-height:1.04;letter-spacing:-.063em;margin:0;text-wrap:balance}
+h1{font:400 clamp(38px,5vw,76px)/1.02 Georgia,"Times New Roman",serif;letter-spacing:-.052em;margin:0;text-wrap:balance}
 p{color:var(--muted);max-width:65ch}
 .controls{position:sticky;top:0;background:var(--bg);flex-wrap:wrap;padding:16px 0;z-index:1;border-bottom:1px solid var(--line);margin:16px 0 24px}
 .controls div{display:flex;gap:2px}

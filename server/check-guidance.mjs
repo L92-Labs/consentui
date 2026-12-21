@@ -127,6 +127,10 @@ function evidence(report) {
       return {
         scenario: r.scenario,
         observed: true,
+        ...(["all", "audience-only", "necessary-only", "analytics-only", "analytics-and-ads"].includes(r.recordedChoice)
+          ? { recordedChoice: r.recordedChoice }
+          : {}),
+        storageGrantPings: list(r.hits).filter((h) => typeof h?.gcs === "string" && /^G1(?:1[01-]|[0-]1)$/.test(h.gcs)).length,
         requestedServices: byPurpose(r.requests),
         storedServices: byPurpose(r.storage),
         ...(r.replay
@@ -165,7 +169,7 @@ export async function guidance(env, report, controls) {
         controls: sanitize(group?.controls),
       }));
     const prompt =
-      "Prioritize manual consent checks. Compare initial vs reject, accept vs withdraw, partial (analytics only), and phone vs desktop. Missing evidence is unknown. Sandbox copies do not prove tracking. Added/removed count service-store pairs. Google defaults/updates encode analytics, ad storage, ad user data, personalization (G granted, D denied, - unseen). Reply with one JSON object only. No reasoning, prose, markdown, or extra keys. " +
+      "Prioritize manual consent checks. Compare initial vs reject, accept vs withdraw, partial (analytics only), and phone vs desktop. Compare the saved banner choice with storageGrantPings (requests indicating permission for ad or analytics storage). A request during a change may precede the save. Missing evidence is unknown. Sandbox copies do not prove tracking. Added/removed count service-store pairs. Google defaults/updates encode analytics, ad storage, ad user data, personalization (G granted, D denied, - unseen). Reply with one JSON object only. No reasoning, prose, markdown, or extra keys. " +
       'Use exactly this shape: {"actions":[],"tips":[]}. Each array must contain 0 to 5 distinct strings. ' +
       "For actions choose only from " + JSON.stringify(rows.map((row) => row.scenario)) +
       ". For tips choose only from " + JSON.stringify(tips) +
@@ -178,7 +182,7 @@ export async function guidance(env, report, controls) {
       model,
       prompt,
       model === "auto" ? 1536 : 640,
-      11000,
+      22000,
     );
     const allowed = (xs, options) =>
       Array.isArray(xs) &&
