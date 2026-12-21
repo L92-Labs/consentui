@@ -100,6 +100,93 @@ test("Score: no recognized evidence is not scored, never a perfect score", async
   await expect(s).toContainText("Not scored");
 });
 
+function clientScan(audienceOnly) {
+  const data = scan({ vendors: false });
+  data.suggestions.vendors = [
+    { name: "Analytics", purpose: "analytics" }, { name: "Ads", purpose: "marketing" },
+    { name: "Replay", purpose: "replay" }, { name: "Matomo Cloud", purpose: "analytics" },
+  ];
+  for (const row of data.results) {
+    const action = row.scenario.replace(/^mobile-/, "");
+    if (action === "accept") row.recordedChoice = audienceOnly ? "all" : "analytics-and-ads";
+    else if (action === "partial") row.recordedChoice = audienceOnly ? "audience-only" : "analytics-only";
+    else if (["reject", "withdraw"].includes(action)) row.recordedChoice = audienceOnly ? "audience-only" : "necessary-only";
+    row.observations = { storage: [
+      { vendor: "Ads", action: "read" }, { vendor: "Replay", action: "retained" },
+      { vendor: "Matomo Cloud", action: "created" }, { vendor: "Matomo or Piwik PRO", action: "renewed" },
+    ] };
+    if (!audienceOnly) row.observations.storage.push(
+      { vendor: "Analytics", action: action === "withdraw" ? "renewed" : "created" },
+      { vendor: "Ads", action: action === "reject" ? "created" : "deleted" });
+  }
+  return data;
+}
+
+test("Score: audience matches partial only, hotel saves every choice but changes cookies on six journeys", async ({ page }) => {
+  await open(page);
+  const s = page.locator("#scan-score");
+  await show(page, clientScan(true));
+  await expect(s).toHaveAttribute("data-score", "none");
+  await expect(s).toHaveAttribute("data-matched", "4");
+  await expect(s).toHaveAttribute("data-checked", "4");
+  await expect(s).toContainText("Saved choices 4/4");
+  await expect(s.locator("#scan-audience-guidance a").first()).toHaveAttribute("href", "https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience");
+  await expect(s).not.toContainText("Not scored");
+  await expect(s).toContainText("Cookie changes 0/8");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#scan-baseline")]);
+  const buffer = Buffer.concat(await (await download.createReadStream()).toArray());
+  expect(buffer.toString()).not.toMatch(/audience-only|Matomo|Replay/);
+  const compare = () => page.locator(".cr-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer });
+
+  const hotel = clientScan(false);
+  await show(page, hotel);
+  await expect(s).toContainText("Saved choices 8/8");
+  await expect(s).toHaveAttribute("data-cookie-changes", "6");
+  await expect(s).toHaveAttribute("data-cookie-checks", "8");
+  await expect(s).toContainText("Cookie changes 6/8");
+  await compare();
+  await expect(page.locator("#scan-compare-choices")).toHaveText("Different actions or devices");
+  await expect(page.locator("#scan-compare-cookies")).toHaveText("0/8 → 6/8 (+6)");
+
+  const tampered = JSON.parse(buffer);
+  tampered.devices[0].checks[0].choiceMatched = true;
+  await page.locator(".cr-file").setInputFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(tampered)) });
+  await expect(page.locator("#scan-compare-status")).toContainText("Inconsistent baseline");
+
+  hotel.results.find(r => r.scenario === "mobile-reject").observed = false;
+  hotel.results.find(r => r.scenario === "accept").recordedChoice = "unknown";
+  hotel.results.find(r => r.scenario === "initial").recordedChoice = "all";
+  hotel.results.find(r => r.scenario === "partial").observations.storage.push({ vendor: "Replay", action: "renewed" });
+  await show(page, hotel);
+  await expect(s).toContainText("Saved choices 6/6");
+  await expect(s).toContainText("Cookie changes 6/7");
+  await compare();
+  for (const id of ["choices", "cookies"])
+    await expect(page.locator("#scan-compare-" + id)).toHaveText("Different actions or devices");
+
+  // Equal denominators cannot substitute for the same devices and actions.
+  const [partial] = await Promise.all([page.waitForEvent("download"), page.click("#scan-baseline")]);
+  hotel.results.find(r => r.scenario === "mobile-reject").observed = true;
+  hotel.results.find(r => r.scenario === "reject").observed = false;
+  await show(page, hotel);
+  await page.locator(".cr-file").setInputFiles({ name: "partial.json", mimeType: "application/json",
+    buffer: Buffer.concat(await (await partial.createReadStream()).toArray()) });
+  for (const id of ["choices", "cookies"])
+    await expect(page.locator("#scan-compare-" + id)).toHaveText("Different actions or devices");
+});
+
+test("Score: complete technical evidence retains independent saved choices and cookie counts", async ({ page }) => {
+  await open(page);
+  const full = scan();
+  full.results[1].recordedChoice = "all";
+  full.results[1].observations = { storage: [] };
+  await show(page, full);
+  const s = page.locator("#scan-score");
+  await expect(s).toHaveAttribute("data-score", "100");
+  await expect(s).toContainText("Saved choices 0/1");
+  await expect(s).toContainText("Cookie changes 0/1");
+});
+
 test("Baseline: sanitized download, same origin+profile compare, untrusted files rejected", async ({ page }) => {
   const outside = await open(page);
   const profile = { label: "France", locale: "fr-FR", timezoneId: "Europe/Paris", gpc: false };

@@ -828,7 +828,7 @@ import { profiles } from "./check-profiles.js";
       const upd = SIGNALS.filter((k) => google?.update?.[k] === "granted");
       const before = key === "initial" || key === "mobile";
       if (row.recordedChoice === "audience-only" && ["reject", "withdraw"].includes(action))
-        note((action === "reject" ? "After refusal" : "After withdrawal") + ", the banner still recorded audience measurement as on. Check what this setting allows.", "audience");
+        note((action === "reject" ? "After refusal" : "After withdrawal") + ", the banner still recorded audience measurement as on. In France, limited measurement may be exempt. Check the actual configuration.", "audience", true);
       if (row.observations?.fields?.some(f => ["uid","user_id","email","custom_dimension"].includes(f.kind)))
         note("A request used a possible identifier or custom dimension field. Check its purpose and value locally. A field name alone does not prove identification or delivery.", "fields", true);
       if (action !== "accept") {

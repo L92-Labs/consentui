@@ -106,3 +106,8 @@
   #scan-print .crp-foot b { color: var(--ink); }
   #scan-print .crp-fine { margin-top: 1.4mm; font-size: 7pt; color: var(--muted); }
 }
+@media print {
+  #scan-print .crp-france { margin-top: 3mm; font-size: 8pt; line-height: 1.4; }
+  #scan-print .crp-france a { color: inherit; text-decoration: underline; }
+  #scan-print:has(.crp-france) .crp-sec { padding-top: 3mm; }
+}

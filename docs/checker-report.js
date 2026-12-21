@@ -185,8 +185,8 @@
     ].join("\n");
     if (rec.kind === "audience")
       return {
-        title: "Check why audience measurement stays on",
-        steps: ["Ask your analytics lead which tools the measurement switch controls.", "If measurement is optional, switch it off by default and let visitors turn it off later."],
+        title: "Which tools still count visits after refusal?",
+        steps: ["Ask the analytics lead to identify each cookie writer and document its purpose. For France, check the deployed settings against CNIL guidance.", "If measurement is optional, switch it off by default and let visitors turn it off later."],
         pass: "Repeat refusal and withdrawal. Compare the saved choice with the cookies each tool creates.",
       };
     if (rec.kind === "verify-default")
@@ -350,7 +350,44 @@
     return results.some((r) => r?.observed && (strings(r.requests).some(v => v !== "Google Fonts" && v !== "Google Maps") || strings(r.storage).length || r.hits?.length ||
       SIGNALS.some((k) => r.google?.default?.[k] || r.google?.update?.[k])));
   }
-  function scoreOf(by, recs, results) {
+  const SAVED_ACTION = {
+    all: "accept", "analytics-and-ads": "accept", "audience-only": "partial",
+    "analytics-only": "partial", "necessary-only": "refusal",
+  };
+  function observationsFor(row, action, vendorPurpose) {
+    if (!row?.observed) return {};
+    const out = {};
+    const saved = row.recordedChoice;
+    if (action !== "initial" && typeof saved === "string" && Object.hasOwn(SAVED_ACTION, saved)) {
+      const expected = action === "reject" || action === "withdraw" ? "refusal" : action;
+      if (!(expected === "refusal" && saved === "audience-only"))
+        out.choiceMatched = SAVED_ACTION[saved] === expected;
+    }
+    const storage = row.observations?.storage;
+    if (action !== "accept" && Array.isArray(storage)) {
+      out.cookieChanged = storage.some((event) => {
+        if (!["created", "renewed"].includes(event?.action) || typeof event.vendor !== "string") return false;
+        if (vname(event.vendor) === "Matomo or Piwik PRO") return false;
+        const purpose = vendorPurpose[event.vendor];
+        return OPTIONAL.includes(purpose) && !(action === "partial" && purpose === "analytics");
+      });
+    }
+    return out;
+  }
+  // Always traverse in rubric order, including when reading a reordered baseline.
+  function metric(devices, field) {
+    const actions = [];
+    let count = 0;
+    for (const { device, checks } of devices) {
+      for (const check of checks) {
+        if (check[field] === undefined) continue;
+        actions.push(keyFor(device, check.key));
+        if (check[field]) count++;
+      }
+    }
+    return actions.length ? { count, checked: actions.length, actions: actions.join(",") } : null;
+  }
+  function scoreOf(by, recs, results, vendorPurpose) {
     const devices = DEVICES.map(([device, name]) => {
       const evidence = recognized(results.filter(r => isPhone(r.scenario) === (device === "phone")));
       const checks = RUBRIC.map(([s, weight, label]) => {
@@ -359,7 +396,7 @@
         const findings = recs.filter(r => r.scenario === key && r.level === "review");
         // One cause may appear in both a command and a request. Count the
         // command once. A request or a storage snapshot alone is inconclusive.
-        const reviews = new Set(findings.filter(r => !r.advisory).map(r => r.kind)).size;
+        const reviews = new Set(findings.filter(r => !r.advisory && r.kind !== "audience").map(r => r.kind)).size;
         const google = row?.evidence?.regionalDefaults || row?.hits?.length || strings(row?.requests).some(n => ["Google Analytics", "Google Ads", "Google Tag Manager"].includes(n)) ||
           SIGNALS.some(k => row?.google?.default?.[k] || row?.google?.update?.[k]);
         const noConfirmation = ["accept","partial","withdraw"].includes(s) && !row?.recordedChoice &&
@@ -375,7 +412,7 @@
         const status = !row ? "missing" : !row.observed || !evidence ? "unsupported" :
           reviews ? "review" : findings.length || incomplete ? "verify" : "pass";
         const points = status === "verify" ? null : status === "pass" ? weight : status === "review" && reviews === 1 ? Math.floor(weight / 2) : 0;
-        return { key: s, label, weight, status, reviews, points };
+        return { key: s, label, weight, status, reviews, points, ...observationsFor(row, s, vendorPurpose) };
       });
       const observed = checks.filter(c => ["pass","review","verify"].includes(c.status));
       const uncertain = checks.some(c => c.status === "verify");
@@ -386,14 +423,19 @@
         observed: observed.length,
       };
     });
-    const scored = devices.some(d => d.observed);
+    return summarize(devices);
+  }
+  function summarize(devices) {
+    const choices = metric(devices, "choiceMatched");
+    const cookies = metric(devices, "cookieChanged");
+    const scored = !!(choices || cookies || devices.some(d => d.coverage));
     const total = Math.round(devices.reduce((a, d) => a + d.points, 0) / devices.length);
     const coverage = Math.round(devices.reduce((a, d) => a + d.coverage, 0) / devices.length);
-    return { scored, total: scored && devices.every(d => d.points != null) ? total : null, coverage, devices };
+    return { scored, total: devices.every(d => d.points != null) ? total : null, coverage, devices, choices, cookies };
   }
   function band(score) {
     if (!score.scored) return ["none", "Not scored", "No recognized services, requests, storage or consent signals were observed, so no score is given."];
-    if (score.coverage < 100) return ["partial", "Partial evidence", "The score is withheld until all five checks on both devices have evidence. Coverage weights each check by its point value."];
+    if (score.coverage < 100) return ["partial", "Partial evidence", "The technical score requires evidence for all five checks on both devices. Coverage weights each check by its point value."];
     if (score.total == null) return ["partial", "Verification needed", "All journeys ran. Some signals or storage details need verification, so no overall score is shown."];
     if (score.total >= 90) return ["strong", "Strong", "Every check was observed and few findings were flagged."];
     if (score.total >= 70) return ["fair", "Fair", "Every check was observed. Some findings need review."];
@@ -417,7 +459,7 @@
       coverage: score.coverage,
       devices: score.devices.map((d) => ({
         device: d.device, points: d.points, coverage: d.coverage,
-        checks: d.checks.map((c) => ({ key: c.key, status: c.status, points: c.points, reviews: c.reviews })),
+        checks: d.checks.map((c) => ({ key: c.key, status: c.status, points: c.points, reviews: c.reviews, choiceMatched: c.choiceMatched, cookieChanged: c.cookieChanged })),
       })),
     };
   }
@@ -450,16 +492,17 @@
         if (c.points !== earned) return invalid;
         if (["pass", "review", "verify"].includes(c.status)) coverage += weight;
         points += earned;
-        checks.push({key, status: c.status, points: earned});
+        if (c.choiceMatched !== undefined && (typeof c.choiceMatched !== "boolean" || key === "initial" || c.status === "missing")) return invalid;
+        if (c.cookieChanged !== undefined && (typeof c.cookieChanged !== "boolean" || key === "accept" || c.status === "missing")) return invalid;
+        checks.push({ key, status: c.status, points: earned, choiceMatched: c.choiceMatched, cookieChanged: c.cookieChanged });
       }
       if (d.points !== (coverage === 100 && checks.every(c => c.status !== "verify") ? points : null) || d.coverage !== coverage) return invalid;
       devices.push({device, points: d.points, coverage, checks});
     }
-    const total = devices.every(d => d.points != null) ? Math.round(devices.reduce((a,d) => a + d.points, 0) / devices.length) : null;
-    const coverage = Math.round(devices.reduce((a,d) => a + d.coverage, 0) / devices.length);
-    if (!coverage || raw.total !== total || raw.coverage !== coverage) return invalid;
+    const score = summarize(devices);
+    if (!score.scored || raw.total !== score.total || raw.coverage !== score.coverage) return invalid;
     const savedAt = typeof raw.savedAt === "string" && !Number.isNaN(Date.parse(raw.savedAt)) ? new Date(raw.savedAt) : null;
-    return { ok: true, base: { scored: true, total, coverage, savedAt, devices } };
+    return { ok: true, base: { ...score, savedAt } };
   }
 
   // ---------- service evidence ----------
@@ -740,8 +783,12 @@
     vendorPurpose["Matomo or Piwik PRO"] = "analytics";
     const profile = profileOf(data);
     const has = (k) => Boolean(by[k]);
+    const conditional = ordered.filter(r => r.observed && r.recordedChoice === "audience-only" &&
+      ["reject","withdraw","mobile-reject","mobile-withdraw"].includes(r.scenario));
     const rowState = (row) => {
       if (!row.observed) return ["incomplete", "Incomplete"];
+      if (conditional.includes(row) && !recs.some(r => r.scenario === row.scenario && r.level === "review" && r.kind !== "audience" && !r.advisory))
+        return ["incomplete", "Audience on"];
       return recs.some((r) => r.scenario === row.scenario && r.level === "review")
         ? ["review", "Review"] : ["clear", "Observed"];
     };
@@ -789,7 +836,7 @@
       ),
     );
     // ---------- verdict ----------
-    const score = scoreOf(by, recs, results);
+    const score = scoreOf(by, recs, results, vendorPurpose);
     const lead = reviewN
       ? [reviewN + (reviewN === 1 ? " finding needs review" : " findings need review"), "Check the evidence before making changes."]
       : !vendors.length
@@ -815,6 +862,13 @@
 
     const complete = score.coverage === 100 && score.total != null;
     const [bandKey, bandName, bandText] = band(score);
+    const { choices, cookies: changes } = score;
+    const fraction = (m) => m.count + "/" + m.checked;
+    const primary = complete ? null : choices || changes;
+    const heading = !primary ? "Technical score" : choices ? "Saved choices" : "Cookie changes";
+    const value = primary ? primary.count : score.total;
+    const maximum = primary ? primary.checked : 100;
+    const gaugeLabel = value == null ? "Not scored" : heading + " " + value + " out of " + maximum;
     const origin = originOf(data.origin);
     const pkey = comparisonKey(data, profile);
     const pts = (v) => (v == null ? "—" : String(v));
@@ -846,7 +900,7 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        compareMsg.textContent = "Baseline saved. It holds the origin, profile and rubric results only.";
+        compareMsg.textContent = "Baseline saved. It holds the origin, profile and check results only.";
       });
       const fileId = id + "-baseline-file";
       const file = el("input", { type: "file", id: fileId, class: "cr-file", accept: "application/json,.json" });
@@ -866,15 +920,28 @@
     }
     const scoreSec = el(
       "section",
-      { class: "cr-sec cr-score is-" + bandKey, id: "scan-score", "aria-labelledby": id + "-h-score", "data-score": complete ? String(score.total) : "none", "data-coverage": String(score.coverage) },
-      el("h4", { id: id + "-h-score" }, "Technical score"),
+      { class: "cr-sec cr-score is-" + bandKey, id: "scan-score", "aria-labelledby": id + "-h-score", "data-score": complete ? String(score.total) : "none", "data-coverage": String(score.coverage),
+        "data-matched": choices?.count, "data-checked": choices?.checked, "data-cookie-changes": changes?.count, "data-cookie-checks": changes?.checked },
+      el("h4", { id: id + "-h-score" }, heading),
       el("div", { class: "cr-scorehead" },
-        el("div", { class: "cr-gauge", role: "img", "aria-label": complete ? "Technical score " + score.total + " out of 100, evidence coverage " + score.coverage + "%" : "Not scored, evidence coverage " + score.coverage + "%" },
-          el("b", { class: "cr-gnum" }, complete ? pts(score.total) : "—"), complete ? el("span", { class: "cr-gmax" }, "/100") : null),
+        el("div", { class: "cr-gauge", role: "img", "aria-label": gaugeLabel + ", technical evidence coverage " + score.coverage + "%" },
+          el("b", { class: "cr-gnum" }, pts(value)), value != null ? el("span", { class: "cr-gmax" }, "/" + maximum) : null),
         el("div", { class: "cr-scoretext" },
           el("p", null, el("span", { class: "cr-tag cr-band" }, bandName), el("span", { class: "cr-tag cr-cov" }, "Journey coverage " + score.coverage + "%")),
+          choices && el("p", { class: "cr-sub" },
+            el("strong", null, "Saved choices " + fraction(choices)), " · Confirmed actions that matched the saved preference. This does not verify cookie behavior."),
+          changes && el("p", { class: "cr-sub" },
+            el("strong", null, "Cookie changes " + fraction(changes)), " · Checks with a new or refreshed cookie matching a service outside the selected purposes. This count includes possible exemptions and does not deduct points."),
           el("p", { class: "cr-sub" }, bandText),
           el("p", { class: "cr-sub" }, "Technical checks of recognized services and Consent Mode signals only. It is not a legal compliance rating."))),
+      conditional.length > 0 && el("div", {class:"cr-sub", id:"scan-audience-guidance"},
+        el("strong", null, "Audience measurement remained on in " + conditional.length + " " + (conditional.length === 1 ? "case" : "cases") + " after refusal or withdrawal."),
+        el("p", null, "These cases are separate from the saved-choice score. The banner recorded ads, personalization, CRM linking and screen recording as off. A cookie name alone cannot establish an exemption."),
+        el("p", null, "In France, measurement may continue without prior consent only under strict conditions. It must be limited to the publisher’s own audience statistics, produce anonymous results and avoid cross-site tracking, combining data with other processing or sharing non-anonymous data with third parties."),
+        el("p", null, "Ask your provider for configuration evidence for each tool. If a tool needs consent, keep it off after refusal and withdrawal. ",
+          el("a", {href:"https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience", target:"_blank", rel:"noopener noreferrer"}, "CNIL guidance and self-assessment ↗")),
+        el("p", null, "If personal data is processed on the basis of legitimate interests, give visitors an easy way to object. ",
+          el("a", {href:"https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/FAQ", target:"_blank", rel:"noopener noreferrer"}, "CNIL FAQ, question 10 ↗"))),
       el("details", { class: "cr-rubric" },
         el("summary", null, "Can Google Analytics measure visits after refusal?"),
         el("p", null, "Yes. In Advanced Consent Mode, GA4 can send cookieless events while analytics storage is denied. Basic mode holds Google tags until consent. A ping alone proves neither identification nor anonymity."),
@@ -885,6 +952,8 @@
       el("details", { class: "cr-rubric" },
         el("summary", null, "How the score works"),
         el("ul", null,
+          choices && el("li", null, "Saved choices count only recognized preferences after reject, accept, withdrawal or analytics-only actions. Audience only matches analytics only. After refusal or withdrawal it requires a separate assessment and is excluded from both sides of the fraction."),
+          changes && el("li", null, "Cookie checks cover first load, rejection, withdrawal and analytics-only actions with cookie observations. Analytics is allowed in the last case. Reads, retained cookies and ambiguous Matomo or Piwik PRO matches are excluded."),
           RUBRIC.map(([, w, label]) => el("li", null, label + ": " + w + " points per device.")),
           el("li", null, "One distinct configuration finding earns half points. Two or more earn none. Request attempts and storage snapshots alone never deduct points. Verify means evidence is inconclusive and the total is withheld."),
           el("li", null, "Unobserved checks reduce coverage. They are not failed checks."),
@@ -895,6 +964,13 @@
     );
     function compareView(base, now) {
       const delta = (a, b) => (a == null || b == null ? "" : b - a > 0 ? " (+" + (b - a) + ")" : b - a < 0 ? " (" + (b - a) + ")" : " (no change)");
+      const compareMetric = (name, id, before, after) => {
+        if (!before && !after) return null;
+        const result = before && after && before.actions === after.actions
+          ? fraction(before) + " → " + fraction(after) + delta(before.count, after.count)
+          : "Different actions or devices";
+        return el("div", null, el("dt", null, name), el("dd", { id }, result));
+      };
       const changes = [];
       now.devices.forEach((d, i) => {
         d.checks.forEach((c, j) => {
@@ -906,6 +982,8 @@
       return [
         el("h5", null, "Before and after"),
         el("dl", { class: "cr-cmp" },
+          compareMetric("Saved choices", "scan-compare-choices", base.choices, now.choices),
+          compareMetric("Cookie changes", "scan-compare-cookies", base.cookies, now.cookies),
           el("div", null, el("dt", null, "Score"), el("dd", { id: "scan-compare-score" }, base.total == null || now.total == null || base.coverage < 100 || now.coverage < 100 ? "Incomplete" : pts(base.total) + " → " + pts(now.total) + delta(base.total, now.total))),
           el("div", null, el("dt", null, "Coverage"), el("dd", null, base.coverage + "% → " + now.coverage + "%" + delta(base.coverage, now.coverage))),
           now.devices.map((d, i) => el("div", null, el("dt", null, d.name), el("dd", null, base.devices[i].points == null || d.points == null || base.devices[i].coverage < 100 || d.coverage < 100 ? "Incomplete" : pts(base.devices[i].points) + " → " + pts(d.points) + delta(base.devices[i].points, d.points))))),
@@ -1107,6 +1185,7 @@
       "section",
       { class: "cr-sec", "aria-labelledby": id + "-h-sug" },
       el("h4", { id: id + "-h-sug" }, "Suggested notice entries"),
+      el("p", {class:"cr-sub"}, "Use these suggestions with your current banner or start a ConsentUI draft. Confirm each service and its purpose first."),
       el(
         "div",
         { class: "table cr-table", tabindex: "0", role: "region", "aria-label": "Suggested services" },

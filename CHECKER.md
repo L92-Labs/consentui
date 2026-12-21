@@ -118,6 +118,14 @@ Docs: [gcloud run deploy](https://docs.cloud.google.com/sdk/gcloud/reference/run
 - [ ] Turnstile on, daily limit set, concurrency 1, secrets not in env literals.
 - [ ] Results are described as attempts, not delivery.
 
+## Reading the matrix
+
+**Choices saved correctly** counts actions that matched the banner’s own saved settings. Four actions on two devices give up to eight comparisons. Reject and withdraw should save necessary purposes only, analytics only should save audience measurement alone, and accept should enable all available purposes. A first visit has no choice to save. If the banner does not expose a recognized record, that action is outside the denominator. Audience-only records after refusal or withdrawal are also listed separately. In France, a narrowly configured measurement tool may be exempt. Ask for the provider’s configuration evidence against [CNIL guidance and self-assessment](https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience). A scan cannot establish an exemption.
+
+**Cookie changes** counts journeys with at least one new or refreshed cookie matching a service outside the requested choice. Lower is better. A first visit, refusal, withdrawal and analytics-only choice on each device give up to eight checks. Analytics is allowed in the last case. Retained cookies, ambiguous Matomo/Piwik names and network requests alone do not count. Cookie names cannot establish the identity of the writer or prove downstream tracking.
+
+Compare the same page, profile and device actions after changing your banner. A result of 8/8 saved choices can coexist with cookie changes. Fix the banner settings when choices differ, and check tag triggers when the saved setting is correct but cookies still change. If AI is enabled it can prioritize observed examples. Only measured events supply the printed claims.
+
 ## Technical score and comparison
 
 The technical score is a ConsentUI heuristic for an opt-in test profile. Google does not define or validate the weights. First load, rejection, withdrawal, analytics-only and acceptance carry 30, 25, 20, 15 and 10 points per device. One distinct configuration finding earns half the points rounded down. Two or more earn zero. Related observations of the same kind count once. The total averages both devices.

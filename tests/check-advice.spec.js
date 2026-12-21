@@ -189,6 +189,96 @@ test("advice rejects duplicate codes, invented scenarios and extra fields withou
   });
 });
 
+test("advice matches cookie changes to requests locally and compares device purposes", async () => {
+  await mocked(async ({ env, calls, replies }) => {
+    replies.push(advice);
+    const changed = (vendor, action) => ({ vendor, action, value: "private" });
+    const report = {
+      suggestions: { vendors: [
+        { name: "private1", purpose: "marketing" },
+        { name: "private2", purpose: "marketing" },
+        { name: "private3", purpose: "analytics" },
+        { name: "private4", purpose: "replay" },
+      ] },
+      results: [
+        { scenario: "initial", observed: true, requests: ["private1", "private3"],
+          observations: {
+            storage: [
+              changed("private1", "created"), changed("private1", "created"),
+              changed("private2", "renewed"), changed("private3", "retained"),
+              changed("private4", "read"), changed("private4", "deleted"),
+              changed("private4", "private"), changed("Unknown", "jar-read"),
+            ],
+            fields: [
+              { vendor: "private3", kind: "uid", value: "private" },
+              { vendor: "private3", kind: "email" },
+              { vendor: "private4", kind: "private" },
+            ],
+            commands: [
+              { kind: "request", vendor: "private1", ms: 12245 },
+              { kind: "default", ms: 12346 }, { kind: "update", ms: 12347 },
+              { kind: "request", ms: 12347 }, { kind: "request", ms: 12348 }, { kind: "request", ms: 12448 },
+              { kind: "request", ms: -1 }, { kind: "request", ms: "private" },
+            ],
+          } },
+        { scenario: "mobile", observed: true, observations: { storage: [
+          changed("private2", "created"), changed("private4", "created"),
+        ] } },
+        { scenario: "reject", observed: true, requests: ["private2"],
+          observations: { storage: [changed("private1", "renewed")] } },
+        { scenario: "mobile-reject", observed: true,
+          observations: { storage: [changed("private1", "retained")] } },
+      ],
+    };
+    const before = structuredClone(report);
+    expect(await guidance(env, report, [])).toMatchObject({ ...advice, status: "assisted" });
+    expect(report).toEqual(before);
+    const prompt = calls[0].messages[0].content;
+    expect(prompt).not.toMatch(/private|1234|uid|email/);
+    const { rows, comparisons } = JSON.parse(prompt.slice(prompt.indexOf('{"rows"')));
+    expect(rows[0].lifecycle).toEqual({
+      created: { marketing: 1 }, renewed: { marketing: 1 }, retained: { analytics: 1 },
+      read: { replay: 1 }, deleted: { replay: 1 }, writtenAndRequested: { marketing: 1 },
+    });
+    expect(rows[0].fieldHintServices).toEqual({ analytics: 1 });
+    expect(rows[0].googleRequestTiming).toEqual({ beforeFirstDefault: 1, beforeUpdate: 1, afterUpdate: 1 });
+    expect(rows[2].lifecycle.writtenAndRequested).toEqual({});
+    expect(comparisons).toEqual([
+      { desktop: "initial", phone: "mobile", writesOnBoth: ["marketing"], writesSeenPhoneOnly: ["replay"] },
+      { desktop: "reject", phone: "mobile-reject", writesSeenDesktopOnly: ["marketing"] },
+    ]);
+  });
+});
+
+test("advice skips unreliable timing and unpaired or incomplete lifecycle comparisons", async () => {
+  await mocked(async ({ env, calls, replies }) => {
+    replies.push(advice);
+    const storage = [{ vendor: "private", action: "created" }];
+    const commands = [{ kind: "request", ms: 1 }, { kind: "update", ms: 2 }];
+    const visit = (scenario, extras) => ({ scenario, observed: true, observations: { storage }, ...extras });
+    await guidance(env, { suggestions: input.suggestions, results: [
+      visit("initial", { observations: { storage, commands: [...commands, { kind: "update", ms: 3 }] } }),
+      visit("mobile", { observed: false }),
+      visit("reject", { evidence: { truncated: true }, observations: { storage, commands } }),
+      visit("mobile-reject", { observations: undefined }),
+      visit("withdraw", { recordedChoice: "necessary-only" }),
+      visit("mobile-withdraw", { recordedChoice: "analytics-only" }),
+      visit("accept", { observations: { storage: Array(200).fill(storage[0]) } }),
+      visit("mobile-accept"),
+    ] }, []);
+    const prompt = calls[0].messages[0].content;
+    expect(prompt).not.toContain("private");
+    const { rows, comparisons } = JSON.parse(prompt.slice(prompt.indexOf('{"rows"')));
+    expect(rows[0]).not.toHaveProperty("googleRequestTiming");
+    expect(rows[1]).toEqual({ scenario: "mobile", observed: false });
+    expect(rows[2]).not.toHaveProperty("googleRequestTiming");
+    expect(rows[3]).not.toHaveProperty("lifecycle");
+    expect(comparisons).toEqual([
+      { desktop: "withdraw", phone: "mobile-withdraw", differentSavedChoices: true },
+    ]);
+  });
+});
+
 test("advice compares saved choices with aggregate grants without sending raw values", async () => {
   await mocked(async ({ env, calls, replies }) => {
     replies.push(advice);
@@ -202,7 +292,7 @@ test("advice compares saved choices with aggregate grants without sending raw va
     const { rows } = JSON.parse(prompt.slice(prompt.indexOf('{"rows"')));
     expect(rows[0]).not.toHaveProperty("recordedChoice");
     expect(rows[0].storageGrantPings).toBe(0);
-    expect(rows[1]).toMatchObject({ recordedChoice: "audience-only", storageGrantPings: 1 });
+    expect(rows[1]).toMatchObject({ recordedChoice: "audience-only", storageGrantPings: 1, analyticsGrantPings: 1, adGrantPings: 0 });
     expect(rows[2]).toMatchObject({ recordedChoice: "necessary-only", storageGrantPings: 1 });
   });
 });

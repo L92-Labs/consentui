@@ -112,9 +112,9 @@ test("demo report prints a one-page brief with 10/10 journeys, score and priorit
   const score = await page.locator("#scan-score").getAttribute("data-score");
   const text = await checkPrint(page, info, "demo");
   expect(text).toContain("Synthetic sample");
-  expect(text).toContain("foldpress.example");
+  expect(text.toLowerCase()).toContain("foldpress.example");
   expect(text).toContain("10 of 10 visitor journeys completed");
-  expect(await page.locator("#scan-print .crp-num").textContent()).toBe(score === "none" ? "—not scored" : score + "/100");
+  expect(await page.locator("#scan-print .crp-num").textContent()).toBe(score === "none" ? "10/10" : score + "/100");
   const headline = await page.locator("#scan-print h1").textContent();
   expect(headline).not.toMatch(/^\d/); // specific finding, not a count
   expect(text).toMatch(/start with these/i);
@@ -126,7 +126,7 @@ test("demo report prints a one-page brief with 10/10 journeys, score and priorit
   expect(text).toMatch(/Limits\./);
 });
 
-test("partial 2/10 run: audience measurement after refusal leads, not scored, gaps listed", async ({ page }, info) => {
+test("partial 2/10 run: audience measurement after refusal leads, audience case separated, gaps listed", async ({ page }, info) => {
   await page.goto(base + "/checker/print-fixture");
   await page.evaluate(({ data, recs }) => {
     const root = document.getElementById("scan-results");
@@ -136,10 +136,11 @@ test("partial 2/10 run: audience measurement after refusal leads, not scored, ga
   }, FIXTURES.partial);
   const text = await checkPrint(page, info, "partial");
   expect(text).toContain("2 of 10 visitor journeys completed");
-  expect(text).toContain("not scored");
+  expect(await page.locator(".crp-num").textContent()).toBe("2/10");
   const first = await page.locator("#scan-print .crp-action h3").first().textContent();
-  expect(first).toBe("Ask your analytics lead why audience measurement stays on after refusal");
-  expect(text).toContain("Check which cookies it uses.");
+  expect(first).toBe("Find out which tools still count visits");
+  expect(text).toContain("document any exemption");
+  await expect(page.locator(".crp-france a").first()).toHaveAttribute("href", "https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience");
   expect(await page.locator("#scan-print h1").textContent()).toBe("Audience measurement stays on after refusal");
   expect(text).toContain("Audience on");
   expect(text).toContain("Check which tags start on arrival");
@@ -172,4 +173,32 @@ test("empty and clean runs print honest one-page briefs", async ({ page }, info)
       expect(text).not.toMatch(/start with these/i);
     }
   }
+});
+
+test("saved choices and cookie changes stay independent when AI orders observed cases", async ({ page }, info) => {
+  await page.goto(base + "/checker/print-fixture");
+  const data = {
+    origin: "https://shop.example.org", suggestions: { vendors },
+    results: SCENARIOS.map((scenario) => {
+      const step = scenario.replace(/^mobile-?/, "") || "initial";
+      const action = { initial: "created", reject: "renewed", withdraw: "renewed", partial: "retained" }[step];
+      return row(scenario, {
+        recordedChoice: { reject:"necessary-only", withdraw:"necessary-only", partial:"analytics-only", accept:"all" }[step],
+        observations: { storage: action ? [{vendor:"Meta Pixel",action}] : [] },
+        storage: ["Meta Pixel"],
+      });
+    }),
+  };
+  await page.evaluate(data => {
+    const root = document.getElementById("scan-results");
+    const recs = [];
+    window.renderCheckerReport({root,data,recs,scenario:null});
+    window.renderCheckerPrint({root,data,recs,ai:{status:"assisted",actions:["partial","withdraw"]}});
+  }, data);
+  const text = await checkPrint(page, info, "cookie-changes");
+  expect(await page.locator(".crp-num").textContent()).toBe("8/8");
+  expect(text).toContain("Cookie changes: 6/8");
+  expect(text).toContain("Kept");
+  expect(await page.locator(".crp-action").first().textContent()).toContain("after both rejection and withdrawal on both devices");
+  expect(text).not.toContain("not scored");
 });
