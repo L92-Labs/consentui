@@ -270,3 +270,76 @@
   #scan-print .crp-evid thead th:nth-child(6) { width: 8%; }
   #scan-print .crp-evid thead th:nth-child(8) { width: 13%; }
 }
+@media print {
+  /* v11 six-point strip: one row under the executive summary. */
+  #scan-print .crp-dims { display: grid; grid-template-columns: 27mm minmax(0, 1fr); gap: 2.4mm; align-items: center; padding: 1.3mm 0; border-bottom: .6pt solid var(--line); break-inside: avoid; }
+  #scan-print .crp-dimhead { display: grid; gap: 0; font-size: 6.8pt; line-height: 1.2; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #scan-print .crp-dimhead .crp-kicker { font-size: 6pt; letter-spacing: .05em; }
+  #scan-print .crp-dimrow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.4mm; }
+  #scan-print .crp-dim { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: .8mm; padding: .6mm 1.2mm .7mm; border-radius: 1.2mm; background: var(--wash); border-top: .9mm solid #d8d5cb; min-width: 0; }
+  #scan-print .crp-dim.is-ok { border-top-color: var(--green); }
+  #scan-print .crp-dim.is-warn { border-top-color: #d99a2b; }
+  #scan-print .crp-dim.is-bad { border-top-color: var(--red); }
+  #scan-print .crp-dimname { grid-column: 1 / -1; font-size: 6pt; font-weight: 700; line-height: 1.15; color: var(--muted); overflow-wrap: anywhere; }
+  #scan-print .crp-dim b { font-size: 9.5pt; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #scan-print .crp-dim.is-bad b { color: var(--red); }
+  #scan-print .crp-dimcov { justify-self: end; font-size: 6.2pt; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-sec { padding-top: 2.6mm; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-action { padding-block: 1.6mm; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-hero { padding-block: 3.4mm 3mm; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-journeys :is(th, td) { padding-block: .7mm; }
+  #scan-print .crp-brief:has(.crp-dims):has(.crp-france) .crp-hero { padding-block: 2mm; }
+  #scan-print .crp-brief:has(.crp-dims):has(.crp-france) .crp-dims { padding-block: 1.4mm; }
+  #scan-print .crp-brief:has(.crp-dims):has(.crp-france) .crp-france { margin-top: 1.8mm; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-journeys > .crp-more { display: none; }
+
+  /* v11 action plan facts: effort, confidence, evidence, retest. */
+  #scan-print .crp-facts { display: grid; gap: .5mm; margin: 1.2mm 0 0; font-size: 7.6pt; line-height: 1.32; }
+  #scan-print .crp-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 4mm; }
+  #scan-print .crp-facts div { display: grid; grid-template-columns: 17mm minmax(0, 1fr); gap: 1.6mm; }
+  #scan-print .crp-facts :is(.crp-fact-ref, .crp-fact-retest) { grid-column: 1 / -1; }
+  #scan-print .crp-facts dt { color: var(--muted); font-weight: 700; font-size: 6.6pt; letter-spacing: .06em; text-transform: uppercase; padding-top: .3mm; }
+  #scan-print .crp-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  #scan-print .crp-fact-conf.is-high dd { color: var(--green); font-weight: 650; }
+  #scan-print .crp-fact-conf.is-medium dd { color: var(--amber); font-weight: 650; }
+  #scan-print .crp-fact-conf.is-low dd { color: var(--red); font-weight: 650; }
+  #scan-print .crp-impl .crp-item { padding: 2.4mm 0; }
+  #scan-print .crp-impl .crp-implhead { padding: 3.6mm 0 3mm; }
+  #scan-print .crp-impl .crp-implhead h1 { font-size: 18pt; }
+  #scan-print .crp-impl .crp-fix { font-size: 8.4pt; line-height: 1.34; }
+  #scan-print .crp-impl .crp-proof { margin: .8mm 0; }
+  #scan-print .crp-impl .crp-measures { margin: 3.4mm 0 1.4mm; }
+  #scan-print .crp-impl .crp-ledger { font-size: 7.6pt; }
+  #scan-print .crp-impl .crp-ledger :is(th, td) { padding: 1mm 2mm; }
+  #scan-print[lang="fr"] .crp-facts { font-size: 7.3pt; }
+  #scan-print[lang="fr"] .crp-facts div { grid-template-columns: 18mm minmax(0, 1fr); }
+  #scan-print .crp-impl .crp-implhead .crp-engine { padding: 2mm 3mm; }
+  #scan-print .crp-facts dd { font-size: 7.4pt; }
+  #scan-print .crp-checks11 { display: grid; grid-template-columns: 1fr 1fr; gap: .5mm 4mm; margin-top: 1.2mm; font-size: 6.8pt; line-height: 1.28; }
+  #scan-print .crp-checks11 .is-fail .crp-st { color: var(--red); font-weight: 700; }
+  #scan-print .crp-checks11 .is-unknown .crp-st { color: var(--amber); font-weight: 700; }
+}
+}
+@media print {
+  /* French six-point strip runs a line longer: win it back from the hero. */
+  #scan-print[lang="fr"] .crp-dims { grid-template-columns: 30mm minmax(0, 1fr); }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims) .crp-hero { padding-block: 2.4mm 2mm; }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims) .crp-exec { padding-block: 1.6mm; }
+}
+@media print {
+  /* With the six-point strip, the score card gives back a few millimetres. */
+  #scan-print .crp-brief:has(.crp-dims) .crp-score { padding: 2.4mm 3mm 2.2mm; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-duo .crp-num { min-height: 19pt; margin-top: .4mm; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-duo .crp-num b:not(.crp-pending) { font-size: 17pt; }
+  #scan-print .crp-brief:has(.crp-dims) .crp-cov { margin-top: 1.2mm; }
+  #scan-print[lang="fr"] .crp-dims { padding-block: 1mm; }
+  #scan-print[lang="fr"] .crp-dimhead { line-height: 1.1; }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims) .crp-sec { padding-top: 2.2mm; }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims) .crp-foot { margin-top: 2.2mm; }
+}
+@media print {
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims):has(.crp-france) .crp-journeys :is(th, td) { padding-block: .45mm; }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims):has(.crp-france) .crp-svc li { padding-block: .7mm; }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims):has(.crp-france) .crp-france { font-size: 7.3pt; line-height: 1.32; }
+  #scan-print[lang="fr"] .crp-brief:has(.crp-dims):has(.crp-france) .crp-action { padding-block: 1.3mm; }
+}

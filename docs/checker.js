@@ -1002,6 +1002,12 @@ import { profiles } from "./check-profiles.js";
   }
   function render(data, sample = false, ai = null) {
     data = distinguishStorage(data);
+    // The raw queue includes earlier choices. Keep that history in the replay,
+    // but use only the action-specific update for the report and exports.
+    data = {...data, results: data.results.map(row => {
+      if (!row.observations?.forensics || ["initial", "mobile"].includes(row.scenario)) return row;
+      return {...row, google:{...row.google, update:row.observations.actionUpdate}};
+    })};
     const root = $("scan-results");
     root.dataset.report = sample ? "sample" : "live";
     const recs = recommend(data);
@@ -1027,6 +1033,7 @@ import { profiles } from "./check-profiles.js";
     window.renderCheckerEvidence?.({root, data});
     window.renderCheckerVendors?.({root, data});
     window.renderCheckerMarkets?.({root,data});
+    window.renderInspector11?.(root, data, {sample, dashboard:config?.dashboard, ai});
     window.renderCheckerPrint?.({root, data, sample, recs, ai});
     scan = sample ? null : data;
     root.hidden = false;
@@ -1154,6 +1161,7 @@ import { profiles } from "./check-profiles.js";
     $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
     deepAudit.disabled = on;
+    $("scan-pages").disabled = on;
     $("scan-extended").disabled = on || deepAudit.checked;
     $("scan-ai").disabled = on;
     $("scan-share").disabled = on;
@@ -1183,11 +1191,12 @@ import { profiles } from "./check-profiles.js";
     if (uuid.test(location.pathname.split("/").pop())) history.replaceState(null,"","/checker/");
     const share = $("scan-share").checked;
     const deep = deepAudit.checked;
+    const pages = $("scan-pages").checked;
     const extended = deep || $("scan-extended").checked;
     const wantAi = $("scan-ai").checked;
     controller = new AbortController();
     const { signal } = controller;
-    const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), deep ? 240000 : 180000);
+    const timer = setTimeout(() => controller?.abort(new DOMException("The scan timed out. Try again.", "TimeoutError")), deep || pages ? 240000 : 180000);
     let submitted = false;
     busy(true);
     scan = null;
@@ -1209,7 +1218,7 @@ import { profiles } from "./check-profiles.js";
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(deep ? {deep:true} : {}), ...(extended ? {extended:true} : {}), ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(pages ? {pages:true} : {}), ...(deep ? {deep:true} : {}), ...(extended ? {extended:true} : {}), ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
         signal,
       });
       const data = await res.json().catch(() => null);

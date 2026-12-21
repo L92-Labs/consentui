@@ -34,13 +34,13 @@ export default {
     if (req.url !== "https://internal/run" || req.method !== "POST" ||
         !["eu","asia","us"].includes(env.RUNNER)) return new Response(null,{status:404});
     try {
-      const { url, profile, journey, extended, deep } = await req.json();
+      const { url, profile, journey, extended, deep, pages } = await req.json();
       const site = target(url);
       site.search = "";
       const [report, colo] = await Promise.all([
         inspectSite(site, { ...browserAdapter(env), profile, journey: journey === true, extended: (extended === true || deep === true) && journey === true,
-          deep: deep === true && journey === true, deepBudgetMs: 165000,
-          signal: AbortSignal.timeout(deep === true ? 178000 : extended === true ? 115000 : journey === true ? 87000 : 57000) }),
+          pages: pages === true && journey === true, deep: deep === true && journey === true, deepBudgetMs: 165000,
+          signal: AbortSignal.timeout(deep === true ? 178000 : pages === true ? 137000 : extended === true ? 115000 : journey === true ? 87000 : 57000) }),
         trace(),
       ]);
       return Response.json({ ...report, network: { runner: env.RUNNER, colo } });

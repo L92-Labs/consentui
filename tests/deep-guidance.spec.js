@@ -219,7 +219,7 @@ test("only fixed timeline advice survives a malformed reviewer or disabled revie
     }] });
     expect(first).not.toHaveProperty("review");
     env.AI_CHECK_REVIEW = "true";
-    expect(await guidance(env, report, [])).toEqual({ ...first, review: "unavailable" });
+    expect(await guidance(env, report, [])).toEqual({ ...first, review: "unavailable", reviewReason: "invalid-output" });
     expect(calls).toHaveLength(3);
   });
 });

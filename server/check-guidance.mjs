@@ -229,7 +229,8 @@ function repeatEvidence(row, runs, byPurpose) {
   const pings = list(row.hits).slice(0, 200).map((hit) => hit?.gcs);
   const grants = pings.filter(validGrant);
   return matches.map((run) => {
-    if (run.observed !== true) return { observed: false };
+    if (run.observed !== true || run.truncated === true || run.evidence?.truncated === true)
+      return { observed: false };
     const fresh = { observed: true };
     if (choices.includes(run.recordedChoice)) fresh.recordedChoice = run.recordedChoice;
     if (Array.isArray(run.requests)) fresh.requestedServices = byPurpose(run.requests);
@@ -322,7 +323,8 @@ function evidence(report) {
           : {}),
         googlePings: list(r.hits).length,
         defaults: vector(r.google?.default),
-        updates: vector(r.google?.update),
+        updates: vector(r.observations?.forensics && !["initial", "mobile"].includes(r.scenario)
+          ? r.observations.actionUpdate : r.google?.update),
       };
     });
 }
@@ -333,12 +335,17 @@ export async function planRepeats(env, results) {
   try {
     if (!Array.isArray(results) || results.length > scenarios.length) return [];
     const rows = evidence({ results });
-    const candidates = rows.filter((row) =>
+    const unique = rows.filter((row) =>
       row.observed && repeatable.includes(row.scenario) &&
-      rows.filter((other) => other.scenario === row.scenario).length === 1)
-      .map((row) => ({
+      rows.filter((other) => other.scenario === row.scenario).length === 1);
+    const { differences } = reviewCandidates(rows);
+    const candidates = unique.map((row) => {
+      const differentChoice = differences.some((pair) => pair.differentSavedChoices &&
+        (pair.desktop === row.scenario || pair.phone === row.scenario));
+      return {
         scenario: row.scenario,
         recordedChoice: row.recordedChoice,
+        ...(differentChoice ? { differentSavedChoices: true } : {}),
         writeSeen: !!(row.lifecycle?.created || row.lifecycle?.renewed),
         matchingRequest: !!Object.keys(row.lifecycle?.writtenAndRequested ?? {}).length,
         adGrant: !!row.adGrantPings,
@@ -347,13 +354,15 @@ export async function planRepeats(env, results) {
         requestBeforeDefault: !!row.googleRequestTiming?.beforeFirstDefault,
         requestAfterAction: !!Object.keys(row.actionTiming?.after ?? {}).length,
         truncated: !!(row.signalsTruncated || row.truncated || row.lifecycle?.possiblyTruncated),
-      }));
+      };
+    });
     if (!candidates.length) return [];
     const client = createClient(env);
     if (!client) return [];
     const model = plannerModel(env, client);
     const prompt =
-      "Rank up to four independent repeats to resolve uncertain findings. Prioritize writes with matching requests, grants inconsistent with saved choices, requests before defaults and device differences. " +
+      "Choose up to four fresh visits to resolve uncertainty. Prioritize writes with matching requests, grants inconsistent with saved choices and requests before defaults. " +
+      "When differentSavedChoices is true, include both desktop and phone scenarios to retest that discrepancy. Do not infer writes from a grant. " +
       "Updates encode analytics, ad storage, ad user data and personalization (G granted, D denied, - unseen). False means unseen. Truncation can hide evidence. " +
       'Return only {"scenarios":[]} with distinct scenario strings from these candidates. ' +
       JSON.stringify(candidates);
@@ -412,46 +421,70 @@ function checkFor(row, paired) {
     return "request-after-action";
 }
 
-async function reviewAdvice(env, client, model, advice, rows) {
+// Never expose raw error text, HTTP bodies, model names or parse offsets.
+function diagnosis(error) {
+  if (error?.message === "quota") return "quota";
+  if (error?.message === "Model unavailable") return "model";
+  if (error?.message === "AI output truncated") return "truncated";
+  if (error instanceof SyntaxError || error?.message === "AI output") return "invalid-output";
+  if (["provider", "timeout", "model", "rate-limit", "invalid-output"].includes(error?.reason))
+    return error.reason;
+  return "metering";
+}
+
+// Both passes use the same deterministic eligibility rules. No model can
+// invent the supporting observation or supply its own alternative explanation.
+function reviewCandidates(rows) {
   const reliable = rows.filter((row) =>
     row.observed && !row.signalsTruncated && !row.truncated &&
     !row.lifecycle?.possiblyTruncated &&
     rows.filter((other) => other.scenario === row.scenario).length === 1);
-  const pairs = compareDevices(reliable).filter((pair) =>
-    (pair.differentSavedChoices || pair.writesSeenDesktopOnly || pair.writesSeenPhoneOnly) &&
-    (advice.actions.includes(pair.desktop) || advice.actions.includes(pair.phone)));
-  const relevant = new Set(pairs.flatMap((pair) => [pair.desktop, pair.phone]));
-  const supported = [];
-  for (const scenario of advice.actions) {
-    const row = reliable.find((r) => r.scenario === scenario);
-    if (!row) continue;
-    const evidence = checkFor(row, relevant.has(scenario));
+  const differences = compareDevices(reliable).filter((pair) =>
+    pair.differentSavedChoices || pair.writesSeenDesktopOnly || pair.writesSeenPhoneOnly);
+  const paired = new Set(differences.flatMap((pair) => [pair.desktop, pair.phone]));
+  const eligible = [];
+  for (const row of reliable) {
+    const scenario = row.scenario;
+    const evidence = checkFor(row, paired.has(scenario));
     if (!evidence) continue;
-    relevant.add(scenario);
     const [alternative, tip] = checks[evidence];
-    supported.push({ scenario, evidence, alternative, tip });
+    eligible.push({ scenario, evidence, alternative, tip });
   }
+  return { eligible, reliable, differences };
+}
+
+async function reviewAdvice(env, client, model, advice, facts, deadline) {
+  const { eligible, reliable, differences } = facts;
+  const selected = eligible.filter((item) => advice.actions.includes(item.scenario));
+  const supported = advice.actions.map((id) => selected.find((item) => item.scenario === id)).filter(Boolean);
   if (!supported.length) return advice;
   advice = { ...advice, checks: supported };
   if (env.AI_CHECK_REVIEW !== "true") return advice;
   const reviewedScenarios = supported.map((item) => item.scenario);
+  const pairs = differences.filter((pair) =>
+    reviewedScenarios.includes(pair.desktop) || reviewedScenarios.includes(pair.phone));
+  const relevant = new Set([...reviewedScenarios, ...pairs.flatMap((pair) => [pair.desktop, pair.phone])]);
 
+  // Present the candidates in observation order, without the analyst's
+  // ranking, tips, or any content from the analyst's model response.
   const prompt =
-    "Independently verify which candidates merit a manual consent check. " +
+    "Independently decide which candidates merit a manual consent check. " +
     "Challenge the proposed checks against their alternative explanations. Require a device difference, a saved choice conflict, repeat evidence, a request after the action or one before the first observed default. " +
     "Consider variable loading, shared triggers, different layouts, exemptions, late defaults and delayed consent propagation. Repeats are fresh visits. Compare matching writes and grant types, not cookie identity. " +
     "Updates encode analytics, ad storage, ad user data and personalization (G granted, D denied, - unseen). Audience-only allows measurement for this comparison. " +
     "Action timing counts distinct services by purpose. A request after the action could be cookieless. It does not date a grant or prove the choice took effect. " +
     "Missing or truncated evidence is unknown. A difference does not prove absence. Timing cannot establish a violation. " +
-    'Return only {"actions":[]} with distinct supported candidate IDs. Omit uncertain cases. ' +
+    'Return one JSON object with exactly one key "actions". Its value is an array of distinct strings from candidates. ' +
+    'Keep a candidate if its observation warrants testing the alternative. Omit unsupported cases. If none qualify return {"actions":[]}. No analysis or additional keys. ' +
     JSON.stringify({
-      candidates: reviewedScenarios,
-      checks: supported.map(({ scenario, evidence, alternative }) => ({ scenario, evidence, alternative })),
+      candidates: selected.map((item) => item.scenario),
+      checks: selected.map(({ scenario, evidence, alternative }) => ({ scenario, evidence, alternative })),
       rows: reliable.filter((row) => relevant.has(row.scenario)).map((row) => ({
         scenario: row.scenario,
         recordedChoice: row.recordedChoice,
         created: row.lifecycle?.created,
         renewed: row.lifecycle?.renewed,
+        writtenAndRequested: row.lifecycle?.writtenAndRequested,
         adGrantPings: row.adGrantPings,
         analyticsGrantPings: row.analyticsGrantPings,
         updates: row.updates,
@@ -461,25 +494,40 @@ async function reviewAdvice(env, client, model, advice, rows) {
       })),
       comparisons: pairs,
     });
-  try {
-    const { value } = await infer(client, meter(env), model, prompt, model === "auto" ? 1536 : 384, 18000);
-    if (!allowed(value?.actions, reviewedScenarios) || Object.keys(value).length !== 1)
-      return { ...advice, review: "unavailable" };
-    const actions = advice.actions.filter((id) => !relevant.has(id) || value.actions.includes(id));
-    return {
-      ...advice,
-      actions,
-      checks: supported.filter((check) => actions.includes(check.scenario)),
-      review: actions.length === advice.actions.length ? "agreed" : "disputed",
-      reviewedScenarios,
-    };
-  } catch {
-    return { ...advice, review: "unavailable" };
+  const prefix = "AI_" + (env.AI_PROVIDER || "l92").toUpperCase() + "_MODEL_";
+  const primary = env[prefix + "REVIEWER"] || env.AI_MODEL_REVIEWER || model;
+  const fallback = env[prefix + "REVIEWER_FALLBACK"] || env.AI_MODEL_REVIEWER_FALLBACK;
+  const attempts = [primary];
+  if (!advice.rankingFallback && fallback && fallback !== primary) attempts.push(fallback);
+  for (const reviewer of attempts) {
+    if (Date.now() >= deadline) return { ...advice, review: "unavailable", reviewReason: "timeout" };
+    try {
+      const { value } = await infer(client, meter(env), reviewer, prompt, 4096, reviewer === primary ? 26000 : 12000);
+      if (!allowed(value?.actions, reviewedScenarios) || Object.keys(value).length !== 1)
+        throw Error("AI output");
+      const challenges = supported.filter((item) => !value.actions.includes(item.scenario));
+      return {
+        ...advice,
+        actions: advice.actions.filter((id) => !reviewedScenarios.includes(id) || value.actions.includes(id)),
+        checks: supported.filter((item) => value.actions.includes(item.scenario)),
+        review: challenges.length ? "disputed" : "agreed",
+        ...(challenges.length ? { challenges } : {}),
+        reviewedScenarios,
+      };
+    } catch (error) {
+      const reviewReason = diagnosis(error);
+      const canRetry = error?.retryable || ["model", "invalid-output", "truncated"].includes(reviewReason);
+      if (reviewer === primary && attempts.length === 2 && canRetry && deadline - Date.now() >= 1000) {
+        advice = { ...advice, reviewFallback: true, reviewFallbackReason: reviewReason };
+        continue;
+      }
+      return { ...advice, review: "unavailable", reviewReason };
+    }
   }
 }
 
-export async function guidance(env, report, controls) {
-  const client = createClient(env);
+export async function guidance(env, report, controls, deadline = Date.now() + 50000) {
+  const client = createClient(env, fetch, undefined, deadline);
   const empty = {
     provider: client?.provider,
     status: "unavailable",
@@ -487,9 +535,11 @@ export async function guidance(env, report, controls) {
     tips: [],
   };
   try {
-    if (!client) return empty;
+    if (!client) return { ...empty, reason: "provider" };
+    if (Date.now() >= deadline) return { ...empty, reason: "timeout" };
     const rows = evidence(report);
     if (!rows.length) return empty;
+    const facts = reviewCandidates(rows);
     const layouts = list(controls)
       .slice(0, 2)
       .map((group) => ({
@@ -497,7 +547,8 @@ export async function guidance(env, report, controls) {
         controls: sanitize(group?.controls),
       }));
     const prompt =
-      "Rank manual consent checks by evidence. First check optional cookie creation or renewal before choice, on refusal or withdrawal, or outside the saved choice. " +
+      "Rank manual consent checks by evidence. Start with eligible checks. Prioritize reproducible writes before choice, on refusal or withdrawal, or outside the saved choice. " +
+      "Use recorded choices, same-service write/request matches and fresh visits to distinguish strong leads from timing alone. Include the checks' matching tips. " +
       "Favor matching requests (writtenAndRequested counts same services), repeated evidence and desktop/phone differences. Device comparisons are by purpose, not identity. Single-device observations do not prove absence elsewhere. " +
       "Repeats are fresh visits. sameServiceWrites matches original writes locally, sameGrantType matches storage grant categories. Differences in writes, explicit grant states or saved choices may reflect variable loading. Unobserved repeats are unknown. " +
       "Compare initial vs reject, accept vs withdraw, and partial (analytics only). Audience-only records a measurement setting. After refusal or withdrawal it proves neither a breach nor an exemption. Check cookie changes independently. Retained, read, deleted, stored or inferred added/removed service-store pairs do not establish new writes. " +
@@ -509,28 +560,28 @@ export async function guidance(env, report, controls) {
       "For actions choose only from " + JSON.stringify(rows.map((row) => row.scenario)) +
       ". For tips choose only from " + JSON.stringify(tips) +
       ". Select the most useful checks first. Evidence follows. " +
-      JSON.stringify({ rows, comparisons: compareDevices(rows), controls: layouts });
-    const model = client.select("checker");
-    const { value } = await infer(
-      client,
-      meter(env),
-      model,
-      prompt,
-      model === "auto" ? 1536 : 640,
-      35000,
-    );
-    if (
-      !allowed(
-        value?.actions,
-        rows.map((r) => r.scenario),
-      ) ||
-      !allowed(value.tips, tips) ||
-      Object.keys(value).length !== 2
-    )
-      return empty;
-    const advice = { ...empty, ...value, status: "assisted" };
-    return reviewAdvice(env, client, model, advice, rows);
-  } catch {
-    return empty;
+      JSON.stringify({ rows, comparisons: compareDevices(rows), controls: layouts, eligible: facts.eligible });
+    const primary = client.select("checker");
+    const prefix = "AI_" + (env.AI_PROVIDER || "l92").toUpperCase() + "_MODEL_";
+    const backup = env[prefix + "CHECKER_FALLBACK"] || env.AI_MODEL_CHECKER_FALLBACK;
+    const rank = async (model) => {
+      const {value} = await infer(client, meter(env), model, prompt, 4096, 34000);
+      if (!allowed(value?.actions, rows.map(r=>r.scenario)) || !allowed(value.tips,tips) ||
+          Object.keys(value).length !== 2) throw Error("AI output");
+      return { ...empty, ...value, status: "assisted" };
+    };
+    let advice;
+    try {
+      advice = await rank(primary);
+    } catch (error) {
+      const reason = diagnosis(error);
+      if (!backup || backup === primary || deadline - Date.now() < 1000 ||
+          !(error.retryable || ["model","invalid-output","truncated"].includes(reason))) throw error;
+      // Share one fallback slot between ranking and review.
+      advice = {...await rank(backup), rankingFallback: true, rankingFallbackReason: reason};
+    }
+    return reviewAdvice(env, client, advice.rankingFallback ? backup : primary, advice, facts, deadline);
+  } catch (error) {
+    return { ...empty, reason: diagnosis(error) };
   }
 }

@@ -166,3 +166,9 @@ html.night .dp {
   }
   html.dp-print .dp-cmp { position: static; --dp-ink: #161616; --dp-muted: #484848; --dp-wash: #eee; }
 }
+
+.dp-history [hidden] { display: none; }
+.dp-history-option { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 36px; font-size: 14px; }
+.dp-history-output { display: grid; gap: 12px; min-width: 0; }
+.dp-history-output:empty { display: none; }
+.dp-history .dp-cmp-col li { overflow-wrap: anywhere; }

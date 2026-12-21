@@ -16,7 +16,9 @@ const providers = {
 };
 const alias = (s) =>
   typeof s === "string" && /^[\w./:-]{1,128}$/.test(s) && s !== "auto";
-const failure = () => Error("AI provider unavailable");
+// Transport details and provider bodies must never reach public reports.
+const failure = (reason = "provider", retryable = false) =>
+  Object.assign(Error("AI provider unavailable"), { reason, retryable });
 
 // Credential presence alone never opts a deployment into another provider.
 export function enabledProviders(env) {
@@ -33,6 +35,7 @@ export function createClient(
   env,
   transport = fetch,
   id = env.AI_PROVIDER || "l92",
+  deadline = Infinity,
 ) {
   if (!enabledProviders(env).includes(id)) return null;
   const primary = id === (env.AI_PROVIDER || "l92");
@@ -61,24 +64,35 @@ export function createClient(
   };
   async function request(path, body, timeout) {
     // Retry discovery once. Never replay a potentially billed request.
+    let error;
     for (let i = 0; i < (body ? 1 : 2); i++) {
+      const remaining = Math.min(timeout, deadline - Date.now());
+      if (remaining <= 0) throw failure("timeout");
+      const signal = AbortSignal.timeout(remaining);
       try {
         const response = await transport(base + path, {
           method: body ? "POST" : "GET",
           headers,
           // Workers supports manual redirects. Reject 3xx below without forwarding credentials.
           redirect: "manual",
-          signal: AbortSignal.timeout(timeout),
+          signal,
           ...(body ? { body: JSON.stringify(body) } : {}),
         });
         if (response.ok)
           return { data: await response.json(), headers: response.headers };
-        if (response.status < 500 && response.status !== 429) break;
-      } catch {
-        /* discard provider payloads and transport details */
+        const limited = response.status === 429;
+        const transient = response.status >= 500 || response.status === 408;
+        error = limited ? failure("rate-limit")
+          : response.status === 408 ? failure("timeout", true)
+          : failure("provider", transient || (body && response.status === 404));
+        if (!transient && !limited) break;
+      } catch (cause) {
+        error = signal.aborted || cause?.name === "TimeoutError"
+          ? failure("timeout", true)
+          : failure(cause instanceof SyntaxError ? "invalid-output" : "provider", true);
       }
     }
-    throw failure();
+    throw error;
   }
   let catalog;
   async function models() {
@@ -114,7 +128,7 @@ export function createClient(
   }
   async function chat(model, messages, maxTokens = 1000, timeout = 18000) {
     if (model !== "auto" && !(await models()).includes(model)) throw failure();
-    if (model === "auto" && id !== "l92") throw failure();
+    if (model === "auto" && id !== "l92") throw failure("model");
     const body = {
       model,
       messages,
@@ -167,6 +181,9 @@ export function createClient(
       answer:
         typeof answer === "string" && !answer.includes(key) ? answer : null,
       model: actual,
+      truncated: anthropic
+        ? data?.stop_reason === "max_tokens"
+        : data?.choices?.[0]?.finish_reason === "length",
       estimated,
       cost: Number.isFinite(cost) && cost >= 0 && cost < 10000 ? cost : null,
     };

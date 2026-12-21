@@ -1,3 +1,5 @@
+import { representativePages, comparePages } from "./check-pages.mjs";
+import { bannerSnapshot } from "./check-forensics.mjs";
 import { deepAction } from "./check-extra.mjs";
 import { installObserver, observations, readGoogleQueues, storageLabel } from "./check-observations.mjs";
 import { detectHotel, hotelAction, hotelPersistence } from "./check-hotel.mjs";
@@ -236,6 +238,7 @@ async function runDeep({ jobs, appendSuggestions }, visit, signal, deadline, con
         if (expired()) return;
         completed.set(index, row?.observed ? {
           scenario, observed: true, requests: row.requests, storage: row.storage,
+          ...(row.evidence?.truncated || row.replay?.truncated || row.observations?.forensics?.truncated ? {truncated:true} : {}),
           writes: confirmedWrites(row), gcs: [...new Set(row.hits.map(h => h.gcs).filter(Boolean))],
           ...(row.recordedChoice ? { recordedChoice: row.recordedChoice } : {}),
           elapsedMs: row.observations.timing?.elapsedMs,
@@ -288,7 +291,7 @@ async function runDeep({ jobs, appendSuggestions }, visit, signal, deadline, con
 export async function inspectSite(
   site,
   { launch, read, signal, journey, profile, device, controlSummary, planControls, revisit = false, scroll = false, extended = false,
-    deep = false, deepBudgetMs = 165000, planRepeats },
+    pages = false, deep = false, deepBudgetMs = 165000, planRepeats },
 ) {
   const { gpc, ...visitor } = visitorProfile(profile);
   if (
@@ -311,8 +314,11 @@ export async function inspectSite(
     skipped = 0;
   const requestSkips = { method: 0, resource: 0, external: 0, measurement: 0, failed: 0 };
   let readSignal = signal;
-  async function resource(url) {
-    if (readSignal.aborted || ++requests > 100 || bytes > 15e6)
+  // Only the three eligible HTML documents may draw on this extra budget.
+  // Their scripts and assets continue to use the original shared limits.
+  let documentBytes = 0, documentCount = 0;
+  async function resource(url, comparisonDocument = false) {
+    if (readSignal.aborted || (comparisonDocument ? ++documentCount > 3 || documentBytes >= 6000000 : ++requests > 100 || bytes > 15e6))
       throw Error("budget");
     const res = await read(url, readSignal, profile);
     const chunks = [];
@@ -321,8 +327,9 @@ export async function inspectSite(
       if (res.body)
         for await (const chunk of res.body) {
           length += chunk.length;
-          bytes += chunk.length;
-          if (readSignal.aborted || length > 3e6 || bytes > 16e6) throw Error("budget");
+          if (comparisonDocument) documentBytes += chunk.length;
+          else bytes += chunk.length;
+          if (readSignal.aborted || length > 3e6 || (comparisonDocument ? documentBytes > 6e6 : bytes > 16e6)) throw Error("budget");
           chunks.push(chunk);
         }
       const setCookies =
@@ -374,7 +381,9 @@ export async function inspectSite(
       throw Error("page");
     origin = home.origin;
     let plan, nextPage;
-    async function visit(mobile, choice, extra) {
+    const entry = home, initialDoc = html;
+    let links = [];
+    async function visit(mobile, choice, extra, home = entry, html = initialDoc, pageSignal) {
       const rows = extra ? [] : results;
       if (readSignal.aborted) throw Error("timeout");
       const ctx = await browser.newContext({
@@ -398,6 +407,18 @@ export async function inspectSite(
           }),
         );
       const observer = observations();
+      const responseCookies = new Set();
+      let responseOverflow = false;
+      const noteCookies = headers => {
+        for (const line of (headers["set-cookie"] || "").split("\n")) {
+          const end = line.indexOf("=");
+          if (responseCookies.size >= 200) {
+            responseOverflow = true;
+            break;
+          }
+          if (end > 0 && end <= 256) responseCookies.add(line.slice(0, end).trim());
+        }
+      };
       let navigationStart, actionStartMs, actionEndMs, finalBoundary;
       const elapsed = () => Math.max(0, Date.now() - navigationStart);
       const startNavigation = () => {
@@ -409,6 +430,8 @@ export async function inspectSite(
       ctx.on("page", (extra) => {
         if (extra !== page) void extra.close().catch(() => {});
       });
+      const stopPage = () => { void ctx.close().catch(() => {}); };
+      pageSignal?.addEventListener("abort", stopPage, { once:true });
       const clock = replayClock();
       let events = [],
         eventsTruncated = false,
@@ -430,6 +453,7 @@ export async function inspectSite(
         proxyHints = new Set(),
         pending = { url: home, document: html };
       try {
+        if (pageSignal?.aborted) throw Error("budget");
         await ctx.route("**/*", async (route) => {
           try {
             const req = route.request(),
@@ -494,6 +518,7 @@ export async function inspectSite(
                 req.method() === "GET" && req.frame() === page.mainFrame()) {
               const { document } = pending;
               pending = null;
+              noteCookies(document.headers);
               return await route.fulfill({
                 status: 200,
                 headers: document.headers,
@@ -516,6 +541,7 @@ export async function inspectSite(
             if (!cache.has(u.href)) cache.set(u.href, resource(u));
             const asset = await cache.get(u.href);
             if (asset.status !== 200) throw Error("asset");
+            noteCookies(asset.headers);
             await route.fulfill({
               status: 200,
               headers: asset.headers,
@@ -571,8 +597,14 @@ export async function inspectSite(
           scrollCheck = { scrolled: moved, vendors: moved ? [...names].filter(n => !before.has(n)) : [] };
         }
         // Reserve the action before it can trigger requests, then record its result.
+        // Mark the action in the same document as the dataLayer pushes.
+        // Interception timestamps and performance.now() have different origins.
+        const markConsentAction = () => page.evaluate(() => {
+          window.__consentAction?.();
+        }).catch(() => {});
         const act = async (action, run) => {
           const event = emit({ kind: "action", action, applied: false, basis: "simulated" });
+          if (["reject", "accept", "withdraw", "partial"].includes(action)) await markConsentAction();
           actionStartMs = elapsed();
           actionEndMs = undefined;
           finalBoundary = false;
@@ -585,7 +617,7 @@ export async function inspectSite(
         // generic dismissal heuristic does not establish a saved preference.
         let recordedChoice;
         const record = async (scenario, observed) => {
-          const [queue, snapshot] = await Promise.all([
+          const [queue, snapshot, banner] = await Promise.all([
             page.evaluate(readGoogleQueues),
             page.evaluate(async () => {
               const keys = name => {
@@ -606,8 +638,10 @@ export async function inspectSite(
                 local: keys("localStorage"), session: keys("sessionStorage"), idb,
               };
             }),
+            observed && (scenario === "initial" || scenario === "mobile")
+              ? bannerSnapshot(page).catch(() => undefined) : undefined,
           ]);
-          const data = { ...queue, ...snapshot };
+          const data = { ...queue, ...snapshot, responseCookies, responseOverflow };
           if (new URL(page.url()).origin !== origin)
             data.local = data.session = data.idb = null;
           const jar = await ctx.cookies().catch(() => null);
@@ -625,6 +659,7 @@ export async function inspectSite(
           const evidence = observer.checkpoint(jar, data.sample, names, {
             actionStartMs, actionEndMs, elapsedMs: elapsed(),
           }, data);
+          if (banner && evidence.forensics) evidence.forensics.banner = banner;
           // A capped or unreadable snapshot cannot establish a change in either
           // direction, even if we have a partial list of recognized vendors.
           for (const store of evidence.incompleteStores ?? []) {
@@ -798,7 +833,13 @@ export async function inspectSite(
           if (page.url() !== home.href) return;
           return await record(extra, true);
         }
+        let pageInitial;
+        if (extra === "compare") {
+          if (pending || page.url() !== home.href) return;
+          pageInitial = await record("initial",true);
+        }
         if (!extra && (!choice || choice === "reject")) {
+          if (pages && !mobile) links = await representativePages(page,home).catch(() => []);
           const initial = await record(mobile ? "mobile" : "initial", true);
           if (!device)
             screenshots[mobile ? "mobile" : "desktop"] = await page
@@ -839,6 +880,7 @@ export async function inspectSite(
           if (events.at(-1)?.action === "withdraw") events.at(-1).t = clock();
           eventsTruncated = false;
           finalBoundary = true;
+          await markConsentAction();
           actionStartMs = elapsed();
         };
         const perform = async (key, hints) => {
@@ -897,6 +939,17 @@ export async function inspectSite(
         const hints = await currentHints();
         const clicked = await act(choice, () => perform(choice, hints));
         const row = await record(prefix + choice, clicked);
+        if (extra === "compare") {
+          if (page.url() !== home.href) return;
+          const compact = r => ({
+            requests: r.requests, storage: r.storage, writes: confirmedWrites(r),
+            ...(r.observations?.incompleteStores ? {incompleteStores:r.observations.incompleteStores} : {}),
+            ...(r.recordedChoice ? {recordedChoice:r.recordedChoice} : {}),
+            ...(r.observations?.forensics?.banner?.cmp ? {cmp:r.observations.forensics.banner.cmp} : {}),
+            gcs:[...new Set(r.hits.map(h => h.gcs).filter(Boolean))],
+          });
+          return {initial:compact(pageInitial), ...(clicked ? {reject:compact(row)} : {})};
+        }
         if (extra === "reject" || (extra === "secondary" && !clicked)) return row;
         if (extra === "secondary") return await follow(row, "navigate", choice);
         await recheck(choice, clicked);
@@ -929,6 +982,7 @@ export async function inspectSite(
           await follow(withdrawal, "return", "withdraw");
         }
       } finally {
+        pageSignal?.removeEventListener("abort", stopPage);
         await ctx.close().catch(() => {});
       }
     }
@@ -942,8 +996,12 @@ export async function inspectSite(
       await visit(true);
     }
     const found = new Set(results.flatMap((r) => r.requests.concat(r.storage)));
+    // Preserve like-for-like comparison without retaining entry paths or query data.
+    const paths = [entry.pathname, ...(pages ? links.map(link => link.url.pathname).sort() : [])];
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([origin, ...paths])));
     const report = {
       origin,
+      pageScope: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join(""),
       ...(device ? { device } : {}),
       results,
       screenshots,
@@ -967,6 +1025,27 @@ export async function inspectSite(
       }
       report.skipped = skipped;
       report.deep.requestSkips = { ...requestSkips };
+    }
+    if (pages && journey && !device) {
+      const pageController = new AbortController();
+      const pageSignal = pageController.signal;
+      const stopPages = () => pageController.abort();
+      if (signal?.aborted) stopPages();
+      signal?.addEventListener("abort", stopPages, { once: true });
+      const pageTimer = setTimeout(stopPages, deep ? Math.max(0, Math.min(20000, deadline + 10000 - Date.now())) : 20000);
+      readSignal = pageSignal;
+      try {
+        report.pageChecks = await comparePages(links, async url => {
+          // A failed subresource attempt may be cached from a budget-limited visit.
+          const cached = await cache.get(url.href)?.catch(() => null);
+          return cached || resource(url, true);
+        }, (url, doc, stop) => visit(false, "reject", "compare", url, doc, stop), pageSignal);
+      } finally {
+        clearTimeout(pageTimer);
+        signal?.removeEventListener("abort", stopPages);
+        readSignal = signal;
+      }
+      report.skipped = skipped;
     }
     return report;
   } finally {

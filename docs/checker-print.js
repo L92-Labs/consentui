@@ -353,6 +353,65 @@
     return !data.deep && r.consent.score == null && r.tracking.score == null ? null : r;
   }
 
+  // window.auditScore11(data): six-dimension summary, when another script exposes
+  // it. Same rules: floored, never filled in; unknown ids and bad values dropped.
+  const frenchChecks = new Map([
+    ["No confirmed action.", "Action non observée."],
+    ["The banner did not expose a readable saved choice.", "Le choix enregistré reste illisible."],
+    ["Audience measurement stayed on. Its exemption depends on the configuration.", "Mesure d’audience active. L’exemption dépend du paramétrage."],
+    ["Saved purposes differ from the requested choice.", "Les finalités enregistrées diffèrent du choix."],
+    ["No complete storage comparison for this step.", "Comparaison du stockage incomplète."],
+    ["The saved purposes were unavailable for comparison.", "Finalités enregistrées indisponibles."],
+    ["The same marketing or replay storage changed on at least three comparable visits.", "Même stockage publicitaire ou de relecture modifié sur trois visites au moins."],
+    ["Check storage attribution, exemptions and consistency across visits.", "Origine du stockage ou exemption à établir."],
+    ["No unambiguous Google default sequence.", "État initial de Google non établi."],
+    ["No unambiguous Google update sequence.", "Mise à jour Google non établie."],
+    ["No Google update isolated after this action.", "Mise à jour Google non isolée après ce choix."],
+    ["A Google configuration or event preceded the default.", "Configuration ou événement Google avant le réglage initial."],
+    ["An advertising signal was granted outside this choice.", "Signal publicitaire activé hors du choix."],
+    ["Analytics was granted. Check the scope of audience measurement.", "Mesure activée. Vérifier le périmètre de la mesure d’audience."],
+    ["Analytics was granted despite a necessary-only saved choice.", "Mesure activée malgré un choix limité au nécessaire."],
+    ["The four Google consent states were not all readable.", "Certains signaux Google sont illisibles."],
+    ["Check which Google purposes the banner offered.", "Comparer les finalités Google aux options du bandeau."],
+    ["No comparable saved choice on return.", "Choix non comparable au retour."],
+    ["The saved choice changed on return.", "Le choix a changé au retour."],
+    ["Banner controls were not fully observed.", "Commandes du bandeau partiellement observées."],
+    ["Check that all banner controls can be reached by scrolling.", "Le bandeau dépasse l’écran. Contrôler le défilement."],
+    ["An optional control appeared selected before a choice.", "Option facultative présélectionnée."],
+    ["No visible acceptance control for comparison.", "Bouton d’acceptation non repéré."],
+    ["Check the rejection path from the first layer.", "Refus non repéré au premier écran."],
+    ["Check the visibility of the smaller rejection control.", "La commande de refus est plus petite."],
+    ["No readable purpose labels in the visible banner.", "Aucune finalité reconnue sur le bandeau visible."],
+    ["The request sample was truncated.", "Échantillon de requêtes incomplet."],
+    ["No recognized measurement purpose for comparison.", "Aucune finalité de mesure reconnue."],
+    ["Check additional layers for purposes unmatched by visible labels.", "Certaines finalités ne figurent pas au premier écran."],
+  ]);
+  const DIMS = ["consent", "storage", "google", "persistence", "usability", "disclosure"];
+  const DIM_LABEL = {
+    en: { consent: "Consent", storage: "Storage", google: "Google signals", persistence: "Choice memory", usability: "Usability", disclosure: "Disclosure" },
+    fr: { consent: "Consentement", storage: "Stockage", google: "Signaux Google", persistence: "Mémorisation", usability: "Ergonomie", disclosure: "Information" },
+  };
+  function audit11(data) {
+    if (typeof window.auditScore11 !== "function") return null;
+    let a;
+    try { a = window.auditScore11(data); } catch { return null; }
+    if (!a || typeof a !== "object" || !Array.isArray(a.dimensions)) return null;
+    const pct = (v) => (Number.isFinite(v) && v >= 0 && v <= 100 ? Math.floor(v) : null);
+    const norm = (s) => (s === "verified" || s === "pass" || s === "ok" ? "pass" : s === "issue" || s === "fail" ? "fail" : "unknown");
+    const seen = new Map();
+    for (const d of a.dimensions.slice(0, 12)) {
+      if (!d || !DIMS.includes(d.id) || seen.has(d.id)) continue;
+      seen.set(d.id, {
+        id: d.id, label: str(d.label, 40), weight: Number.isFinite(d.weight) && d.weight >= 0 ? d.weight : null,
+        score: pct(d.score), coverage: pct(d.coverage),
+        checks: (Array.isArray(d.checks) ? d.checks : []).filter((c) => c && typeof c === "object").slice(0, 24)
+          .map((c) => ({ scenario: str(c.scenario, 40), status: norm(c.status), reason: str(c.reason, 160) })),
+      });
+    }
+    if (!seen.size) return null;
+    return { confirmed: pct(a.confirmed), score: pct(a.score), coverage: pct(a.coverage), dimensions: DIMS.filter((id) => seen.has(id)).map((id) => seen.get(id)) };
+  }
+
   const prefs = { lang: "en", implementation: false, appendix: false, evidence: false };
   let last = null;
 
@@ -738,8 +797,23 @@
       el("div", { class: "crp-col is-bad" }, el("h2", null, L.exec.fix), el("ul", null, (fixes.length ? (fixes.length > 1 ? fixes.filter((t) => t !== headline) : fixes).slice(0, 2) : [L.exec.noFix]).map((t) => el("li", null, t)))),
       el("div", { class: "crp-col is-impact" }, el("h2", null, L.exec.impact), el("p", null, impact)));
 
+    // Six-dimension strip: one row, score and coverage per dimension, as given.
+    const six = audit11(data);
+    const toneOf = (v) => (v == null ? "none" : v >= 80 ? "ok" : v >= 50 ? "warn" : "bad");
+    const pctText = (v) => v + (lang === "fr" ? " %" : "%");
+    const dimLabel = (d) => DIM_LABEL[lang][d.id] || d.label || d.id;
+    const dims = six && el("div", { class: "crp-dims", "data-score11": six.score == null ? "" : String(six.score) },
+      el("p", { class: "crp-dimhead" },
+        el("span", { class: "crp-kicker" }, lang === "fr" ? "Synthèse en six points" : "Six-point summary"),
+        el("b", null, six.score == null ? (six.confirmed != null && six.coverage > 0 ? six.confirmed + (lang === "fr" ? " pts acquis" : " pts verified") : (lang === "fr" ? "Données partielles" : "Partial data")) : (lang === "fr" ? "Global " : "Overall ") + six.score + "/100"),
+        six.coverage != null && el("span", null, (lang === "fr" ? "Couverture " : "Coverage ") + pctText(six.coverage))),
+      el("ol", { class: "crp-dimrow" }, six.dimensions.map((d) => el("li", { class: "crp-dim is-" + toneOf(d.score), "data-dim": d.id },
+        el("span", { class: "crp-dimname" }, dimLabel(d)),
+        el("b", null, d.score == null ? "—" : String(d.score)),
+        el("span", { class: "crp-dimcov" }, d.coverage == null ? "—" : pctText(d.coverage))))));
+
     const impl = prefs.implementation;
-    const todo = shown.length ? el("div", { class: "crp-sec" },
+    const todo =shown.length ? el("div", { class: "crp-sec" },
       el("h2", null, issues.length ? L.start : L.next),
       el("ol", { class: "crp-actions" }, shown.map((id, i) => {
         const g = groups.get(id);
@@ -812,7 +886,7 @@
       el("a", {href: CNIL_FAQ}, L.france[3]));
 
     const article = el("article", { class: "crp", id: "scan-print", "aria-hidden": "true", "data-tone": tone, lang, "data-pages": String(1 + (impl ? 1 : 0) + (impl && prefs.appendix ? 1 : 0) + (prefs.evidence ? 1 : 0)) },
-      el("section", { class: "crp-page crp-brief" }, head, hero, exec, france, todo, el("div", { class: "crp-grid" }, journeys, services), foot));
+      el("section", { class: "crp-page crp-brief" }, head, hero, exec, dims, france, todo, el("div", { class: "crp-grid" }, journeys, services), foot));
     if (impl) article.append(implementation());
     if (prefs.evidence) article.append(evidencePage());
     root.append(article);
@@ -868,6 +942,10 @@
           if(names.includes("Google Analytics") && conditional.length) return t(
             "Keep optional analytics writes out of the always-on audience group.",
             "Ne pas associer les cookies statistiques optionnels à la mesure toujours active. Réserver leur création au choix Statistiques.");
+          // No consent command observed: do not assume Google consent mode or a GA version.
+          if(names.includes("Google Analytics") && !keys.some(k=>by[k]?.google?.default||by[k]?.google?.update)) return t(
+            "No Google consent command was seen in these journeys. Hold the tag that writes this cookie until opt-in; if Google consent mode is in use, add a denied default.",
+            "Aucune commande de consentement Google n’a été vue sur ces parcours. Retenir la balise qui écrit ce cookie jusqu’à l’accord ; si le mode consentement Google est utilisé, ajouter un refus par défaut.");
           if(names.includes("Google Analytics")) return t(
             "Keep analytics_storage denied on refusal and withdrawal. Apply the change before the next event and stop any separate cookie writer.",
             "Bloquer le stockage statistique dès le refus ou le retrait. Dans Google, envoyer analytics_storage = denied avant l’événement suivant.");
@@ -893,6 +971,76 @@
         const services=unique([...groups.get(id).vendors]);
         return [short(services),id.startsWith("google") && pings.map(code=>L.sig.ping[code]?L.sig.ping[code]+" ("+code+")":code).join(", "),where(keys)].filter(Boolean).join(" · ")||describe(id)[0];
       }
+      // ---- per action: effort, exact evidence references, confidence, retest ----
+      const where2 = k => stage[stepOf(k)] + " · " + L.deviceLow[deviceOf(k)];
+      const secs = ms => (ms / 1000).toFixed(1).replace(".", fr ? "," : ".") + " s";
+      const writerName = w => w === "First party" ? t("site script","script du site") : w;
+      // Every observed run of a journey: the core run plus any deep repeats.
+      const runsOf = keys => results.filter(r => keys.includes(r.scenario) && !r.evidence?.truncated && !r.replay?.truncated && !r.observations?.forensics?.truncated).map(r => ({
+          observed: r.observed === true, requests: strings(r.requests).map(vname), storage: strings(r.storage).map(vname),
+          writes: (r.observations?.lifecycle ?? writes(r.scenario)).filter(e => e && ["created","expiry-extended","renewed"].includes(e.action)).map(e => vname(e.vendor)),
+        })).concat((Array.isArray(data.deep?.runs) ? data.deep.runs : []).filter(r => r && !r.truncated && keys.includes(r.scenario === "mobile-initial" ? "mobile" : r.scenario)).slice(0, 200)
+          .map(r => ({ observed: r.observed === true, requests: strings(r.requests).map(vname), storage: strings(r.storage).map(vname), writes: strings(r.writes).map(vname) })))
+        .filter(r => r.observed);
+      function support(id, keys) {
+        if (id === "manual" || !keys.length) return null;
+        const g = groups.get(id), vs = new Set(cookieLed(id) ? servicesAt(keys) : [...g.vendors]);
+        const test = cookieLed(id) ? r => r.writes.some(v => vs.has(v))
+          : id === "attempt" && vs.size ? r => r.requests.some(v => vs.has(v))
+          : id === "partial" && vs.size ? r => r.storage.some(v => vs.has(v)) : null;
+        if (test) {
+          const runs = runsOf(keys), hit = runs.filter(test).length;
+          const level = hit >= 2 && hit === runs.length ? "high" : hit >= 1 && hit * 2 >= runs.length ? "medium" : "low";
+          return { level, text: hit === runs.length && hit === 1 ? t("seen in 1 run, not repeated","vu sur 1 passage, non répété") : t("reproduced in ","reproduit sur ") + hit + "/" + runs.length + t(" runs"," passages") };
+        }
+        if (id === "audience") return { level: keys.length >= 2 ? "high" : "medium", text: t("read back from the banner in ","relu dans le bandeau sur ") + keys.length + t(keys.length === 1 ? " journey" : " journeys"," parcours") };
+        if (id.startsWith("google")) {
+          const cmd = keys.filter(k => by[k]?.google?.update || by[k]?.google?.default).length;
+          return cmd ? { level: "medium", text: t("Google consent command read in ","commande de consentement Google lue sur ") + cmd + t(cmd === 1 ? " journey" : " journeys"," parcours") }
+            : { level: "low", text: t("Google ping code only","code de ping Google seul") };
+        }
+        return { level: "low", text: t("one signal, needs confirmation","signal isolé, à confirmer") };
+      }
+      const LEVEL = { high: t("High","Élevée"), medium: t("Medium","Moyenne"), low: t("Low","Faible") };
+      // Effort is an estimate of the kind of change, not a time quote.
+      const EFFORT = {
+        audience: t("Medium · tool settings","Moyen · réglages des outils"),
+        early: t("Medium · tag triggers","Moyen · déclencheurs de balises"),
+        refused: t("Medium · tag triggers","Moyen · déclencheurs de balises"),
+        partial: t("Medium · per-purpose triggers","Moyen · déclencheurs par finalité"),
+        "google-refused": t("Low · consent update order","Faible · ordre de mise à jour du consentement"),
+        "google-first": t("Low · consent default order","Faible · ordre du consentement par défaut"),
+        "google-default": t("Low · consent default order","Faible · ordre du consentement par défaut"),
+        "google-accept": t("Low · banner-to-Google mapping","Faible · lien bandeau → Google"),
+        "google-verify": t("Low · Tag Assistant check","Faible · contrôle Tag Assistant"),
+        attempt: t("Low · request review","Faible · revue des requêtes"),
+        fields: t("Low · field review with tag owner","Faible · revue des champs avec le responsable des balises"),
+        manual: t("Low · manual test","Faible · test manuel"),
+        other: t("Low · review in the online report","Faible · examen dans le rapport en ligne"),
+      };
+      function references(id, keys) {
+        const hit = cookieLed(id) ? keys.filter(k => writes(k).length) : keys;
+        const first = hit[0];
+        const e = first && cookieLed(id) ? writes(first)[0] : null;
+        const fact = e ? " (" + [e.vendor + " · " + L.svc[e.action].toLowerCase(), Number.isFinite(e.ms) && e.ms >= 0 && t("at ","à ") + secs(e.ms), e.writer && writerName(str(e.writer, 40))].filter(Boolean).join(", ") + ")" : "";
+        const rest = hit.slice(1, 4).map(where2);
+        return hit.length ? where2(first) + fact + (rest.length ? "; " + rest.join("; ") : "") + (hit.length > 4 ? " +" + (hit.length - 4) : "") : "—";
+      }
+      function retest(id, keys) {
+        const names = short(cookieLed(id) ? servicesAt(keys) : [...groups.get(id).vendors]) || t("optional","optionnels");
+        const both = t(" Repeat on phone."," Refaire sur mobile.");
+        const R = {
+          early: t("Private window, no click: DevTools › Application › Cookies shows no ","Fenêtre privée, sans clic : DevTools › Application › Cookies sans cookie ") + names + t(" cookie.",".") + both,
+          refused: t("Private window, click Reject, reload: no new or refreshed ","Fenêtre privée, cliquer sur Refuser, recharger : aucun cookie ") + names + t(" cookie. Same after withdrawal."," nouveau ou rafraîchi. Idem après retrait.") + both,
+          partial: t("Private window, analytics only: only analytics cookies change.","Fenêtre privée, statistiques seules : seuls les cookies statistiques changent.") + both,
+          audience: t("Reject, reload: banner reads back necessary only, or each tool left on has a written exemption.","Refuser, recharger : le bandeau relit « strict nécessaire », ou chaque outil actif a une exemption écrite.") + both,
+          attempt: t("DevTools › Network before any click: list each request to ","DevTools › Network avant tout clic : lister chaque requête vers ") + names + t(" and its content."," et son contenu.") + both,
+          fields: t("Tag owner opens the flagged request locally and confirms each field value.","Le responsable des balises ouvre la requête signalée en local et confirme chaque valeur.") ,
+          manual: t("Test each listed choice by hand on desktop and phone.","Tester chaque choix listé à la main sur ordinateur et mobile."),
+        };
+        if (id.startsWith("google")) return t("Tag Assistant › Consent: denied default before the first Google tag, still denied after Reject.","Tag Assistant › Consentement : refus par défaut avant la première balise Google, maintenu après Refuser.") + both;
+        return R[id] || t("Rerun this check with the same profile on desktop and phone.","Relancer ce contrôle avec le même profil sur ordinateur et mobile.");
+      }
       const table = (labels, recordRows) => el("table",{class:"crp-ledger"},
         el("thead",null,el("tr",null,labels.map(l=>el("th",{scope:"col"},l)))),
         el("tbody",null,recordRows.map(row=>el("tr",null,row.map((v,i)=>i?el("td",null,v):el("th",{scope:"row"},v))))));
@@ -913,6 +1061,11 @@
             el("div",null,el("span",{class:"crp-owner"},ownerOf(id)),el("h3",null,title),
               el("p",{class:"crp-proof"},evidence(id,keys)),
               el("p",{class:"crp-fix"},instruction(id,keys)),
+              (() => { const sup = support(id,keys); return el("dl",{class:"crp-facts"},
+                el("div",{class:"crp-fact-effort"},el("dt",null,t("Effort","Effort")),el("dd",null,EFFORT[id]||EFFORT.other)),
+                el("div",{class:"crp-fact-conf"+(sup?" is-"+sup.level:"")},el("dt",null,t("Confidence","Confiance")),el("dd",null,sup?LEVEL[sup.level]+" · "+sup.text:t("Not tested","Non testé"))),
+                el("div",{class:"crp-fact-ref"},el("dt",null,t("Evidence","Preuves")),el("dd",null,references(id,keys)+(prefs.evidence&&keys.length?t(" · see evidence appendix"," · voir l’annexe des preuves"):""))),
+                el("div",{class:"crp-fact-retest"},el("dt",null,t("Retest","Retester")),el("dd",null,retest(id,keys)))); })(),
               L.doneWhen[id] && el("p",{class:"crp-done"},L.exec.done+L.doneWhen[id])));
         })) : el("p",{class:"crp-empty"},I.none),
         rows.length>0 && el("div",{class:"crp-measures"},
@@ -956,7 +1109,14 @@
           el("tbody", null, audit.checks.map((c) => el("tr", { class: "is-" + c.status }, el("th", { scope: "row" }, c.name), el("td", null, c.weight == null ? "—" : String(c.weight)), el("td", null, I.status[c.status]), el("td", null, c.reason || "—")))))],
         audit && audit.findings.length > 0 && [el("h2", null, I.findingsTitle), el("ul", { class: "crp-findings9" }, audit.findings.map((f) =>
           el("li", null, el("b", null, f.title), f.detail && " · " + f.detail, f.scenario && " · " + (ORDER.includes(f.scenario) ? label(f.scenario) : f.scenario))))],
-        audit && I.engineNote && el("p", { class: "crp-more" }, I.engineNote));
+        audit && I.engineNote && el("p", { class: "crp-more" }, I.engineNote),
+        // Six-point checks: the first failed or unknown check per dimension, one line each.
+        six && (() => {
+          const open = six.dimensions.map((d) => [d, d.checks.find((c) => c.status === "fail") || d.checks.find((c) => c.status === "unknown")]).filter(([, c]) => c);
+          return open.length > 0 && [el("h2", null, t("Six-point checks to clear", "Contrôles des six points à lever")), el("ul", { class: "crp-checks11" }, open.map(([d, c]) =>
+            el("li", { class: "is-" + c.status }, el("b", null, dimLabel(d)), " · ", el("span", { class: "crp-st" }, I.status[c.status]),
+              c.scenario && " · " + (ORDER.includes(c.scenario) ? label(c.scenario) : c.scenario), c.reason && " · " + (lang === "fr" ? frenchChecks.get(c.reason) || "Voir le détail du parcours." : c.reason).slice(0, 110))))];
+        })());
       page.append(appendix);
       return page;
     }

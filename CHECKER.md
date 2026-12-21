@@ -32,6 +32,21 @@ Choose a completed step in **Consent evidence**. Recorded events describe the is
 - **Command timing** compares observed data layer pushes with selected resource start times relative to page navigation. A tag can replace the queue or use a custom layer. The older replay samples commands at checkpoints. Its timestamps cannot prove when consent changed. Commands and requests made during a click can precede the saved setting. Verify their order before acting.
 - Service checks link to vendor setup documentation where available. Unmapped services get a manual review link. Scoring remains deterministic and independent of AI suggestions.
 
+## Investigating a decision
+
+Open **Technical assessment** and expand a row. Select a device and choice to see its replay. The screenshot shows the first visit. Later events come from the recording, so moving the timeline does not recreate later screenshots.
+
+The six rows cover saved choices (25%), storage changes (25%), Google signals (20%), return visits (15%), banner controls (10%) and visible purpose labels (5%). Each check gets an equal share of its row. The score divides the weight of verified checks by the weight of all decisive checks. Coverage shows how much weight was decisive. A total requires 70% coverage overall and in both saved choices and storage. A perfect result requires complete evidence. The separate deep audit scores and original device rubric below the assessment use different definitions. Compare like with like.
+
+- A library or font download shows a resource request. A field category records the presence of a parameter name. Neither establishes that a vendor identified a visitor. Request detail is capped at 80 entries per checkpoint.
+- Compare the saved choice with an update captured after that action. A denied Google ping alone carries no penalty. Missing commands, mixed queues and partial updates limit what can be concluded.
+- Storage changes show a writer only when the instrumentation can match the change. Review any claimed audience measurement exemption separately. A label alone cannot establish eligibility.
+- Use **Compare public pages** to include up to three same-origin entry pages from recognized public links on the submitted page. The API requires `journey: true` and `pages: true`. Fresh desktop visits compare first load with refusal, without completing a booking, checkout or form. Core journeys and deep repeats have priority. The comparison has a separate allowance of up to three HTML documents totaling 6 MB, capped at 3 MB each. Assets still share the original request and byte limits. The remaining budget may limit coverage. Page comparisons do not affect the technical score.
+
+**Local monitoring** is opt-in. The browser retains up to ten scans per scope and 100 overall. Use scores only to remove service and check details, or clear and disable history. This records completed scans when you visit the Inspector. It does not schedule background visits. New reports use a digest of the site and selected paths to separate comparisons without saving raw paths. Earlier snapshots lack this field. Start a fresh baseline after upgrading.
+
+The migration preview prepares an unsaved draft when a workspace is configured. Confirm the purposes and vendors before publishing. AI suggestions and second reviews cannot change a technical score.
+
 ## Deep audit
 
 Select **Deep audit** in the Inspector or send `journey: true` and `deep: true` in the approved check request. Deep mode includes the extended return visits. Allow up to four minutes for an interactive check. Set proxy timeouts accordingly.
@@ -140,7 +155,7 @@ Docs: [gcloud run deploy](https://docs.cloud.google.com/sdk/gcloud/reference/run
 
 Compare the same page, profile and device actions after changing your banner. A result of 8/8 saved choices can coexist with cookie changes. Fix the banner settings when choices differ, and check tag triggers when the saved setting is correct but cookies still change. If AI is enabled it can prioritize observed examples. Only measured events supply the printed claims.
 
-## Technical score and comparison
+## Original device score and comparison
 
 The technical score is a ConsentUI heuristic for an opt-in test profile. Google does not define or validate the weights. First load, rejection, withdrawal, analytics-only and acceptance carry 30, 25, 20, 15 and 10 points per device. One distinct configuration finding earns half the points rounded down. Two or more earn zero. Related observations of the same kind count once. The total averages both devices.
 

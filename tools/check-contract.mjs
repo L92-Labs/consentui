@@ -34,7 +34,9 @@ const event = (kind, basis, fields, required = Object.keys(fields)) => object(
 const ms = {type:"integer",minimum:0,maximum:3600000};
 const counts = {type:"object", additionalProperties:{type:"integer",minimum:0}};
 const schemas = {
+  PageState:object({requests:array(str),storage:array(str),writes:array(str),incompleteStores:array(str),recordedChoice:str,cmp:str,gcs:array(str)},["requests","storage","writes","gcs"]),
   DeepRun: object({
+    truncated:bool,
     scenario:str, observed:bool, reason:str, requests:array(str), storage:array(str),
     incompleteStores:array(str), finalBoundary:bool, writes:array(str), gcs:array(str), recordedChoice:str, elapsedMs:ms,
   },["scenario","observed","requests","storage","writes","gcs"]),
@@ -72,6 +74,7 @@ const schemas = {
       approved: { const: true },
       ai: bool,
       journey: bool,
+      pages: {...bool,description:"Compare up to three recognized linked public page types on desktop. Requires journey."},
       extended: bool,
       deep: { ...bool, description: "Requires journey. Includes follow-ups and bounded extra visits." },
       share: bool,
@@ -93,6 +96,9 @@ const schemas = {
         persisted:{type:["boolean","null"]},
       }),
       observations: object({
+        actionUpdate: states,
+        forensics:object({requests:array(object({vendor:str,ms,kind:str,identifiers:array(str),consentOrder:str})),truncated:bool,
+          banner:object({cmp:str,purposes:array(str),accept:bool,reject:bool,settings:bool,rejectSmaller:bool,clipped:bool,preselected:bool},["cmp"])},["requests","truncated"]),
         incompleteStores:array(str), lifecycle:array(ref("Lifecycle")),
         timing:object({finalBoundary:bool,elapsedMs:ms,actionStartMs:ms,actionEndMs:ms,requests:array(object({vendor:str,ms}))},["elapsedMs","requests"]),
         indicators: array(oneOf(["custom-queue","ads-data-redaction","url-passthrough","wait-for-update","duplicate-config","gtm","first-party-relay","enhanced-conversion-fields","advertising-fields"])),
@@ -117,9 +123,10 @@ const schemas = {
   ),
   CheckReport: object(
     {
-      origin: str,
+      origin: str, pageScope:str,
       share: {oneOf:[object({id:{...str,format:"uuid"},created:{type:"integer"},expires:{type:"integer"}}),{type:"null"}]},
-      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str),review:oneOf(["agreed","disputed","unavailable"]),reviewedScenarios:array(str),checks:array(object({scenario:str,evidence:str,alternative:str,tip:str}))},["provider","status","actions","tips"]),
+      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str),review:oneOf(["agreed","disputed","unavailable"]),reviewedScenarios:array(str),reason:str,reviewReason:str,rankingFallback:bool,rankingFallbackReason:str,reviewFallback:bool,reviewFallbackReason:str,challenges:array(object({scenario:str,evidence:str,alternative:str,tip:str})),checks:array(object({scenario:str,evidence:str,alternative:str,tip:str}))},["provider","status","actions","tips"]),
+      pageChecks:array(object({kind:oneOf(["contact","product","landing","booking","checkout"]),observed:bool,reason:str,initial:ref("PageState"),reject:ref("PageState")},["kind","observed"])),
       deep:object({runs:array(ref("DeepRun")),skipped:counts,requestSkips:counts},["runs","skipped"]),
       results: array(ref("Observation")),
       skipped: { type: "integer" },
@@ -218,8 +225,8 @@ export function checkSite(input: CheckInput, signal?: AbortSignal) {
   if (url.protocol !== "https:" || url.port || url.username || url.password)
     throw new Error("Expected a public HTTPS site");
   url.search = url.hash = "";
-  const { approved, region, runner, gpc, token, ai, share, extended, deep, journey = true } = input;
-  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, extended, deep, journey}, signal);
+  const { approved, region, runner, gpc, token, ai, share, extended, deep, pages, journey = true } = input;
+  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, extended, deep, pages, journey}, signal);
 }
 `;
 for (const [file, source] of [

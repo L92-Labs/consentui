@@ -7,9 +7,9 @@ export const reportPath = /^\/checker\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89
 
 async function saveReport(db, report) {
   // Save only server-generated evidence. Never accept a client-supplied report.
-  const { origin, results, suggestions, profile, network, skipped, ai, deep, device } = report;
+  const { origin, pageScope, results, suggestions, profile, network, skipped, ai, deep, pageChecks, device } = report;
   const created = Date.now(), expires = created + 86400000;
-  const payload = JSON.stringify({origin, results, suggestions, profile, network, skipped, ai, deep, device, created, expires});
+  const payload = JSON.stringify({origin, pageScope, results, suggestions, profile, network, skipped, ai, deep, pageChecks, device, created, expires});
   if (new TextEncoder().encode(payload).length > 512000) return null;
   const id = crypto.randomUUID();
   await db.prepare("DELETE FROM checker_reports WHERE expires<=?").bind(created).run();
@@ -104,6 +104,8 @@ export async function checker(req, env, adapter) {
     if (data.ai !== undefined && typeof data.ai !== "boolean") return fail("Invalid AI option.",400);
     if (data.runner !== undefined && !runners.includes(data.runner))
       return fail("Choose an available network runner.", 400);
+    if (data.pages !== undefined && (typeof data.pages !== "boolean" || (data.pages && data.journey !== true)))
+      return fail("Page comparison requires journey mode.",400);
     if (data.deep !== undefined && (typeof data.deep !== "boolean" || (data.deep && data.journey !== true)))
       return fail("Deep audit requires journey mode.", 400);
     if ((data.extended !== undefined && (typeof data.extended !== "boolean" || (data.extended && data.journey !== true))) ||
@@ -161,12 +163,12 @@ export async function checker(req, env, adapter) {
   try {
     const report = await Promise.race([
       data.runner ? adapter.runners[data.runner]({
-        url: url.href, journey: data.journey === true, ...(data.deep ? {deep:true,extended:true} : data.extended ? {extended:true} : {}), profile,
+        url: url.href, journey: data.journey === true, ...(data.pages ? {pages:true} : {}), ...(data.deep ? {deep:true,extended:true} : data.extended ? {extended:true} : {}), profile,
       }, controller.signal) : inspectSite(url, {
         ...adapter, controlSummary: controls,
         ...(data.deep ? {deepBudgetMs:165000, planRepeats:controls ? results => planRepeats(env, results) : undefined} : {}),
         planControls: controls ? (summary) => planControls(env, summary) : undefined,
-        journey: data.journey === true, ...(data.deep ? {deep:true,extended:true} : data.extended ? {extended:true} : {}),
+        journey: data.journey === true, ...(data.pages ? {pages:true} : {}), ...(data.deep ? {deep:true,extended:true} : data.extended ? {extended:true} : {}),
         profile,
         signal: controller.signal,
       }),
@@ -174,7 +176,7 @@ export async function checker(req, env, adapter) {
         timer = setTimeout(() => {
           controller.abort();
           reject(Error("timeout"));
-        }, data.deep ? 180000 : data.extended ? 118000 : data.journey === true ? 90000 : 60000);
+        }, data.deep ? 180000 : data.pages ? 140000 : data.extended ? 118000 : data.journey === true ? 90000 : 60000);
       }),
     ]);
     if (profile) report.profile = profile;

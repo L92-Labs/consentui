@@ -750,3 +750,31 @@ test("Regional source and gcd-only HAR do not establish an applicable Google sta
   await expect(page.locator("#hits")).toContainText("denied → granted");
   await expect(page.locator("#signals")).not.toContainText(/denied|granted/);
 });
+
+test("opt-in page evidence, score drilldown and visual timeline share the current report", async ({page})=>{
+ const result=structuredClone(SCAN);
+ const first={requests:["Hotjar","Meta Pixel"],storage:[],writes:[],gcs:[]};
+ result.results[3] = {...result.results[2], scenario:"withdraw", observations:{forensics:{requests:[],truncated:false},actionUpdate:{analytics_storage:"denied"}}};
+ result.pageChecks=[{kind:"contact",observed:true,initial:first,reject:{...first,writes:["Meta Pixel"]}}];
+ result.results[0].observations={forensics:{requests:[{vendor:"Hotjar",ms:123,kind:"library",identifiers:[],consentOrder:"unknown"}],truncated:false}};
+ const calls=await mockApi(page,{config:{siteKey:null},result});
+ await open(page);
+ await page.fill("#scan-url",SCAN.origin);
+ await page.check("#scan-approved");
+ await page.check("#scan-pages");
+ await page.click("#scan-start");
+ await expect(page.locator("#technical-assessment .i11-dimension")).toHaveCount(6);
+ expect(calls.at(-1).body.pages).toBe(true);
+ await expect(page.locator("#scan-recs")).not.toContainText("After withdrawal, the latest observed Consent Mode update shows");
+ await expect(page.locator(".i11-table").first()).toContainText("Meta Pixel");
+ await page.locator(".i11-dimension").nth(2).locator("summary").click();
+ await page.locator(".i11-dimension").nth(2).getByRole("button",{name:"Desktop · First visit"}).click();
+ await expect(page.locator("#visual-timeline select").first()).toBeVisible();
+ await page.locator(".i11-traces > summary").click();
+ await page.locator(".i11-traces details summary").first().click();
+ await expect(page.locator(".i11-traces table").first()).toContainText("123 ms");
+ for(const width of [1440,820,390,320]){
+  await page.setViewportSize({width,height:860});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+ }
+});

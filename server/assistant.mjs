@@ -170,6 +170,7 @@ export async function infer(client, meter, model, prompt, maxTokens, timeout) {
   } finally {
     await meter.settle(result ?? { cost: null, estimated: false });
   }
+  if (result.truncated) throw Error("AI output truncated");
   if (typeof result.answer !== "string" || result.answer.length > 12000)
     throw Error("AI output");
   return {

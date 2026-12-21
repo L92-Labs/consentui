@@ -20,7 +20,13 @@
   <script src="checker-audit.js" defer></script>
   <link rel="stylesheet" href="checker-deep.css" />
   <script src="checker-metrics.js" defer></script>
+  <script src="checker-score11.js" defer></script>
   <script src="checker-deep.js" defer></script>
+  <link rel="stylesheet" href="checker-inspect.css" />
+  <link rel="stylesheet" href="checker-visual.css" />
+  <script src="checker-visual.js" defer></script>
+  <script src="checker-migrate.js" defer></script>
+  <script src="checker-inspect.js" defer></script>
   <script src="checker-markets.js" defer></script>
   <script src="checker-vendors.js" defer></script>
   <script src="theme.js"></script>
@@ -114,6 +120,8 @@
             >
             <label class="cs-line"><input type="checkbox" id="scan-extended" aria-describedby="extended-help" />Test return visits and another page</label>
             <p id="extended-help" class="cs-ai-help">Adds scrolling, reloading, return visits and a same-site page when available. Allow extra time. No bookings or form submissions.</p>
+            <label class="cs-line"><input type="checkbox" id="scan-pages" aria-describedby="pages-help" />Compare public pages</label>
+            <p id="pages-help" class="cs-ai-help">Include up to three linked pages on the same site. Test the first visit and refusal on desktop. Only select this if your approval covers those pages. No forms are submitted.</p>
             <label class="cs-line"><input type="checkbox" id="scan-deep" aria-describedby="deep-help" />Deep audit</label>
             <p id="deep-help" class="cs-ai-help">Includes return visits. Waits for delayed activity, tries additional choices and repeats selected checks. Allow up to four minutes. Unsupported choices stay outside the score.</p>
             <div class="cs-ai" id="scan-ai-box">

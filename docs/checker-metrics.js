@@ -63,14 +63,25 @@
         : "Choice matched on this visit.",
     );
   }
-  function storage(r, step, repeats, purposes) {
+  const stores = ["cookie", "localStorage", "sessionStorage", "indexedDB"];
+  function completeCheckpoint(row, step) {
+    const obs = row.observations;
+    const snapshot = list(row.replay?.events).find((event) =>
+      event?.kind === "storage" && event.checkpoint === row.scenario);
+    return stores.every((key) => Array.isArray(snapshot?.stores?.[key])) &&
+      Number.isFinite(obs?.timing?.elapsedMs) && obs.timing.elapsedMs > 0 &&
+      (step !== "withdraw" || obs.timing.finalBoundary === true) &&
+      (Array.isArray(obs.lifecycle) || stores.every((key) => !snapshot.stores[key].length));
+  }
+  function storage(r, step, repeats, purposes, strict) {
     const obs = r?.observations;
     if (
       !r?.observed ||
       !Array.isArray(obs?.storage) ||
       list(obs.incompleteStores).length ||
       r.evidence?.truncated ||
-      r.replay?.truncated
+      r.replay?.truncated ||
+      (strict && !completeCheckpoint(r, step))
     )
       return result(
         "insufficient",
@@ -92,13 +103,14 @@
       if (
         !["analytics", "marketing", "replay"].includes(purpose) ||
         e.action === "renewed" ||
-        (purpose === "analytics" && r.recordedChoice === "audience-only")
+        (purpose === "analytics" &&
+          (strict || r.recordedChoice === "audience-only"))
       ) {
         ambiguous.add(e.vendor);
       } else candidates.add(e.vendor);
     }
     const observed = repeats.filter(
-      (x) => x.observed && !list(x.incompleteStores).length,
+      (x) => x.observed && !x.truncated && !list(x.incompleteStores).length,
     );
     const boundary =
       step !== "withdraw" ||
@@ -162,8 +174,10 @@
       "No new or extended recognized optional storage outside this choice was observed.",
     );
   }
-  window.auditMetrics10 = (data) => {
-    const by = new Map(list(data?.results).map((r) => [r.scenario, r]));
+  window.auditMetrics10 = (data, { strictStorage = false } = {}) => {
+    const rows = list(data?.results);
+    const strict = strictStorage || rows.some((row) => row.observations?.forensics);
+    const by = new Map(rows.map((r) => [r.scenario, r]));
     const purposes = new Map(
       list(data?.suggestions?.vendors).map((v) => [v.name, v.purpose]),
     );
@@ -187,7 +201,7 @@
         tracking.push({
           scenario,
           category: "tracking",
-          ...storage(by.get(scenario), step, repeats, purposes),
+          ...storage(by.get(scenario), step, repeats, purposes, strict),
         });
       }
     }
@@ -196,7 +210,7 @@
     // A standard visit cannot clear a pending storage match through arithmetic.
     if (
       storageRating.score === 100 &&
-      tracking.some((r) => r.status === "conditional")
+      tracking.some((r) => r.status === "conditional" || (strict && r.status === "insufficient"))
     )
       storageRating.score = null;
     return {

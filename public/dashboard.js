@@ -1945,9 +1945,9 @@ function reviewScan(origin, suggestions) {
   });
 }
 
-// Hosted checker handoff: #scan=<encoded {origin, vendors:[names]}>. The
-// fragment is cleared at once; only an exact HTTPS origin and exact catalog
-// names survive. It waits (in memory only) for login or session restore.
+// Hosted checker handoff: origin and catalog vendor names, plus optional
+// purpose suggestions for an explicit migration. Clear the fragment before
+// waiting in memory for login or session restore.
 function readHandoff() {
   if (!location.hash.startsWith("#scan=")) return null;
   const raw = location.hash.slice(6);
@@ -1970,7 +1970,10 @@ function readHandoff() {
         typeof name === "string" && vendors.find((v) => v.name === name);
       if (hit && !names.includes(hit.name)) names.push(hit.name);
     }
-    return { origin: url.origin, hostname: url.hostname, names };
+    const migrationPurposes = data.migration === true
+      ? purposes.filter((p) => Array.isArray(data.purposes) && data.purposes.includes(p))
+      : null;
+    return { origin: url.origin, hostname: url.hostname, names, migrationPurposes };
   } catch {
     return null;
   }
@@ -2025,13 +2028,18 @@ async function applyHandoff(generation) {
     if (generation !== workspaceGeneration) return;
     field("origin").value = pending.origin;
     field("name").value = pending.hostname.slice(0, 80);
+    if (pending.migrationPurposes)
+      for (const purpose of purposes)
+        field(purpose).checked = pending.migrationPurposes.includes(purpose);
     reviewScan(pending.origin, {
       vendors: pending.names.map((name) => ({ name })),
       cookies: [],
     });
     mountScanDraft(pending);
     setDirty(true);
-    status("Check the suggestions before applying them. Nothing is published.");
+    status(pending.migrationPurposes
+      ? "Unsaved migration draft. Review the optional purposes and vendor suggestions before saving."
+      : "Check the suggestions before applying them. Nothing is published.");
   } catch (error) {
     status(error.message);
   }

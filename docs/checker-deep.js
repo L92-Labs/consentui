@@ -1,12 +1,18 @@
 /* Deep audit report: window.renderDeep10(root, data[, {sample}]).
    Evidence-first section with the shared scores (window.auditMetrics10),
    repeatability, missing evidence and a before/after snapshot comparison.
-   DOM-only rendering (no innerHTML), CSP-safe, no network. Nothing is stored
-   unless the user clicks "Remember in this browser". */
+   DOM-only rendering (no innerHTML), CSP-safe. Nothing is stored
+   until the user opts in to a snapshot or local history. */
 (function () {
   "use strict";
 
   var STORE_KEY = "consentui.deep10.snapshots.v1";
+  var HISTORY_KEY = "consentui.audit11.history.v1";
+  var HISTORY_LIMIT = 10;
+  var HISTORY_TOTAL = 100;
+  var historyScans = new WeakMap();
+  var historyCatalog;
+  var historyScriptUrl = document.currentScript?.src || document.baseURI;
   var SNAP_SCHEMA = "consentui.deep-snapshot";
   var CMP_SCHEMA = "consentui.deep-comparison";
   var VERSION = 2;
@@ -80,6 +86,7 @@
     var results = Array.isArray(data.results) ? data.results : [];
     return {
       origin: safeOrigin(data.origin),
+      ...(/^[0-9a-f]{64}$/.test(data.pageScope) ? {pages: data.pageScope} : {}),
       profile: profileOf(data.profile),
       mode: data.deep && typeof data.deep === "object" ? "deep" : results.some(function (r) { return r && r.followUp; }) ? "extended" : "standard",
       device: DEVICES[data.device] && data.device !== "all" ? data.device : "all",
@@ -92,6 +99,7 @@
     s = s && typeof s === "object" ? s : {};
     return {
       origin: safeOrigin(s.origin),
+      ...(/^[0-9a-f]{64}$/.test(s.pages) ? {pages: s.pages} : {}),
       profile: profileOf(s.profile),
       mode: MODES[s.mode] ? s.mode : "unknown",
       device: DEVICES[s.device] ? s.device : "unknown",
@@ -102,7 +110,7 @@
   }
   function scopeKey(s) {
     var p = s.profile;
-    return [s.origin, p.id, p.locale, p.timezoneId, p.gpc ? "gpc" : "nogpc", s.mode, s.device, s.runner, s.colo, s.metrics].join("|");
+    return [s.origin, s.pages, p.id, p.locale, p.timezoneId, p.gpc ? "gpc" : "nogpc", s.mode, s.device, s.runner, s.colo, s.metrics].join("|");
   }
   function scopeLabel(s) {
     var p = s.profile, parts = [s.origin.replace(/^https?:\/\//, ""), p.label];
@@ -115,6 +123,7 @@
   function scopeDiff(a, b) {
     var out = [];
     if (a.origin !== b.origin) out.push("site");
+    if (a.pages !== b.pages) out.push("page selection");
     var pa = a.profile, pb = b.profile;
     if (pa.id !== pb.id || pa.locale !== pb.locale || pa.timezoneId !== pb.timezoneId || pa.gpc !== pb.gpc) out.push("browser profile");
     if (a.mode !== b.mode) out.push("scan mode");
@@ -158,8 +167,8 @@
     var ms = Number(r.elapsedMs ?? r.observations?.timing?.elapsedMs);
     return {
       scenario: scenario,
-      observed: r.observed === true,
-      reason: code(r.reason),
+      observed: r.observed === true && !r.truncated,
+      reason: r.truncated ? "truncated" : code(r.reason),
       requests: names(r.requests),
       storage: names(r.storage),
       writes: names(r.writes || (r.observations?.lifecycle || []).filter(function (e) { return ["created", "expiry-extended"].includes(e.action); }).map(function (e) { return e.vendor; })),
@@ -589,6 +598,269 @@
     return sec;
   }
 
+  // History stores fingerprints of scope and check identity, never report text.
+  async function historyFingerprint(value) {
+    var bytes = new TextEncoder().encode(JSON.stringify(value));
+    var digest = await window.crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), function (byte) {
+      return byte.toString(16).padStart(2, "0");
+    }).join("");
+  }
+
+  function historyStatus(status) {
+    if (status === "verified" || status === "pass") return "verified";
+    if (status === "issue" || status === "fail") return "issue";
+    if (status === "conditional" || status === "insufficient") return status;
+    return "unknown";
+  }
+
+  function historyServices(serviceNames) {
+    // Only published service labels may be retained. Scan-supplied strings
+    // can contain arbitrary hostnames or identifiers.
+    if (!historyCatalog) {
+      historyCatalog = window.fetch(new URL("detectors.json", historyScriptUrl), { credentials: "omit", cache: "force-cache", mode: "same-origin" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (catalog) { return catalog?.entries?.map(function (entry) { return entry.name; }) || null; })
+        .catch(function () { return null; });
+    }
+    return historyCatalog.then(function (catalog) {
+      return catalog && Array.from(new Set(catalog.filter(function (name) { return serviceNames.has(name); }))).sort();
+    });
+  }
+
+  async function historySample(data, scope, source, useScore11) {
+    var profile = scope.profile;
+    var pageChecks = Array.isArray(data.pageChecks) ? data.pageChecks : [];
+    var pageKinds = Array.from(new Set(pageChecks.filter(Boolean).map(function (row) { return row.kind; }))).sort();
+    var runs = Array.isArray(data.results) ? data.results : [];
+    var repeats = Array.isArray(data.deep?.runs) ? data.deep.runs : [];
+    var footprint = [], serviceNames = new Set();
+    function observe(row, kind, id) {
+      if (!row) return;
+      var observed = row.observed === true;
+      var incomplete = (row.incompleteStores || row.observations?.incompleteStores || []).length > 0;
+      var truncated = row.truncated === true || row.evidence?.truncated === true || row.observations?.forensics?.truncated === true;
+      footprint.push(JSON.stringify([kind, id, observed, incomplete, truncated]));
+      if (!observed) return;
+      [row.requests, row.storage].forEach(function (list) {
+        if (Array.isArray(list)) list.forEach(function (name) {
+          if (typeof name === "string" && name.trim()) serviceNames.add(name.trim());
+        });
+      });
+    }
+    runs.forEach(function (row) {
+      observe(row, "run", row?.scenario);
+      if (row?.followUp) observe(row.followUp, "follow-up", [row.scenario, row.followUp.kind]);
+    });
+    repeats.forEach(function (row) { observe(row, "repeat", row?.scenario); });
+    pageChecks.filter(Boolean).forEach(function (row) {
+      footprint.push(JSON.stringify(["page", row.kind, row.observed === true]));
+    });
+
+    var checks = {}, labels = new Map(), dimensions = [];
+    var results = useScore11 ? source.dimensions : [
+      { id: "consent", label: "Consent", coverage: source.consent.coverage, checks: source.findings.filter(function (f) { return f.category === "consent"; }) },
+      { id: "tracking", label: "Tracking", coverage: source.tracking.coverage, checks: source.findings.filter(function (f) { return f.category === "tracking"; }) }
+    ];
+    await Promise.all(results.map(async function (dimension) {
+      dimensions.push(JSON.stringify([dimension.id, dimension.weight, dimension.coverage]));
+      await Promise.all(dimension.checks.map(async function (check) {
+        var id = await historyFingerprint([dimension.id, check.scenario]);
+        var state = historyStatus(check.status);
+        checks[id] = Object.hasOwn(checks, id) && checks[id] !== state ? "unknown" : state;
+        labels.set(id, dimension.label + " · " + scenarioName(check.scenario));
+      }));
+    }));
+    var services = await historyServices(serviceNames);
+    var checkStates = Object.entries(checks).sort();
+    var availability = checkStates.map(function (pair) {
+      return [pair[0], pair[1] === "verified" || pair[1] === "issue"];
+    });
+    var scopeId = await historyFingerprint(["scope", scope.origin, scope.pages, profile.id, profile.locale,
+      profile.timezoneId, profile.gpc, scope.mode, scope.device, scope.runner, scope.colo,
+      useScore11 ? "audit11" : METRICS, Array.isArray(data.pageChecks), pageKinds]);
+    var observations = await historyFingerprint([footprint.sort(), Number.isFinite(data.skipped) ? data.skipped : 0,
+      data.deep?.skipped ? Object.values(data.deep.skipped).filter(Number.isFinite).reduce(function (sum, count) { return sum + count; }, 0) : 0]);
+    var compatible = await historyFingerprint([observations, source.coverage, dimensions.sort(), availability]);
+    var totals = useScore11 ? [score(source.score)] : [score(source.consent.score), score(source.tracking.score)];
+    var fingerprint = await historyFingerprint([scopeId, compatible, totals, services, checkStates]);
+    var created = data.created ?? data.share?.created;
+    var scanTime = Number.isSafeInteger(created) && created > 0 && created <= Date.now() ? created : null;
+    var scanId = scanTime === null ? null : await historyFingerprint(["scan", scopeId, scanTime]);
+    return { labels: labels, scanId: scanId, scanTime: scanTime,
+      record: { scope: scopeId, observations: observations, compatible: compatible,
+        fingerprint: fingerprint, scores: totals, evidence: { services: services, checks: checks } } };
+  }
+
+  function readHistory() {
+    var raw = window.localStorage.getItem(HISTORY_KEY);
+    if (raw === null) return null;
+    try {
+      var state = JSON.parse(raw);
+      return state?.enabled === true && Array.isArray(state.records) ? state : null;
+    } catch (e) { return null; }
+  }
+
+  function saveHistory(state) {
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(state));
+  }
+
+  function updateHistory(update) {
+    // Serialize read-modify-write across tabs where the browser supports it.
+    return window.navigator.locks ? window.navigator.locks.request(HISTORY_KEY, update) : update();
+  }
+
+  function historyComparison(previous, current, labels) {
+    var before = previous.evidence, after = current.evidence;
+    if (!before || !after) return el("p", "dp-note", "Service and check changes require details from both scans.");
+    var comparableObservations = previous.observations === current.observations;
+    var added = [], removed = [], regressed = [], resolved = [];
+    var servicesAvailable = !!before.services && !!after.services;
+    if (comparableObservations && servicesAvailable) {
+      var earlier = new Set(before.services), later = new Set(after.services);
+      added = after.services.filter(function (name) { return !earlier.has(name); });
+      removed = before.services.filter(function (name) { return !later.has(name); });
+    }
+    Object.entries(after.checks).forEach(function (pair) {
+      var was = before.checks[pair[0]], is = pair[1];
+      if (was === "verified" && is === "issue") regressed.push(labels.get(pair[0]));
+      if (was === "issue" && is === "verified") resolved.push(labels.get(pair[0]));
+    });
+    var grid = el("div", "dp-cmp-cols");
+    [["New services", added], ["Removed services", removed], ["Regressions", regressed.sort()],
+      ["Resolved checks", resolved.sort()]].forEach(function (group, i) {
+      var list = el("ul");
+      group[1].forEach(function (item) { add(list, el("li", null, item)); });
+      var empty = "None observed.";
+      if (i < 2 && !servicesAvailable) empty = "Service catalog unavailable.";
+      else if (i < 2 && !comparableObservations) empty = "Scan observations differ.";
+      add(grid, add(el("div", "dp-cmp-col"), el("h5", "dp-h6", group[0]),
+        group[1].length ? list : el("p", "dp-note", empty)));
+    });
+    return grid;
+  }
+
+  function renderHistory(data, cur, metrics) {
+    var section = add(el("div", "dp-block dp-history"), el("h4", "dp-h", "Local monitoring"));
+    var control = button("Enable local history", "dp-primary");
+    var clear = button("Clear and disable history");
+    var toggle = el("input");
+    toggle.type = "checkbox";
+    var retain = add(el("label", "dp-history-option"), toggle, document.createTextNode("Retain service and check details"));
+    var status = el("p", "dp-note");
+    status.setAttribute("role", "status");
+    var output = el("div", "dp-history-output");
+    add(section, add(el("div", "dp-actions"), control, clear), retain, status, output);
+    var pending, generation = 0;
+
+    function refresh(state) {
+      control.hidden = !!state;
+      clear.hidden = !state;
+      toggle.checked = state ? state.details : true;
+      status.textContent = state
+        ? "History is on in this browser. Up to " + HISTORY_LIMIT + " scans per scope are kept."
+        : "Enable to save this scan and subsequent scans in this browser.";
+    }
+
+    async function capture() {
+      var request = ++generation;
+      try {
+        var state = readHistory();
+        refresh(state);
+        output.replaceChildren();
+        if (!state) return;
+        var started = state.started;
+        if (!pending) {
+          var score11 = typeof window.auditScore11 === "function" ? window.auditScore11(data) : null;
+          pending = historySample(data, cur.scope, score11 || metrics, !!score11);
+        }
+        var sample = await pending;
+        if (!section.isConnected || request !== generation) return;
+        var entry = await updateHistory(function () {
+          if (!section.isConnected || request !== generation) return null;
+          var latest = readHistory();
+          if (latest?.started !== started) return null;
+          var id = sample.scanId || historyScans.get(data);
+          if (!id) {
+            id = window.crypto.randomUUID();
+            historyScans.set(data, id);
+          }
+          var record = latest.records.find(function (item) { return item.id === id; });
+          if (!record) {
+            record = { ...sample.record, id: id, savedAt: sample.scanTime === null ? cur.savedAt : new Date(sample.scanTime).toISOString() };
+            if (!latest.details) delete record.evidence;
+            var ordered = latest.records.concat(record).sort(function (a, b) { return a.savedAt.localeCompare(b.savedAt); });
+            var matching = ordered.filter(function (item) { return item.scope === record.scope; });
+            var drop = new Set(matching.slice(0, Math.max(0, matching.length - HISTORY_LIMIT)));
+            latest.records = ordered.filter(function (item) { return !drop.has(item); }).slice(-HISTORY_TOTAL);
+            saveHistory(latest);
+          }
+          return { record: record, records: latest.records.filter(function (item) { return item.scope === record.scope; }) };
+        });
+        if (!entry || request !== generation) return;
+        var record = entry.record, records = entry.records;
+        var index = records.indexOf(record);
+        var heads = record.scores.length === 1 ? ["Scan time", "Overall", "Change"] : ["Scan time", "Consent", "Change", "Tracking", "Change"];
+        var rows = records.slice().reverse().map(function (item, offset) {
+          var previous = records[records.length - offset - 2];
+          var row = [new Date(item.savedAt).toLocaleString()];
+          item.scores.forEach(function (value, i) {
+            row.push(value === null ? "Not scored" : value + "/100");
+            var prior = previous?.scores[i];
+            row.push(!previous ? "First scan" : previous.compatible !== item.compatible ? "Unavailable · evidence differs"
+              : prior == null || value === null ? "Unavailable · missing score" : fmtDelta(value - prior));
+          });
+          return row;
+        });
+        add(output, table("Saved scans for this scope", heads, rows, "dp-history-table"));
+        if (index > 0) add(output, el("h5", "dp-h6", "Changes from the previous scan"),
+          historyComparison(records[index - 1], record, sample.labels));
+      } catch (e) {
+        status.textContent = "Local history is unavailable in this browser.";
+      }
+    }
+
+    control.addEventListener("click", async function () {
+      try {
+        var details = toggle.checked;
+        await updateHistory(function () {
+          if (!readHistory()) saveHistory({ enabled: true, started: window.crypto.randomUUID(), details: details, records: [] });
+        });
+        capture();
+      } catch (e) { status.textContent = "Local history could not be enabled."; }
+    });
+    toggle.addEventListener("change", async function () {
+      if (!control.hidden) return;
+      try {
+        var details = toggle.checked;
+        await updateHistory(function () {
+          var state = readHistory();
+          if (!state) return;
+          state.details = details;
+          if (!details) state.records.forEach(function (record) { delete record.evidence; });
+          saveHistory(state);
+        });
+        capture();
+      } catch (e) {
+        toggle.checked = !details;
+        status.textContent = "Detail retention could not be updated.";
+      }
+    });
+    clear.addEventListener("click", async function () {
+      try {
+        ++generation;
+        await updateHistory(function () { window.localStorage.removeItem(HISTORY_KEY); });
+        pending = null;
+        capture();
+        control.focus();
+        status.textContent = "Local history cleared and disabled.";
+      } catch (e) { status.textContent = "Local history could not be cleared."; }
+    });
+    // Defer the first capture until the report is attached.
+    queueMicrotask(function () { if (section.isConnected) capture(); });
+    return section;
+  }
+
   function renderDeep10(root, data, opts) {
     if (!root || typeof root.appendChild !== "function") return null;
     data = data && typeof data === "object" ? data : {};
@@ -609,7 +881,8 @@
     add(sec, add(el("header", "dp-head"), title, el("p", "dp-sub", sub)),
       renderScores(metrics), renderTally(metrics),
       add(el("div", "dp-stack"), renderChecks(metrics), runs && runs.node, renderMissing(metrics, info)),
-      renderSnapshots(cur, sample));
+      renderSnapshots(cur, sample),
+      !sample && cur.scope.origin !== "unknown" && renderHistory(data, cur, metrics));
     root.appendChild(sec);
     return sec;
   }

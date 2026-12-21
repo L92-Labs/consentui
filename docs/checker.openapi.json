@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.10"
+    "version": "2.0.0-alpha.11"
   },
   "paths": {
     "/api/check/reports/{id}": {
@@ -110,9 +110,59 @@
   },
   "components": {
     "schemas": {
+      "PageState": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storage": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incompleteStores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recordedChoice": {
+            "type": "string"
+          },
+          "cmp": {
+            "type": "string"
+          },
+          "gcs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "requests",
+          "storage",
+          "writes",
+          "gcs"
+        ]
+      },
       "DeepRun": {
         "type": "object",
         "properties": {
+          "truncated": {
+            "type": "boolean"
+          },
           "scenario": {
             "type": "string"
           },
@@ -644,6 +694,10 @@
           "journey": {
             "type": "boolean"
           },
+          "pages": {
+            "type": "boolean",
+            "description": "Compare up to three recognized linked public page types on desktop. Requires journey."
+          },
           "extended": {
             "type": "boolean"
           },
@@ -780,6 +834,122 @@
           "observations": {
             "type": "object",
             "properties": {
+              "actionUpdate": {
+                "type": "object",
+                "properties": {
+                  "ad_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "analytics_storage": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_user_data": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  },
+                  "ad_personalization": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "denied"
+                    ]
+                  }
+                },
+                "required": []
+              },
+              "forensics": {
+                "type": "object",
+                "properties": {
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "vendor": {
+                          "type": "string"
+                        },
+                        "ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3600000
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "identifiers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "consentOrder": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "vendor",
+                        "ms",
+                        "kind",
+                        "identifiers",
+                        "consentOrder"
+                      ]
+                    }
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  },
+                  "banner": {
+                    "type": "object",
+                    "properties": {
+                      "cmp": {
+                        "type": "string"
+                      },
+                      "purposes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "accept": {
+                        "type": "boolean"
+                      },
+                      "reject": {
+                        "type": "boolean"
+                      },
+                      "settings": {
+                        "type": "boolean"
+                      },
+                      "rejectSmaller": {
+                        "type": "boolean"
+                      },
+                      "clipped": {
+                        "type": "boolean"
+                      },
+                      "preselected": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "cmp"
+                    ]
+                  }
+                },
+                "required": [
+                  "requests",
+                  "truncated"
+                ]
+              },
               "incompleteStores": {
                 "type": "array",
                 "items": {
@@ -1122,6 +1292,9 @@
           "origin": {
             "type": "string"
           },
+          "pageScope": {
+            "type": "string"
+          },
           "share": {
             "oneOf": [
               {
@@ -1189,6 +1362,50 @@
                   "type": "string"
                 }
               },
+              "reason": {
+                "type": "string"
+              },
+              "reviewReason": {
+                "type": "string"
+              },
+              "rankingFallback": {
+                "type": "boolean"
+              },
+              "rankingFallbackReason": {
+                "type": "string"
+              },
+              "reviewFallback": {
+                "type": "boolean"
+              },
+              "reviewFallbackReason": {
+                "type": "string"
+              },
+              "challenges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "string"
+                    },
+                    "alternative": {
+                      "type": "string"
+                    },
+                    "tip": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "scenario",
+                    "evidence",
+                    "alternative",
+                    "tip"
+                  ]
+                }
+              },
               "checks": {
                 "type": "array",
                 "items": {
@@ -1222,6 +1439,40 @@
               "actions",
               "tips"
             ]
+          },
+          "pageChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "contact",
+                    "product",
+                    "landing",
+                    "booking",
+                    "checkout"
+                  ]
+                },
+                "observed": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "initial": {
+                  "$ref": "#/components/schemas/PageState"
+                },
+                "reject": {
+                  "$ref": "#/components/schemas/PageState"
+                }
+              },
+              "required": [
+                "kind",
+                "observed"
+              ]
+            }
           },
           "deep": {
             "type": "object",
@@ -1407,6 +1658,9 @@
           "origin": {
             "type": "string"
           },
+          "pageScope": {
+            "type": "string"
+          },
           "ai": {
             "type": "object",
             "properties": {
@@ -1447,6 +1701,50 @@
                   "type": "string"
                 }
               },
+              "reason": {
+                "type": "string"
+              },
+              "reviewReason": {
+                "type": "string"
+              },
+              "rankingFallback": {
+                "type": "boolean"
+              },
+              "rankingFallbackReason": {
+                "type": "string"
+              },
+              "reviewFallback": {
+                "type": "boolean"
+              },
+              "reviewFallbackReason": {
+                "type": "string"
+              },
+              "challenges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "string"
+                    },
+                    "alternative": {
+                      "type": "string"
+                    },
+                    "tip": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "scenario",
+                    "evidence",
+                    "alternative",
+                    "tip"
+                  ]
+                }
+              },
               "checks": {
                 "type": "array",
                 "items": {
@@ -1480,6 +1778,40 @@
               "actions",
               "tips"
             ]
+          },
+          "pageChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "contact",
+                    "product",
+                    "landing",
+                    "booking",
+                    "checkout"
+                  ]
+                },
+                "observed": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "initial": {
+                  "$ref": "#/components/schemas/PageState"
+                },
+                "reject": {
+                  "$ref": "#/components/schemas/PageState"
+                }
+              },
+              "required": [
+                "kind",
+                "observed"
+              ]
+            }
           },
           "deep": {
             "type": "object",

@@ -1,3 +1,4 @@
+import { identifierKind, requestKind } from "./check-forensics.mjs";
 import { fromKey, requestVendor, scanVendors } from "../public/signals.js";
 
 // _pk_ names are shared across products. Only a network match can
@@ -11,7 +12,7 @@ const limit = 200;
 const google = ["Google Analytics", "Google Ads"];
 
 // Project keys immediately. Never search inside string values, including URLs.
-export function fieldKinds(params, body, indicators) {
+export function fieldKinds(params, body, indicators, identifiers) {
   const kinds = new Set();
   function key(name) {
     if (indicators) {
@@ -21,6 +22,10 @@ export function fieldKinds(params, body, indicators) {
         indicators.add("advertising-fields");
     }
     name = name.replace(/^(?:ep|up)\./i, "");
+    if (identifiers) {
+      const kind = identifierKind(name);
+      if (kind) identifiers.add(kind);
+    }
     if (/^user[_-]?id$/i.test(name)) kinds.add("user_id");
     if (/^uid$/i.test(name)) kinds.add("uid");
     if (/^e[-_]?mail$/i.test(name)) kinds.add("email");
@@ -121,6 +126,13 @@ export function installObserver() {
   const reads = new Set(), writes = new Map(), configs = new Set(), events = [];
   const incompleteStores = new Set();
   let duplicateConfig = false;
+  const consentClock = [];
+  // This marker lives only in this document and is consumed by one checkpoint.
+  // Keep an explicit subset of keys, never a reference to the queue payload.
+  let actionUpdate;
+  Object.defineProperty(window, "__consentAction", {
+    value() { actionUpdate = {}; },
+  });
   // Method syntax keeps the Worker bundler's function-name helper outside
   // this serialized browser callback. There is no module scope on the page.
   const helpers = {
@@ -244,8 +256,17 @@ export function installObserver() {
             if (commands.length >= 200) break;
             try {
               helpers.config(item);
-              if (item?.[0] === "consent" && ["default", "update"].includes(item[1]))
-                commands.push({ kind: item[1], ms });
+              if (item?.[0] === "consent" && ["default", "update"].includes(item[1])) {
+                const command = { kind: item[1], ms };
+                commands.push(command);
+                if (consentClock.length < 200) consentClock.push(command);
+                if (actionUpdate && command.kind === "update" && item[2]) {
+                  for (const key of ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"]) {
+                    const state = Object.getOwnPropertyDescriptor(item[2], key)?.value;
+                    if (state === "denied" || state === "granted") actionUpdate[key] = state;
+                  }
+                }
+              }
             } catch { /* the observer must not interrupt a push */ }
           }
           return length;
@@ -256,24 +277,28 @@ export function installObserver() {
 
   Object.defineProperty(window, "__consentObservation", {
     value() {
-      const resources = [];
+      const resources = [], starts = [];
       for (const entry of performance.getEntriesByType("resource")) {
         if (entry.startTime < start || resources.length >= 200) continue;
         try {
           // No query, path, fragment or credentials cross this boundary.
           const url = new URL(entry.name);
-          if (url.protocol !== "https:" || ["script", "link"].includes(entry.initiatorType)) continue;
+          if (url.protocol !== "https:" || url.port || entry.initiatorType === "link") continue;
+          if (starts.length < 200)
+            starts.push({ host: url.hostname, script: entry.initiatorType === "script", ms: entry.startTime });
+          if (entry.initiatorType === "script") continue;
           const host = url.hostname;
           if (/(^|\.)(google-analytics\.com|analytics\.google\.com|doubleclick\.net|googleadservices\.com|googlesyndication\.com|googletraveladservices\.com)$/.test(host))
             resources.push({ host, ms: entry.startTime });
         } catch { /* non-URL resource */ }
       }
       start = performance.now();
-      const sample = { commands, resources, jar, reads: [...reads], writes: [...writes.values()],
+      const sample = { commands, actionUpdate, consentClock: consentClock.slice(), resources, starts, jar, reads: [...reads], writes: [...writes.values()],
         events: events.splice(0), incompleteStores: [...incompleteStores], duplicateConfig };
       incompleteStores.clear();
       duplicateConfig = false;
       commands = [];
+      actionUpdate = undefined;
       reads.clear();
       writes.clear();
       jar = false;
@@ -320,6 +345,56 @@ const validMs = ms => Number.isFinite(ms) && ms >= 0 && ms <= 3600000;
 const webStores = { localStorage: "local", sessionStorage: "session", indexedDB: "idb" };
 const stores = ["cookie", ...Object.keys(webStores)];
 
+// Route interception uses a different clock from dataLayer pushes. Compare
+// only resource starts observed in the same document. A host shared across
+// consent windows cannot tell us which URL belongs to which window.
+function projectRequests(details, sample, data, timing, truncated) {
+  if (!timing) return [];
+  const commands = list(sample.consentClock ?? sample.commands);
+  const sequence = Array.isArray(data.sequence) ? data.sequence.slice(0, 250)
+    .filter(k => k === "default" || k === "update") : null;
+  const reliable = !truncated && !data.truncated && !data.customQueue && !data.regionalDefaults &&
+    commands.length > 0 && commands.length < limit && sample.starts?.length < limit &&
+    (!sequence || sequence.length === commands.length) &&
+    commands.every((c, i) => validMs(c?.ms) && ["default", "update"].includes(c.kind) &&
+      (!sequence || sequence[i] === c.kind) && (!i || commands[i - 1].ms <= c.ms));
+  const starts = reliable ? list(sample.starts) : [];
+  const order = ms => {
+    if (!validMs(ms) || commands.some(c => Math.round(c.ms) === Math.round(ms))) return "unknown";
+    const last = commands.findLast(c => c.ms < ms);
+    if (last) return last.kind === "update" ? "after-update" : "after-default";
+    return commands[0].kind === "default" ? "before-default" : "unknown";
+  };
+  return details.filter(d => d.ms <= timing.elapsedMs).map(({ host, script, ...row }) => {
+    const matches = item => typeof host === "string" && item?.host === host && item.script === script;
+    const observed = starts.filter(matches);
+    const orders = new Set(observed.map(s => order(s.ms)));
+    const consentOrder = orders.size === 1 && observed.length === details.filter(matches).length
+      ? [...orders][0] : "unknown";
+    return { ...row, consentOrder };
+  });
+}
+
+// A post-action update may cover only some purposes. The whole queue's
+// latest state is a consistency check, never a source of the missing keys.
+function projectActionUpdate(sample, data, timing) {
+  if (!validMs(timing?.actionStartMs) || !sample.actionUpdate || data.truncated ||
+      data.customQueue || data.regionalDefaults || !Array.isArray(data.sequence) ||
+      !Array.isArray(sample.consentClock) || sample.consentClock.length >= limit ||
+      !list(sample.commands).some(command => command?.kind === "update")) return;
+  const sequence = data.sequence.slice(0, 250).filter(k => k === "default" || k === "update");
+  if (sequence.length !== sample.consentClock.length ||
+      !sequence.every((kind, i) => sample.consentClock[i]?.kind === kind)) return;
+  const update = {};
+  for (const key of ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"]) {
+    const value = sample.actionUpdate[key];
+    if (value !== "granted" && value !== "denied") continue;
+    if (data.google?.update?.[key] !== value) return;
+    update[key] = value;
+  }
+  if (Object.keys(update).length) return update;
+}
+
 function projectTiming(timing, requests) {
   if (!validMs(timing?.elapsedMs)) return;
   const { elapsedMs, actionStartMs, actionEndMs } = timing;
@@ -338,7 +413,8 @@ function projectTiming(timing, requests) {
 // metadata and explicit rewrites without saving cookie contents or digests.
 export function observations() {
   let previous = new Map(), previousIncomplete = new Set();
-  const snapshots = new Map(), requests = [];
+  const snapshots = new Map(), requests = [], details = [];
+  let truncated = false;
   const fields = new Map(), indicators = new Set(), scripts = new Map();
   return {
     request(vendor = "Unknown", params, body, context = {}) {
@@ -356,8 +432,17 @@ export function observations() {
         }
       }
       const hints = measurement(vendor, params, context, indicators) ? indicators : undefined;
-      for (const kind of fieldKinds(params, body, hints))
+      const identifiers = new Set();
+      for (const kind of fieldKinds(params, body, hints, identifiers)) {
+        identifiers.add(kind);
         if (fields.size < limit) fields.set(vendor + ":" + kind, { vendor, kind });
+      }
+      if (kind === "document" || (vendor === "Unknown" && !hints && !identifiers.size)) return;
+      if (details.length >= 80 || !validMs(ms)) truncated = true;
+      else details.push({
+        host, script: kind === "script", vendor, ms: Math.round(ms),
+        kind: requestKind(vendor, context, !!hints), identifiers: [...identifiers],
+      });
     },
     checkpoint(cookies, sample = {}, attempts = new Set(), timing, data = {}) {
       sample ??= {};
@@ -411,6 +496,27 @@ export function observations() {
         if (typeof write === "string") writes.set(write, undefined);
         else if (typeof write?.name === "string") writes.set(write.name, write);
       }
+      // Correlate only a single attributable setter with a matching delta.
+      // Reads, retention, competing writes and failed setters stay distinct.
+      const setters = new Map();
+      for (const event of list(sample.events)) {
+        if (!stores.includes(event?.store) || typeof event.name !== "string" ||
+            event.name.length > 256 || !["setter-attempt", "delete-attempt"].includes(event.action)) continue;
+        const key = JSON.stringify([event.store, event.name]);
+        setters.set(key, setters.has(key) || event.action !== "setter-attempt" ? null : event);
+      }
+      const source = (store, name) => {
+        if (incomplete.has(store) || previousIncomplete.has(store)) return;
+        const event = setters.get(JSON.stringify([store, name]));
+        if (!validMs(event?.ms) || (timing && event.ms > timing.elapsedMs) ||
+            (event.firstParty !== true && !scripts.get(event.host))) return;
+        if (store === "cookie") {
+          const write = writes.get(name);
+          if (write?.ms !== event.ms || write.host !== event.host || write.firstParty !== event.firstParty ||
+              data.responseOverflow || data.responseCookies?.has(name)) return;
+        }
+        return event;
+      };
       // The cookie setter identifies a name, not its resolved domain or path.
       const seen = new Set();
       const jarAvailable = Array.isArray(cookies) && cookies.every(c => typeof c?.name === "string");
@@ -431,12 +537,14 @@ export function observations() {
         const before = previous.get(id);
         const extended = Number.isFinite(before?.expires) && before.expires > 0 &&
           Number.isFinite(expires) && expires > before.expires;
-        record("cookie", vendor, !before ? "created" : extended ? "expiry-extended" : "retained");
+        record("cookie", vendor, !before ? "created" : extended ? "expiry-extended" : "retained",
+          !before || extended ? source("cookie", name) : undefined);
         // Old callers sent only a writes list and expect the legacy summary.
         // Current samples separate setter attempts from observed extensions.
         const legacyRewrite = !timing && !Array.isArray(sample.events) && writes.has(name);
         const action = !before ? "created" : extended || legacyRewrite ? "renewed" : "retained";
-        add(vendor, action, action === "retained" ? undefined : writes.get(name));
+        add(vendor, action, action === "retained" || data.responseOverflow || data.responseCookies?.has(name)
+          ? undefined : writes.get(name));
       }
       for (const [id, { vendor }] of (jarAvailable && previous) || []) {
         if (current.has(id)) continue;
@@ -460,7 +568,11 @@ export function observations() {
           const vendor = storageLabel(name);
           if (!vendor) continue;
           now.set(name, vendor);
-          if (before !== null) record(store, vendor, before?.has(name) ? "retained" : "created");
+          if (before !== null) {
+            const retained = before?.has(name);
+            record(store, vendor, retained ? "retained" : "created",
+              retained || store === "indexedDB" ? undefined : source(store, name));
+          }
         }
         for (const [name, vendor] of before || [])
           if (!now.has(name)) record(store, vendor, "deleted");
@@ -492,9 +604,14 @@ export function observations() {
         : [];
       previousIncomplete = browserSample ? incomplete : new Set();
       const clock = projectTiming(timing, requests);
+      const actionUpdate = projectActionUpdate(sample, data, clock);
       requests.length = 0;
+      const forensics = { requests: projectRequests(details, sample, data, clock, truncated), truncated };
+      details.length = 0;
+      truncated = false;
       const result = {
-        ...(clock ? { timing: clock } : {}),
+        ...(clock ? { timing: clock, forensics } : {}),
+        ...(actionUpdate ? { actionUpdate } : {}),
         ...(incompleteStores.length ? { incompleteStores } : {}),
         ...(lifecycle.size ? { lifecycle: [...lifecycle.values()] } : {}),
         storage: [...storage.values()], fields: [...fields.values()],
