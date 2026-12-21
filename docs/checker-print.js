@@ -4,7 +4,7 @@
 // evidence stays in the on-screen report. No network, no inline styles, every
 // string goes through textContent.
 // Options beside "Save as PDF": report language (English default, French) and an
-// optional second A4 page for implementers (evidence, fix, owner, retest, links),
+// optional action plan with evidence, responsible team and return-visit results,
 // with an optional technical appendix. Defaults keep the one-page English brief.
 (() => {
   const SVG = "http://www.w3.org/2000/svg";
@@ -16,13 +16,12 @@
   const ASSET = /\b(fonts?|maps?|tag manager|recaptcha|cdn|jsdelivr|cdnjs|unpkg)\b/i;
   const CELL_TONE = { pass: "ok", review: "bad", verify: "warn", unsupported: "none", unobserved: "warn", missing: "none" };
   const RECORDED_KEYS = ["audience-only", "all", "analytics-and-ads", "analytics-only", "necessary-only"];
-  const MAX_ACTIONS = 3, MAX_SERVICES = 4, MAX_IMPL = 3, MAX_EVIDENCE = 2;
+  const MAX_ACTIONS = 3, MAX_SERVICES = 4, MAX_IMPL = 3;
   const CNIL = "https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience";
   const CNIL_FAQ = "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/FAQ";
   const GOOGLE = { en: "https://support.google.com/google-ads/answer/13802165?hl=en", fr: "https://support.google.com/google-ads/answer/13802165?hl=fr" };
   const TAG_ASSISTANT = { en: "https://developers.google.com/tag-platform/security/guides/consent-debugging", fr: "https://developers.google.com/tag-platform/security/guides/consent-debugging?hl=fr" };
   const COMMUNITY = "https://www.simoahava.com/analytics/consent-mode-v2-google-tags/";
-  const DEVTOOLS = "https://developer.chrome.com/docs/devtools/application/cookies";
 
   // ---------- copy ----------
   // English strings are the original brief, unchanged. French is written for a
@@ -44,16 +43,16 @@
       fact: (action, names) => action === "created" ? "Cookies matching " + names + " first appeared" : "The browser refreshed cookies matching " + names,
       factWhen: { initial: "before a choice", reject: "after Reject", withdraw: "after consent was withdrawn", partial: "with only analytics allowed" },
       repeated: "after both rejection and withdrawal", onBoth: " on both devices.", onPhone: " on mobile.", onDesktop: " on desktop.",
-      cookieEarly: (ads, proof) => [ads ? "Ad cookies appeared before visitors chose" : "Analytics or replay cookies appeared before a choice", "Delay optional cookies until visitors agree", proof + " Have the web team retest a fresh visit before clicking anything."],
-      cookiePartial: (proof) => ["Other cookies changed with analytics only", "Separate analytics from ads and replay", proof + " Retest with analytics on and all other optional purposes off."],
-      cookieRefused: (when, proof) => ["Cookies changed " + when, "Stop optional cookie updates when visitors say no", proof + " Retest refusal and withdrawal. Optional cookies should stay off."],
+      cookieEarly: (ads, proof) => [ads ? "Ad cookies appeared before visitors chose" : "Analytics or replay cookies appeared before a choice", "Delay optional cookies until visitors agree", proof],
+      cookiePartial: (proof) => ["Other cookies changed with analytics only", "Separate analytics from ads and replay", proof],
+      cookieRefused: (when, proof) => ["Cookies changed " + when, "Stop optional cookie updates when visitors say no", proof],
       kind: { marketing: "Marketing storage match", replay: "Session replay storage", other: "Storage" },
       refusal: { withdraw: "withdrawal", reject: "refusal" },
       google: (o) => [o.updated ? "Google consent allows " + o.names + " " + o.when : "A Google request indicated " + o.names + " permission " + o.when,
         o.first ? "Check that Google tags wait for the visitor’s choice" : "Check the order of Google consent updates",
         o.updated
-          ? o.lead + ", the Google consent setting granted " + o.names + ". Ask whoever manages your Google tags to keep it denied until the visitor agrees."
-          : o.lead + ", a Google request indicated " + o.names + " permission. " + (o.first ? "Ask whoever manages your Google tags to check what sets it." : "It may have been sent before the choice was saved, so ask whoever manages your Google tags to check the timing.")],
+          ? o.lead + ", Google consent granted " + o.names + ". Keep optional storage denied until opt-in."
+          : o.lead + ", a Google request indicated " + o.names + " permission. The ping alone cannot establish the order of events."],
       googleLead: { withdraw: "During withdrawal", reject: "After refusal", first: "Before any choice" },
       googleWhen: { withdraw: "after withdrawal", reject: "after refusal", first: "before any choice" },
       storageWord: "storage",
@@ -71,7 +70,7 @@
         other: () => ["Some journeys need a closer look", "Review the flagged journeys in the online report", "This check flagged activity that needs a closer look."],
         manual: () => ["Some choices could not be tested", "Test these choices by hand", "Our test browser could not find the banner button for these steps, so they were not checked."],
       },
-      trace: "Trace the cookie change back to the tag that caused it",
+      trace: "Keep optional analytics off when visitors refuse",
       tested: (n, t) => n + " of " + t + " visitor journeys", done: (n, t) => n + " of " + t + " visitor journeys completed",
       sum: {
         none: ["The check could not complete any visitor journey", (host) => "No page visit finished, so this run says nothing about how " + host + " handles consent. Run the check again."],
@@ -87,10 +86,10 @@
         incomplete: ["The evidence is incomplete", (d) => d + ". Confirm the missing activity on each device before drawing conclusions."],
         ok: ["Visitor choices held in every journey tested", (d) => "All " + d + ". No recognized tool’s data or tracking signal appeared outside the visitor’s choice."],
       },
-      sample: "Synthetic sample", brief: "Consent brief · ", implTitle: "Implementation page · ",
+      sample: "Synthetic sample", brief: "Consent brief · ", implTitle: "Action plan · ",
       score: { saved: "Choices saved correctly", technical: "Technical score", journeys: "Journeys completed", conditional: (n) => n + " audience-only " + (n === 1 ? "case" : "cases") + " excluded pending evidence.", savedNote: "Counts only choices we could read back. Aim for all.", coverageOnly: "Test coverage only. No reliable score for the saved settings.", cookies: "Cookie changes: ", observed: "Observed · no penalty" },
       start: "Start with these", next: "Next step",
-      more: (n, impl) => "+" + n + " more " + (n === 1 ? "item" : "items") + " with evidence and fixes " + (impl ? "on the implementation page." : "in the online report."),
+      more: (n, impl) => "+" + n + " more " + (n === 1 ? "item" : "items") + " with evidence and fixes " + (impl ? "in the action plan." : "in the online report."),
       table: { title: "What each choice did", visitor: "Visitor", google: "Google signals", recorded: "Site recorded", differ: "Devices differ", note: "Cookie checks cover arrival, rejection, withdrawal and analytics only. Kept means a cookie remained unchanged. A mismatch means the evidence conflicts with the choice." },
       services: { title: "Services seen", none: "No analytics, advertising or replay tools recognized.", more: (n) => "+" + n + " more in the online report.", assets: "Content, tag managers", unclear: "Purpose unclear", unknown: "Unrecognized", unknownText: (n) => n + " " + (n === 1 ? "cookie or outside server" : "cookies or outside servers") + ", counted, not named" },
       limits: {
@@ -102,30 +101,10 @@
       refs: "References · ", sampleRef: "Synthetic sample · ", linkGoogle: "Google consent behavior", linkTag: "Verify in Tag Assistant", linkCommunity: "Community code mapping",
       france: ["France · When can measurement stay on? ", "Limited measurement can be exempt for the publisher alone, producing anonymous statistics without cross-site tracking, combining data or sharing non-anonymous data with third parties. For personal data processed under legitimate interests, provide an easy way to object. ", "CNIL guidance and self-assessment", "CNIL FAQ §10"],
       impl: {
-        lede: "For the people who change the site. Each item lists what this run observed, what to change, who owns it and how to confirm the fix. It reports observations, not a legal assessment.",
         engine: "Audit engine", score: "Score", notScored: "Not scored", coverage: "Coverage", google: "Google consent", checks: (p, f, u) => p + " passed · " + f + " failed · " + u + " unknown",
         none: "No change was flagged in the journeys tested. Retest after any change to tags or the banner.",
-        evidence: "Evidence", fix: "Fix", owner: "Owner", retest: "Retest passes when", links: "Links", more: (n) => "+" + n + " more in the online report.",
-        notObserved: "journey not observed", written: { created: "cookie created", renewed: "cookie refreshed" }, retained: "cookie kept unchanged (not a new write)",
-        storage: "storage present", requests: "requests", granted: "Google consent granted", recorded: "site recorded",
-        writesNote: "Created or refreshed means the browser wrote a cookie during this step. Kept means it was already there and did not change; that alone does not show new tracking.",
-        owners: { audience: "Analytics lead with the privacy contact", web: "Web team (tag setup)", google: "Whoever manages your Google tags", fields: "Tag owner", manual: "QA or web team, by hand" },
-        retests: {
-          audience: "After Reject and after withdrawal, on desktop and phone, only tools with a documented exemption still measure, and none of them shares data with third parties.",
-          early: "On a fresh visit before any click, no optional cookie is created or refreshed and no optional storage is present.",
-          refused: "After Reject and after withdrawal, no optional cookie is created or refreshed. Any kept cookie is either removed or confirmed as unused.",
-          partial: "With analytics only, analytics may run. Advertising and replay cookies are neither created nor refreshed, and ad signals stay denied.",
-          attempt: "Requests outside the visitor’s choice stop, or carry no identifier.",
-          googleOff: "Before a choice and after refusal or withdrawal, Tag Assistant shows all four Google consent signals as denied.",
-          "google-default": "Tag Assistant shows the consent default before the first Google tag fires.",
-          "google-accept": "After Accept, Tag Assistant shows a consent update granting the accepted signals.",
-          "google-verify": "Tag Assistant shows a starting consent state with optional signals denied.",
-          fields: "The flagged fields hold no email, user ID or other identifier.",
-          manual: "Each untested choice has been run by hand on desktop and phone, with the result written down.",
-          other: "The flagged journeys show no activity outside the visitor’s choice.",
-        },
-        linkCnil: "CNIL audience measurement guidance", linkFaq: "CNIL cookie FAQ", linkDevtools: "Inspect cookies in Chrome DevTools",
-        keptTitle: "Cookies kept, not written again", appendix: "Technical appendix", appendixLede: "Raw values from this run, for the web team.",
+        more: (n) => "+" + n + " more in the online report.",
+        appendix: "Technical appendix", appendixLede: "Raw values from this run, for the web team.",
         journeyCol: "Journey", observedCol: "Observed", recordedCol: "Recorded", googleCol: "Google default → update", writesCol: "Cookie writes", keptCol: "Kept", requestsCol: "Requests",
         yes: "yes", no: "no", checksTitle: "Audit engine checks", findingsTitle: "Audit engine findings", engineNote: "",
         status: { pass: "Pass", fail: "Fail", unknown: "Unknown" }, weight: "Weight", reason: "Reason", check: "Check",
@@ -147,16 +126,16 @@
       fact: (action, names) => action === "created" ? "Des cookies correspondant à " + names + " sont apparus" : "Le navigateur a rafraîchi des cookies correspondant à " + names,
       factWhen: { initial: "avant tout choix", reject: "après « Refuser »", withdraw: "après le retrait du consentement", partial: "alors que seules les statistiques étaient autorisées" },
       repeated: "après le refus comme après le retrait", onBoth: ", sur les deux appareils.", onPhone: ", sur mobile.", onDesktop: ", sur ordinateur.",
-      cookieEarly: (ads, proof) => [ads ? "Des cookies publicitaires sont apparus avant le choix des visiteurs" : "Des cookies de statistiques ou d’enregistrement sont apparus avant tout choix", "Retarder les cookies optionnels jusqu’à l’accord des visiteurs", proof + " Demandez à l’équipe web de retester une visite neuve, sans rien cliquer."],
-      cookiePartial: (proof) => ["D’autres cookies ont changé avec les statistiques seules", "Séparer les statistiques de la publicité et de l’enregistrement", proof + " Retestez avec les statistiques activées et toutes les autres finalités optionnelles désactivées."],
-      cookieRefused: (when, proof) => ["Des cookies ont changé " + when, "Stopper les mises à jour de cookies optionnels quand les visiteurs refusent", proof + " Retestez le refus et le retrait : les cookies optionnels doivent rester désactivés."],
+      cookieEarly: (ads, proof) => [ads ? "Des cookies publicitaires sont apparus avant le choix des visiteurs" : "Des cookies de statistiques ou d’enregistrement sont apparus avant tout choix", "Retarder les cookies optionnels jusqu’à l’accord des visiteurs", proof],
+      cookiePartial: (proof) => ["D’autres cookies ont changé avec les statistiques seules", "Séparer les statistiques de la publicité et de l’enregistrement", proof],
+      cookieRefused: (when, proof) => ["Des cookies ont changé " + when, "Stopper les mises à jour de cookies optionnels quand les visiteurs refusent", proof],
       kind: { marketing: "Stockage publicitaire probable", replay: "Stockage d’enregistrement de session", other: "Stockage" },
       refusal: { withdraw: "le retrait", reject: "le refus" },
       google: (o) => [o.updated ? "Le consentement Google autorise " + o.names + " " + o.when : "Une requête Google indiquait une autorisation pour " + o.names + " " + o.when,
         o.first ? "Vérifier que les balises Google attendent le choix du visiteur" : "Vérifier l’ordre des mises à jour du consentement Google",
         o.updated
-          ? o.lead + ", le paramètre de consentement Google a accordé " + o.names + ". Demandez à la personne qui gère vos balises Google de le laisser refusé jusqu’à l’accord du visiteur."
-          : o.lead + ", une requête Google indiquait une autorisation pour " + o.names + ". " + (o.first ? "Demandez à la personne qui gère vos balises Google de vérifier ce qui la définit." : "Elle a pu partir avant l’enregistrement du choix : demandez à la personne qui gère vos balises Google de vérifier la chronologie.")],
+          ? o.lead + ", Google a reçu un accord pour " + o.names + ". Maintenir le refus tant que le visiteur n’a pas donné son accord."
+          : o.lead + ", une requête indiquait un accord pour " + o.names + ". Ce signal seul ne permet pas de dater la mise à jour."],
       googleLead: { withdraw: "Pendant le retrait", reject: "Après le refus", first: "Avant tout choix" },
       googleWhen: { withdraw: "après le retrait", reject: "après le refus", first: "avant tout choix" },
       storageWord: "le stockage",
@@ -174,7 +153,7 @@
         other: () => ["Certains parcours méritent un examen", "Examiner les parcours signalés dans le rapport en ligne", "Ce contrôle a signalé une activité qui mérite un examen plus attentif."],
         manual: () => ["Certains choix n’ont pas pu être testés", "Tester ces choix à la main", "Notre navigateur de test n’a pas trouvé le bouton de la bannière pour ces étapes : elles n’ont pas été vérifiées."],
       },
-      trace: "Remonter de la modification du cookie à la balise qui l’a provoquée",
+      trace: "Couper les statistiques optionnelles dès le refus",
       tested: (n, t) => n + " parcours visiteur sur " + t, done: (n, t) => n + " parcours visiteur sur " + t + (n > 1 ? " terminés" : " terminé"),
       sum: {
         none: ["Le contrôle n’a pu terminer aucun parcours visiteur", (host) => "Aucune visite n’a abouti : ce passage ne dit rien de la façon dont " + host + " gère le consentement. Relancez le contrôle."],
@@ -190,12 +169,12 @@
         incomplete: ["Les éléments sont incomplets", (d) => d + ". Confirmez l’activité manquante sur chaque appareil avant de conclure."],
         ok: ["Les choix des visiteurs ont été respectés dans chaque parcours testé", (d) => "Tous les parcours testés ont abouti (" + d + "). Aucune donnée ni aucun signal de suivi d’un outil reconnu n’est apparu hors du choix du visiteur."],
       },
-      sample: "Exemple synthétique", brief: "Synthèse consentement · ", implTitle: "Page de mise en œuvre · ",
+      sample: "Exemple synthétique", brief: "Synthèse consentement · ", implTitle: "Plan d’action · ",
       score: { saved: "Choix bien enregistrés", technical: "Score technique", journeys: "Parcours terminés", conditional: (n) => n + (n === 1 ? " cas « mesure d’audience seule » exclu" : " cas « mesure d’audience seule » exclus") + " en attente d’éléments.", savedNote: "Ne compte que les choix relus. Visez la totalité.", coverageOnly: "Couverture des tests seulement. Pas de score fiable pour les réglages enregistrés.", cookies: "Changements de cookies : ", observed: "Observé · sans pénalité" },
       start: "Commencer par ceci", next: "Prochaine étape",
-      more: (n, impl) => "+" + n + (n === 1 ? " autre point" : " autres points") + " avec éléments et corrections " + (impl ? "sur la page de mise en œuvre." : "dans le rapport en ligne."),
+      more: (n, impl) => "+" + n + (n === 1 ? " autre point" : " autres points") + " avec éléments et corrections " + (impl ? "dans le plan d’action." : "dans le rapport en ligne."),
       table: { title: "Effet de chaque choix", visitor: "Visiteur", google: "Signaux Google", recorded: "Enregistré par le site", differ: "Appareils divergents", note: "Les contrôles de cookies couvrent l’arrivée, le refus, le retrait et les statistiques seules. « Conservé » : un cookie est resté inchangé. « Écart » : les éléments contredisent le choix." },
-      services: { title: "Services observés", none: "Aucun outil de statistiques, de publicité ou d’enregistrement reconnu.", more: (n) => "+" + n + " autres dans le rapport en ligne.", assets: "Contenus, gestionnaires de balises", unclear: "Finalité incertaine", unknown: "Non reconnus", unknownText: (n) => n + (n === 1 ? " cookie ou serveur externe, compté" : " cookies ou serveurs externes, comptés") + ", non nommé" + (n === 1 ? "" : "s") },
+      services: { title: "Services observés", none: "Aucun outil de statistiques, de publicité ou d’enregistrement reconnu.", more: (n) => "+" + n + (n === 1 ? " autre point" : " autres points") + " dans le rapport en ligne.", assets: "Contenus, gestionnaires de balises", unclear: "Finalité incertaine", unknown: "Non reconnus", unknownText: (n) => n + (n === 1 ? " cookie ou serveur externe, compté" : " cookies ou serveurs externes, comptés") + ", non nommé" + (n === 1 ? "" : "s") },
       limits: {
         title: "Limites. ", gaps: (g) => "Non vérifié : " + g + ".", skipped: (n) => n + (n === 1 ? " requête non rejouée" : " requêtes non rejouées") + " (envois de formulaires, beacons).",
         visits: (p) => "Visites neuves" + p + " depuis un seul lieu.", gpc: ", signal de confidentialité activé",
@@ -205,30 +184,10 @@
       refs: "Références · ", sampleRef: "Exemple synthétique · ", linkGoogle: "Fonctionnement du consentement Google", linkTag: "Vérifier dans Tag Assistant", linkCommunity: "Correspondance des codes (communauté)",
       france: ["France · Quand la mesure peut-elle rester active ? ", "Une mesure limitée peut être exemptée si elle sert à l’éditeur seul, produit des statistiques anonymes et n’implique ni suivi entre sites, ni croisement de données, ni partage de données non anonymisées avec des tiers. Pour des données personnelles traitées sur la base de l’intérêt légitime, offrez un moyen simple de s’y opposer. ", "Recommandations et auto-évaluation de la CNIL", "FAQ de la CNIL, §10"],
       impl: {
-        lede: "Pour les personnes qui modifient le site. Chaque point indique ce que ce passage a observé, ce qu’il faut changer, qui s’en charge et comment confirmer la correction. Il s’agit d’observations, pas d’une analyse juridique.",
         engine: "Moteur d’audit", score: "Score", notScored: "Non noté", coverage: "Couverture", google: "Consentement Google", checks: (p, f, u) => p + (p > 1 ? " réussis" : " réussi") + " · " + f + " en échec · " + u + (u > 1 ? " inconnus" : " inconnu"),
         none: "Aucune modification n’a été signalée dans les parcours testés. Retestez après tout changement de balises ou de bannière.",
-        evidence: "Éléments", fix: "Correction", owner: "Responsable", retest: "Le retest est réussi si", links: "Liens", more: (n) => "+" + n + " autres dans le rapport en ligne.",
-        notObserved: "parcours non observé", written: { created: "cookie créé", renewed: "cookie rafraîchi" }, retained: "cookie conservé inchangé (pas une nouvelle écriture)",
-        storage: "stockage présent", requests: "requêtes", granted: "consentement Google accordé", recorded: "enregistré par le site",
-        writesNote: "« Créé » ou « rafraîchi » : le navigateur a écrit un cookie pendant cette étape. « Conservé » : il existait déjà et n’a pas changé ; cela seul ne montre pas de nouveau suivi.",
-        owners: { audience: "Responsable analytics, avec le référent données personnelles", web: "Équipe web (intégration des balises)", google: "Personne qui gère vos balises Google", fields: "Responsable des balises", manual: "Recette ou équipe web, à la main" },
-        retests: {
-          audience: "Après « Refuser » et après le retrait, sur ordinateur et sur mobile, seuls des outils dont l’exemption est documentée mesurent encore, et aucun ne partage de données avec des tiers.",
-          early: "Lors d’une visite neuve, avant tout clic, aucun cookie optionnel n’est créé ni rafraîchi et aucun stockage optionnel n’est présent.",
-          refused: "Après « Refuser » et après le retrait, aucun cookie optionnel n’est créé ni rafraîchi. Tout cookie conservé est supprimé ou confirmé comme inutilisé.",
-          partial: "Avec les statistiques seules, les statistiques peuvent fonctionner. Les cookies de publicité et d’enregistrement ne sont ni créés ni rafraîchis, et les signaux publicitaires restent refusés.",
-          attempt: "Les requêtes hors du choix du visiteur cessent ou ne transmettent aucun identifiant.",
-          googleOff: "Avant tout choix et après refus ou retrait, Tag Assistant affiche les quatre signaux de consentement Google comme refusés.",
-          "google-default": "Tag Assistant affiche le consentement par défaut avant le déclenchement de la première balise Google.",
-          "google-accept": "Après « Accepter », Tag Assistant affiche une mise à jour du consentement accordant les signaux acceptés.",
-          "google-verify": "Tag Assistant affiche un état de consentement initial avec les signaux optionnels refusés.",
-          fields: "Les champs signalés ne contiennent ni e-mail, ni identifiant utilisateur, ni autre identifiant.",
-          manual: "Chaque choix non testé a été rejoué à la main sur ordinateur et sur mobile, avec le résultat noté.",
-          other: "Les parcours signalés ne montrent aucune activité hors du choix du visiteur.",
-        },
-        linkCnil: "Recommandations CNIL sur la mesure d’audience", linkFaq: "FAQ cookies de la CNIL", linkDevtools: "Inspecter les cookies dans Chrome DevTools",
-        keptTitle: "Cookies conservés, non réécrits", appendix: "Annexe technique", appendixLede: "Valeurs brutes de ce passage, pour l’équipe web.",
+        more: (n) => "+" + n + (n === 1 ? " autre point" : " autres points") + " dans le rapport en ligne.",
+        appendix: "Annexe technique", appendixLede: "Valeurs brutes de ce passage, pour l’équipe web.",
         journeyCol: "Parcours", observedCol: "Observé", recordedCol: "Enregistré", googleCol: "Google défaut → mise à jour", writesCol: "Écritures de cookies", keptCol: "Conservés", requestsCol: "Requêtes",
         yes: "oui", no: "non", checksTitle: "Contrôles du moteur d’audit", findingsTitle: "Constats du moteur d’audit", engineNote: "Les contrôles sans preuve suffisante sont exclus du calcul. Le score exige au moins 70 % de couverture.",
         status: { pass: "Réussi", fail: "Échec", unknown: "Inconnu" }, weight: "Poids", reason: "Motif", check: "Contrôle",
@@ -298,7 +257,7 @@
       const appx = el("input", { type: "checkbox", id: "scan-print-appendix" });
       box = el("span", { class: "crp-controls", role: "group", "aria-label": "PDF options" },
         el("label", { class: "crp-ctl", for: "scan-print-lang" }, "Report language", lang),
-        el("label", { class: "crp-ctl", for: "scan-print-impl" }, impl, "Implementation page"),
+        el("label", { class: "crp-ctl", for: "scan-print-impl" }, impl, "Action plan"),
         el("label", { class: "crp-ctl", for: "scan-print-appendix" }, appx, "Technical appendix"));
       const update = () => {
         prefs.lang = lang.value === "fr" ? "fr" : "en";
@@ -569,7 +528,7 @@
       for (let i = 0; i < issues.length; i++) if (changeIds.includes(issues[i])) issues[i] = ordered.shift();
     }
     const actions = [...issues, ...(groups.has("manual") ? ["manual"] : [])];
-    const shown = actions.slice(0, MAX_ACTIONS);
+    const shown = actions.filter(id=>changeIds.includes(id)).concat(actions.filter(id=>!changeIds.includes(id))).slice(0, MAX_ACTIONS);
     const cookieLed = (id) => ["early", "refused", "partial"].includes(id) && [...groups.get(id).keys].some(k => writes(k).length);
 
     // ---------- summary ----------
@@ -634,7 +593,7 @@
             el("p", null, seen),
             !cookieLed(id) && where([...g.keys]) && el("p", { class: "crp-where" }, where([...g.keys]))));
       })),
-      actions.length > shown.length && el("p", { class: "crp-more" }, L.more(actions.length - shown.length, false) + (impl ? lang === "fr" ? " Retrouvez les trois priorités sur la page de mise en œuvre." : "See the top three priorities on the implementation page." : "")))
+      actions.length > shown.length && el("p", { class: "crp-more" }, L.more(actions.length - shown.length, false) + (impl ? lang === "fr" ? " Retrouvez les trois priorités dans le plan d’action." : "See the top three priorities in the action plan." : "")))
       : null;
 
     const hasRecorded = results.some((r) => r.observed && recordedLabel(r.recordedChoice));
@@ -702,90 +661,132 @@
       const I = L.impl;
       const audit = audit9(data,lang);
       const label = (k) => L.journey[stepOf(k)] + " · " + L.deviceLow[deviceOf(k)];
-      const granted = (k) => SIGNALS.filter((x) => by[k]?.google?.update?.[x] === "granted" || (by[k]?.google?.update?.[x] == null && by[k]?.google?.default?.[x] === "granted"));
-      // Facts only: what the browser held, wrote, sent or recorded in this step.
-      function evidence(id, k) {
-        const row = by[k];
-        if (!row || !row.observed) return label(k) + " · " + I.notObserved;
-        const facts = [];
-        for (const a of ["created", "renewed"]) {
-          const v = [...new Set(writes(k).filter((e) => e.action === a).map((e) => e.vendor))];
-          if (v.length) facts.push(I.written[a] + " : ".slice(lang === "fr" ? 0 : 1) + list(v.slice(0, 3)));
+      const fr = lang === "fr";
+      const t = (en, french) => fr ? french : en;
+      const returns = observed.filter(k => stepOf(k) !== "initial" && by[k].followUp);
+      const verified = returns.filter(k => by[k].followUp.observed && typeof by[k].followUp.persisted === "boolean");
+      const restored = verified.filter(k => by[k].followUp.persisted);
+      const changed = verified.filter(k => !by[k].followUp.persisted);
+      const stage = {initial:t("Before choice","Avant le choix"),reject:t("Reject","Refus"),accept:t("Accept","Accord"),withdraw:t("Withdrawal","Retrait"),partial:t("Analytics only","Statistiques seules")};
+      const stageCell = k => {
+        const f = by[k]?.followUp;
+        if (!by[k]?.observed || !f?.observed) return "—";
+        if (f.persisted === true) return t("Restored","Conservé");
+        if (f.persisted === false) return t("Changed","Modifié");
+        return t("No reading","Non lu");
+      };
+      const unique = values => [...new Set(values)];
+      const servicesAt = keys => unique(keys.flatMap(k=>writes(k).map(e=>e.vendor)));
+      const rows = STEPS.filter(s=>s!=="accept" && DEVICES.some(d=>writes(keyFor(d,s)).length));
+      const sites = keys => unique(keys.map(deviceOf)).length===2 ? L.bothDevices : L.deviceLow[deviceOf(keys[0])];
+      const perGroup = (id) => observed.filter(k=>groups.get(id)?.keys.has(k));
+      const important = [...shown,...actions.filter(id=>!shown.includes(id))];
+      const items = important.slice(0, MAX_IMPL);
+      const short = v => v.slice(0,4).join(", ") + (v.length>4 ? " +"+(v.length-4) : "");
+      const tags = {
+        early:t("Start optional tags only after opt-in","Déclencher les balises optionnelles après accord"),
+        refused:t("Stop optional cookie writes on refusal","Bloquer les écritures optionnelles après refus"),
+        partial:t("Separate analytics from ads and replay","Séparer les statistiques de la publicité et du rejeu"),
+        audience:t("Separate exempt measurement from optional analytics","Isoler la mesure exemptée des autres statistiques"),
+      };
+      function instruction(id,keys) {
+        const names=servicesAt(keys);
+        if (id==="audience") return t(
+          "Keep only documented exempt tools in the always-on group. Move the others to the analytics switch.",
+          "Dans le groupe toujours actif, ne garder que les outils dont l’exemption est documentée. Rattacher les autres au bouton Statistiques.");
+        if (id==="early" && names.includes("PostHog")) return t(
+          "Move PostHog persistence behind the analytics switch. Keep session recording off until visitors allow it separately.",
+          "Conditionner le stockage PostHog à l’accord pour les statistiques. Garder le rejeu de session désactivé sans accord distinct.");
+        if (id==="early" && names.includes("Google Ads") && names.includes("Microsoft Ads")) return t(
+          "Require advertising permission for Google Ads and Microsoft Ads cookies. Give analytics and replay their own triggers.",
+          "Conditionner les cookies Google Ads et Microsoft Ads à l’accord publicitaire. Séparer les déclencheurs statistiques et de rejeu.");
+        if (id==="early" && names.length) return t(
+          "Replace the page-load trigger with the matching permission for each optional service.",
+          "Remplacer le déclenchement au chargement par l’accord correspondant à chaque service optionnel.");
+        if (id==="refused" && names.length) {
+          if(names.includes("Google Analytics") && conditional.length) return t(
+            "Keep optional analytics writes out of the always-on audience group.",
+            "Ne pas associer les cookies statistiques optionnels à la mesure toujours active. Réserver leur création au choix Statistiques.");
+          if(names.includes("Google Analytics")) return t(
+            "Keep analytics_storage denied on refusal and withdrawal. Apply the change before the next event and stop any separate cookie writer.",
+            "Bloquer le stockage statistique dès le refus ou le retrait. Dans Google, envoyer analytics_storage = denied avant l’événement suivant.");
+          return t("Remove the refusal event from tag triggers. Disable optional writes on withdrawal too.",
+            "Retirer le refus des déclencheurs de balises. Couper les écritures optionnelles dès le retrait.");
         }
-        const keptV = [...new Set(kept(k).map((e) => e.vendor))];
-        if (keptV.length) facts.push(I.retained + " : ".slice(lang === "fr" ? 0 : 1) + list(keptV.slice(0, 3)));
-        const store = strings(row.storage).map(vname).filter((n) => classOf(n) === "tracking" && outside(n, k));
-        if (!facts.length && store.length && id !== "attempt") facts.push(I.storage + " : ".slice(lang === "fr" ? 0 : 1) + list(store.slice(0, 3)));
-        const req = strings(row.requests).map(vname).filter((n) => classOf(n) === "tracking" && outside(n, k));
-        if (["attempt", "early", "refused", "partial"].includes(id) && req.length) facts.push(I.requests + " : ".slice(lang === "fr" ? 0 : 1) + list(req.slice(0, 3)));
-        if (id.startsWith("google") && granted(k).length) facts.push(I.granted + " : ".slice(lang === "fr" ? 0 : 1) + list(granted(k).map((x) => L.signalName[x])));
-        const rec = recordedLabel(row.recordedChoice);
-        if (rec && (id === "audience" || !facts.length)) facts.push(I.recorded + " : ".slice(lang === "fr" ? 0 : 1) + rec);
-        return label(k) + (facts.length ? " · " + facts.join(" · ") : "");
+        if (id==="partial" && names.length) return t("Require separate permission for each advertising and replay tag.",
+          "Conditionner les balises de publicité et de rejeu à leur propre autorisation.");
+        if(id==="google-refused" || id==="google-first") return t(
+          "Apply the denied state before the next Google event. The observed ping alone cannot establish the order.",
+          "Transmettre le refus à Google avant le prochain événement. La requête a pu partir avant la prise en compte du choix.");
+        return describe(id)[1];
       }
-      const ownerOf = (id) => id === "audience" ? I.owners.audience : id.startsWith("google") ? I.owners.google : id === "fields" ? I.owners.fields : id === "manual" ? I.owners.manual : I.owners.web;
-      const retestOf = (id) => I.retests[["google-refused", "google-first"].includes(id) ? "googleOff" : id] || I.retests.other;
-      const linksOf = (id) => id === "audience" ? [[CNIL, I.linkCnil], [CNIL_FAQ, I.linkFaq]]
-        : id.startsWith("google") ? [[TAG_ASSISTANT[lang], L.linkTag], [GOOGLE[lang], L.linkGoogle]]
-        : ["early", "refused", "partial", "attempt", "other"].includes(id) ? [[DEVTOOLS, I.linkDevtools], [CNIL_FAQ, I.linkFaq]] : [];
-      const items = actions.slice(0, MAX_IMPL);
-      const sep = lang === "fr" ? " : " : ": ";
-      // Kept cookies are reported, never counted as a new write or an issue.
-      const keptOnly = ORDER.filter((k) => kept(k).length && !items.some((id) => shownKeys(id).includes(k)));
-      function shownKeys(id) {
-        const g=groups.get(id);
-        return [...new Set([...priority.filter(k=>g.keys.has(k)), ...ORDER.filter(k=>g.keys.has(k))])].slice(0,MAX_EVIDENCE);
+      function evidence(id,keys) {
+        if(id==="audience") return t("Audience only","Mesure d’audience seule")+" · "+keys.length+" "+t(keys.length===1?"decision":"decisions","choix");
+        if(cookieLed(id)){
+          const affected=keys.filter(k=>writes(k).length);
+          const writers=unique(affected.flatMap(k=>writes(k).map(e=>e.writer).filter(Boolean)));
+          if(writers.length) return short(servicesAt(affected))+" · "+t("Observed writes: ","Écritures attribuées : ")+short(unique(affected.flatMap(k=>writes(k).filter(e=>e.writer).map(e=>e.writer===e.vendor?e.vendor:e.vendor+" ("+(e.writer==="First party"?t("site script","script du site"):e.writer)+")"))));
+          return short(servicesAt(affected))+" · "+unique(affected.map(k=>stage[stepOf(k)])).join(" / ")+" · "+sites(affected);
+        }
+        const pings=unique(keys.flatMap(k=>(by[k]?.hits||[]).map(h=>h.gcs).filter(v=>/^G1[01]{2}$/.test(v))));
+        const services=unique([...groups.get(id).vendors]);
+        return [short(services),id.startsWith("google") && pings.map(code=>L.sig.ping[code]?L.sig.ping[code]+" ("+code+")":code).join(", "),where(keys)].filter(Boolean).join(" · ")||describe(id)[0];
       }
-      const engine = audit && el("div", { class: "crp-engine" },
-        el("span", { class: "crp-kicker" }, I.engine),
-        el("p", null,
-          el("b", null, I.score + " "), audit.score == null ? I.notScored : audit.score + "/100",
-          audit.coverage != null && [" · ", el("b", null, I.coverage + " "), audit.coverage + " %".slice(lang === "fr" ? 0 : 1)],
-          audit.google != null && [" · ", el("b", null, I.google + " "), audit.google + "/100"],
-          audit.checks.length > 0 && " · " + I.checks(...["pass", "fail", "unknown"].map((s) => audit.checks.filter((c) => c.status === s).length))));
-      const page = el("section", { class: "crp-page crp-impl" }, header(L.implTitle),
-        el("div", { class: "crp-implhead" },
-          el("div", null, el("p", { class: "crp-site" }, host), el("h1", null, headline), el("p", { class: "crp-lede" }, I.lede)),
-          engine),
-        items.length ? el("ol", { class: "crp-items" }, items.map((id, i) => {
-          const g = groups.get(id);
-          const [title, action, seen] = describe(id);
-          const keys = [...new Set([...priority.filter((k) => g.keys.has(k)), ...ORDER.filter((k) => g.keys.has(k))])];
-          const ev = shownKeys(id).map((k) => evidence(id, k));
-          if (keys.length > MAX_EVIDENCE) ev.push("+" + (keys.length - MAX_EVIDENCE));
-          const links = linksOf(id);
-          return el("li", { class: "crp-item" + (id === "manual" ? " is-manual" : "") },
-            el("span", { class: "crp-n" }, String(i + 1)),
-            el("div", null,
-              el("h3", null, title),
-              el("dl", { class: "crp-facts" },
-                el("div", null, el("dt", null, I.evidence), el("dd", null, ev.length ? el("ul", null, ev.map((t) => el("li", null, t))) : where([...g.keys]) || "—")),
-                el("div", null, el("dt", null, I.fix), el("dd", null, el("b", null, action + ". "), seen)),
-                el("div", null, el("dt", null, I.owner), el("dd", null, ownerOf(id))),
-                el("div", null, el("dt", null, I.retest), el("dd", null, retestOf(id))),
-                links.length > 0 && el("div", null, el("dt", null, I.links), el("dd", null, links.map(([href, t], j) => [j ? " · " : "", el("a", { href }, t)]))))));
-        })) : el("p", { class: "crp-empty crp-none" }, I.none),
-        actions.length > items.length && el("p", { class: "crp-more" }, I.more(actions.length - items.length)),
-        keptOnly.length > 0 && el("div", { class: "crp-kept" }, el("h2", null, I.keptTitle),
-          el("ul", null, keptOnly.slice(0, 4).map((k) => el("li", null, label(k) + " · " + I.retained + sep + list([...new Set(kept(k).map((e) => e.vendor))].slice(0, 3))))),
-          keptOnly.length > 4 && el("p", { class: "crp-more" }, "+" + (keptOnly.length - 4))),
-        Object.keys(by).some((k) => writes(k).length || kept(k).length) && el("p", { class: "crp-more crp-writes" }, I.writesNote),
-        conditional.length > 0 && france.cloneNode(true));
+      const ownerOf = id=>id==="audience"?t("Privacy + analytics","Données & mesure"):id.startsWith("google")?t("Google tags","Balises Google"):id==="manual"?"QA":t("Web team","Équipe web");
+      const table = (labels, recordRows) => el("table",{class:"crp-ledger"},
+        el("thead",null,el("tr",null,labels.map(l=>el("th",{scope:"col"},l)))),
+        el("tbody",null,recordRows.map(row=>el("tr",null,row.map((v,i)=>i?el("td",null,v):el("th",{scope:"row"},v))))));
+      const engine = audit && el("div",{class:"crp-engine"},
+        el("span",{class:"crp-kicker"},t("Settings only","Réglages seuls")),
+        el("p",null,el("b",null,audit.score==null?I.checks(...["pass","fail","unknown"].map(s=>audit.checks.filter(c=>c.status===s).length)):I.score+" "+audit.score+"/100")),
+        audit.score!=null && el("p",null,I.checks(...["pass","fail","unknown"].map(s=>audit.checks.filter(c=>c.status===s).length))),
+        el("p",null,I.coverage+" "+audit.coverage+(fr?" %":"%")));
+      const page = el("section",{class:"crp-page crp-impl"},header(L.implTitle),
+        el("div",{class:"crp-implhead"},
+          el("div",null,el("p",{class:"crp-site"},host),el("h1",null,t("What to change","Corrections prioritaires"))),engine),
+        changed.length>0 && el("p",{class:"crp-alert"},t("Restore the saved choice on the next page","Rétablir le choix enregistré à la page suivante")+" · "+where(changed)),
+        items.length ? el("ol",{class:"crp-items"},items.map((id,i)=>{
+          const keys=perGroup(id);
+          const title=(cookieLed(id)||id==="audience")?tags[id]:id.startsWith("google")?describe(id)[1]:describe(id)[0];
+          return el("li",{class:"crp-item"},
+            el("span",{class:"crp-n"},String(i+1)),
+            el("div",null,el("span",{class:"crp-owner"},ownerOf(id)),el("h3",null,title),
+              el("p",{class:"crp-proof"},evidence(id,keys)),
+              el("p",{class:"crp-fix"},instruction(id,keys))));
+        })) : el("p",{class:"crp-empty"},I.none),
+        rows.length>0 && el("div",{class:"crp-measures"},
+          el("h2",null,t("Cookie changes by device","Cookies modifiés par appareil")),
+          table([t("When","Étape"),...DEVICES.map(d=>L.device[d])],rows.map(s=>[stage[s],...DEVICES.map(d=>{
+            const k=keyFor(d,s);
+            if(!by[k]?.observed) return "—";
+            return short(writes(k).map(e=>e.vendor+" · "+L.svc[e.action].toLowerCase()))||t("No change seen","Aucun changement observé");
+          })])),
+          el("p",{class:"crp-more"},t("Target: zero new or refreshed optional cookies in these steps. Unchanged cookies are excluded.",
+            "Objectif : aucune création ni mise à jour de cookie optionnel à ces étapes. Les cookies inchangés sont exclus."))),
+        returns.length>0 && el("div",{class:"crp-measures"},
+          el("h2",null,t("Choices restored","Choix conservés")+" · "+(verified.length ? restored.length+"/"+verified.length : t("No reading","Non lus"))+(verified.length && verified.length<returns.length ? " · "+(returns.length-verified.length)+t(" unread"," non lus"):"")),
+          table([t("After","Après"),...DEVICES.map(d=>L.device[d])],STEPS.filter(s=>s!=="initial").map(s=>[stage[s],...DEVICES.map(d=>stageCell(keyFor(d,s)))])),
+          el("p",{class:"crp-more"},t("Same browser, next page or reload. This measures what the banner remembered, independently of tag activity.",
+            "Même navigateur, page suivante ou rechargement. La mémorisation du choix est indépendante de l’activité des balises."))),
+        conditional.length>0 && el("p",{class:"crp-more"},el("a",{href:CNIL},L.france[2])," · ",el("a",{href:CNIL_FAQ},L.france[3])),
+        items.some(id=>id.startsWith("google")||id==="refused") && el("p",{class:"crp-more"},el("a",{href:TAG_ASSISTANT[lang]},L.linkTag)),
+        actions.length>items.length && el("p",{class:"crp-more"},I.more(actions.length-items.length)));
       if (!prefs.appendix) return page;
       // ---------- optional technical appendix ----------
       const sig = (o) => (o && typeof o === "object" ? SIGNALS.map((x) => (o[x] === "granted" ? "G" : o[x] === "denied" ? "D" : "·")).join("") : "—");
       const appendix = el("div", { class: "crp-appx" },
-        el("h2", null, I.appendix), el("p", { class: "crp-more" }, I.appendixLede + " " + L.table.google + " : ".slice(lang === "fr" ? 0 : 1) + "analytics_storage, ad_storage, ad_user_data, ad_personalization (G/D)."),
+        el("h2", null, I.appendix), el("p", { class: "crp-more" }, I.appendixLede + " " + t("G = granted, D = denied, — = command not seen. ", "G = accord, D = refus, — = commande non observée. ") + L.table.google + " : ".slice(lang === "fr" ? 0 : 1) + "analytics_storage, ad_storage, ad_user_data, ad_personalization (G/D)."),
         el("table", null,
           el("thead", null, el("tr", null, [I.journeyCol, I.observedCol, I.recordedCol, I.googleCol, I.writesCol, I.keptCol, I.requestsCol].map((t) => el("th", { scope: "col" }, t)))),
           el("tbody", null, known.map((k) => {
             const r = by[k];
-            const w = writes(k).map((e) => e.vendor + " (" + (e.action === "created" ? I.written.created : I.written.renewed).split(" ").at(-1) + ")");
+            const w = writes(k).map(e=>e.vendor+" · "+L.svc[e.action].toLowerCase()+(e.writer ? " ("+(e.writer==="First party"?t("site script","script du site"):e.writer)+")":""));
+            const pings = unique((r.hits||[]).map(h=>h.gcs).filter(v=>/^G1[01]{2}$/.test(v)));
             return el("tr", null, el("th", { scope: "row" }, label(k)),
               el("td", null, r.observed ? I.yes : I.no),
               el("td", null, recordedLabel(r.recordedChoice) || "—"),
-              el("td", { class: "crp-mono" }, sig(r.google?.default) + " → " + sig(r.google?.update)),
-              el("td", null, list([...new Set(w)].slice(0, 3)) || "—"),
+              el("td", { class: "crp-mono" }, sig(r.google?.default) + " → " + sig(r.google?.update)+(pings.length?" · "+pings.join(", "):"")),
+              el("td", null, short(unique(w)) || "—"),
               el("td", null, list([...new Set(kept(k).map((e) => e.vendor))].slice(0, 3)) || "—"),
               el("td", null, list(strings(r.requests).map(vname).slice(0, 3)) || "—"));
           }))),

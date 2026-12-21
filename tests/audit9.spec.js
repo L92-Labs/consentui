@@ -97,3 +97,14 @@ test("a pre-choice update and an old acceptance need different treatment", () =>
   ]);
   expect(audit(d, "fr").checks[0].reason).toContain("Ordinateur");
 });
+
+test("partial return evidence cannot pass the full return check", () => {
+  const d = fixture();
+  expect(audit(d, "fr").checks.at(-1).reason).toContain("Les quatre choix");
+  d.results[9].followUp.persisted = null;
+  expect(audit(d, "fr").checks.at(-1).reason).toContain("3 sur 4");
+  expect(audit(d).coverage).toBe(90);
+  expect(audit(d).checks.at(-1).status).toBe("unknown");
+  d.results[7].followUp.persisted = false;
+  expect(audit(d).checks.at(-1).status).toBe("fail");
+});

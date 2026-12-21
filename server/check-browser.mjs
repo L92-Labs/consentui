@@ -753,6 +753,8 @@ export async function inspectSite(
         if (choice === "accept") {
           const opened = clicked && (await act("reopen", () => perform("reopen")));
           if (opened) {
+            if (row.followUp?.observed && custom === woptimoAction && row.followUp.persisted === null)
+              row.followUp.persisted = await wallPersistence(page, row.recordedChoice, { opened: true }).catch(() => null);
             if (row.followUp?.observed && !custom)
               row.followUp.persisted = await remembered(page, choice, scope).catch(() => null);
             // Exclude reopening from the withdrawal sample without moving

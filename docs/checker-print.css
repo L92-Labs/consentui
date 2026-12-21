@@ -140,14 +140,8 @@
   #scan-print .crp-item .crp-n { font-size: 13pt; }
   #scan-print .crp-item.is-manual .crp-n { color: var(--amber); }
   #scan-print .crp-item h3 { font-size: 9.8pt; line-height: 1.25; font-weight: 750; }
-  #scan-print .crp-facts { display: grid; gap: .7mm; margin-top: 1.2mm; }
-  #scan-print .crp-facts > div { display: grid; grid-template-columns: 25mm minmax(0, 1fr); gap: 2mm; font-size: 7.6pt; line-height: 1.38; }
-  #scan-print .crp-facts dt { color: var(--muted); font-weight: 700; }
-  #scan-print .crp-facts dd { margin: 0; color: #3d3b35; }
-  #scan-print .crp-facts dd ul { display: grid; gap: .3mm; }
-  #scan-print .crp-facts a, #scan-print .crp-appx a { color: inherit; text-decoration: underline; }
+  #scan-print .crp-appx a { color: inherit; text-decoration: underline; }
   #scan-print .crp-none { padding-top: 4mm; }
-  #scan-print .crp-writes { margin-top: 2mm; }
 
   /* optional technical appendix */
   #scan-print .crp-appx { padding-top: 4mm; }
@@ -162,9 +156,6 @@
   #scan-print .crp-findings9 { display: grid; gap: .6mm; margin-top: 1.4mm; font-size: 7.2pt; }
 }
 @media print {
-  #scan-print .crp-kept { padding-top: 3mm; font-size: 7.6pt; }
-  #scan-print .crp-kept h2 { margin-bottom: 1.2mm; }
-  #scan-print .crp-kept ul { display: grid; gap: .3mm; color: #3d3b35; }
 }
 @media print {
   #scan-print[lang="fr"] .crp-journeys thead th:first-child { width: 27%; }
@@ -186,4 +177,20 @@
   #scan-print .crp-brief:has(.crp-france) .crp-hero { padding-block: 3mm; }
   #scan-print .crp-brief:has(.crp-france) .crp-action { padding-block: 1.8mm; }
   #scan-print .crp-brief:has(.crp-france) .crp-sec { padding-top: 2.7mm; }
+}
+@media print {
+  #scan-print .crp-implhead h1 {font-size:21pt}
+  #scan-print .crp-item {padding:3.6mm 0}
+  #scan-print .crp-owner {float:right;margin-left:3mm;color:var(--muted);font-size:7.6pt;font-weight:600}
+  #scan-print .crp-item h3 {font-size:10.5pt;line-height:1.25}
+  #scan-print .crp-proof {color:#88411f;font-size:8pt;font-weight:600;margin:1.1mm 0}
+  #scan-print .crp-fix {font-size:8.9pt;line-height:1.38}
+  #scan-print .crp-alert {color:var(--red);font-weight:700}
+  #scan-print .crp-measures {margin:5mm 0 2mm}
+  #scan-print .crp-measures h2 {font-size:8pt;color:var(--ink)}
+  #scan-print .crp-ledger {width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.2pt}
+  #scan-print .crp-ledger :is(th,td) {padding:1.4mm 2mm;text-align:left;vertical-align:top;border-bottom:.5pt solid var(--line)}
+  #scan-print .crp-ledger thead th {background:var(--wash);font-weight:650}
+  #scan-print .crp-ledger th:first-child {width:24%}
+  #scan-print .crp-impl a {color:inherit}
 }

@@ -191,11 +191,27 @@ export async function woptimoAction(page, action, onSaved) {
   }
 }
 
-// Require a single, complete registration from the new document. A hidden
-// banner alone is not proof the previous preference was restored.
-export async function wallPersistence(page, choice) {
-  if (!["all", "audience-only"].includes(choice) || (await state(page))?.stage !== "closed") return null;
-  const loaded = await state(page, 0);
-  if (!["all", "audience"].includes(loaded?.stage)) return null;
-  return loaded.stage === (choice === "all" ? "all" : "audience");
+// A repeat visit may restore preferences without replaying a registration.
+// In that case read the visible switches without changing or saving them.
+// The acceptance journey already opens settings for withdrawal.
+export async function wallPersistence(page, choice, { opened = false } = {}) {
+  if (!["all", "audience-only"].includes(choice)) return null;
+  const url = page.url();
+  if (!opened) {
+    if ((await state(page))?.stage !== "closed") return null;
+    const loaded = await state(page, 0);
+    if (["all", "audience"].includes(loaded?.stage))
+      return loaded.stage === (choice === "all" ? "all" : "audience");
+    if (choice === "all" || !await noRegistration(page)) return null;
+    await page.locator(selectors.reopen).click({ timeout: 1600 });
+    await page.waitForTimeout(350);
+  }
+  const settings = await state(page);
+  if (page.url() !== url || settings?.stage !== "settings" || !await noRegistration(page)) return null;
+  return settings.selected.length === (choice === "all" ? optional.length : 0);
+}
+
+async function noRegistration(page) {
+  return page.evaluate(() => Array.isArray(window.dataLayer) &&
+    !window.dataLayer.some(v => ["consentRegistered","consent_registered"].includes(v?.event)));
 }

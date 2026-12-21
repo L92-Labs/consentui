@@ -145,18 +145,21 @@
       )
     );
   }
+  const savedStep = /^(?:mobile-)?(?:reject|accept|withdraw|partial)$/;
   function persistence(rows) {
     const checked = rows.filter(
       (r) =>
         r.observed &&
+        savedStep.test(r.scenario) &&
         r.followUp?.observed &&
         typeof r.followUp.persisted === "boolean",
     );
     if (checked.some((r) => !r.followUp.persisted))
       return fail("A saved choice changed on a later visit.");
-    return checked.length
-      ? pass("The saved setting survived a repeat visit.")
-      : unknown("No confirmed return preference.");
+    const total = new Set(checked.map((r) => r.scenario)).size;
+    return total === 4
+      ? pass("All four choices were restored on return.")
+      : unknown(total + " of 4 choices could be read on return.");
   }
   function rating(checks) {
     const coverage = checks
@@ -322,10 +325,8 @@
     "Both devices matched.": "Choix respecté sur les deux appareils.",
     "A saved choice changed on a later visit.":
       "Le choix a changé à la visite suivante.",
-    "The saved setting survived a repeat visit.":
-      "Réglage conservé à la visite suivante.",
-    "No confirmed return preference.":
-      "Réglage non confirmé à la visite suivante.",
+    "All four choices were restored on return.":
+      "Les quatre choix ont été conservés à la visite suivante.",
   };
   const frFlags = {
     "duplicate-config":
@@ -352,7 +353,7 @@
       c.reason =
         prefix +
         (frReasons[reason] ||
-          reason.replace(
+          reason.replace(/^(\d) of 4 choices could be read on return\.$/, "Choix lisibles à la visite suivante : $1 sur 4.").replace(
             "Granted outside this test choice:",
             "Accord hors du choix testé :",
           ));
@@ -504,12 +505,15 @@
           ),
         ),
       );
-    if (report.follow.length)
+    if (report.follow.length) {
+      const returns = report.follow.filter((f) => savedStep.test(f.scenario));
+      const count = (value) => returns.filter((f) => f.observed && f.persisted === value).length;
+      const restored = count(true), changed = count(false);
       section.append(
         block(
           "Return visits & page interactions · " +
-            report.follow.filter((f) => f.observed).length +
-            " observed",
+            restored + "/" + returns.length + " restored · " + changed + " changed · " +
+            (returns.length - restored - changed) + " unread",
           el(
             "p",
             "Requests were attempted in replay. Widget detection does not imply that a widget received data.",
@@ -521,7 +525,7 @@
               f.kind,
               !f.observed
                 ? "Not reached"
-                : f.persisted === true
+                : f.kind === "scroll" ? "No choice yet" : f.persisted === true
                   ? "Preserved"
                   : f.persisted === false
                     ? "Changed"
@@ -533,6 +537,7 @@
           ),
         ),
       );
+    }
     if (ai?.review)
       section.append(
         el(

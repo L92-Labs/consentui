@@ -134,3 +134,29 @@ test("cookie wall persistence needs one complete registration on return",async({
   await page.evaluate(()=>window.dataLayer.push(window.dataLayer[0]));
   expect(await wallPersistence(page,"all")).toBeNull();
 });
+
+test("restored settings can be read without a new registration or another save",async({page})=>{
+  for (const action of ["reject","accept","partial"]) {
+    await wall(page);
+    expect(await woptimoAction(page,action)).toBe(true);
+    await page.evaluate(()=>{window.dataLayer=[]});
+    if (action === "accept") expect(await woptimoAction(page,"reopen")).toBe(true);
+    expect(await wallPersistence(page,action==="accept"?"all":"audience-only",{opened:action==="accept"})).toBe(true);
+    expect(await page.evaluate(()=>window.dataLayer.length)).toBe(0);
+    await page.goto("about:blank");
+  }
+});
+
+test("restored switch mismatch is detected and ambiguous settings never pass",async({page})=>{
+  for (const invalid of [false,true]) {
+    await wall(page);
+    expect(await woptimoAction(page,"reject")).toBe(true);
+    await page.evaluate(bad=>{
+      window.dataLayer=[];
+      document.querySelector("#switch_p_ads input").checked=true;
+      if (bad) document.querySelector("#switch_p_linkCrm").remove();
+    },invalid);
+    expect(await wallPersistence(page,"audience-only")).toBe(invalid?null:false);
+    await page.goto("about:blank");
+  }
+});

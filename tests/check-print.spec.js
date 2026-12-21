@@ -230,7 +230,7 @@ async function choose(page, { lang, impl, appendix }) {
   const box = page.locator("#scan-pdf + .crp-controls");
   await expect(box).toBeVisible();
   if (lang) await box.getByLabel("Report language").selectOption(lang);
-  if (impl != null) await box.getByLabel("Implementation page").setChecked(impl);
+  if (impl != null) await box.getByLabel("Action plan").setChecked(impl);
   if (appendix != null) await box.getByLabel("Technical appendix").setChecked(appendix);
 }
 
@@ -238,7 +238,7 @@ test("controls default to the one-page English brief; appendix needs the impleme
   await renderFixture(page, FIXTURES.partial);
   const box = page.locator("#scan-pdf + .crp-controls");
   await expect(box.getByLabel("Report language")).toHaveValue("en");
-  await expect(box.getByLabel("Implementation page")).not.toBeChecked();
+  await expect(box.getByLabel("Action plan")).not.toBeChecked();
   await expect(box.getByLabel("Technical appendix")).toBeDisabled();
   await expect(page.locator("#scan-print")).toHaveAttribute("lang", "en");
   await expect(page.locator("#scan-print .crp-impl")).toHaveCount(0);
@@ -270,25 +270,24 @@ test("French partial brief stays one page with audience exemption and CNIL guida
   expect(text).not.toMatch(/Start with these|What each choice did|Services seen|Limits\.|visitor journeys|Not tested/);
 });
 
-test("English implementation page: evidence, fix, owner, retest, links and audit score/coverage", async ({ page }, info) => {
+test("English action plan shows priorities, ownership, direct guidance and audit coverage", async ({ page }, info) => {
   await renderFixture(page, FIXTURES.partial, { audit: AUDIT9 });
   await choose(page, { impl: true });
   const text = await checkPrint(page, info, "partial-impl", 2);
   const impl = await page.locator("#scan-print .crp-impl").innerText();
-  expect(impl).toContain("Implementation page");
+  expect(impl).toContain("Action plan");
   expect(impl).toMatch(/Score\s*62\/100/);
   expect(impl).toMatch(/Coverage\s*40%/);
   expect(impl).not.toContain("Google consent"); // google: null is not shown as a number
+  expect(impl).toContain("What to change");
+  expect(impl).toContain("Audience only");
+  expect(impl).toContain("Privacy + analytics");
+  expect(impl).toContain("Move the others to the analytics switch");
   expect(impl).toContain("1 passed · 1 failed · 1 unknown");
-  for (const label of ["Evidence", "Fix", "Owner", "Retest passes when", "Links"]) expect(impl).toContain(label);
-  expect(impl).toContain("Clicks “Reject” · desktop · storage present: Meta Pixel · site recorded: Audience only");
-  await expect(page.locator(".crp-impl .crp-facts a").first()).toHaveText("CNIL audience measurement guidance");
-  expect(impl).toContain("Analytics lead with the privacy contact");
-  expect(impl).toContain("only tools with a documented exemption still measure");
-  expect(impl).toContain("Storage matching Google Analytics was present on the first visit");
-  expect(impl).toContain("When can measurement stay on?");
+  expect(impl).not.toContain("Retest passes when");
+  expect(impl.length).toBeLessThan(1650);
   await expect(page.locator(".crp-impl a[href^='https://www.cnil.fr/']").first()).toBeVisible();
-  expect(text).toContain("on the implementation page.");
+  expect(text).toContain("in the action plan.");
   expect(await page.locator("#scan-print .crp-impl").textContent()).not.toContain("Technical appendix");
 });
 
@@ -297,13 +296,13 @@ test("French implementation page with appendix lists audit checks and raw journe
   await choose(page, { lang: "fr", impl: true, appendix: true });
   await checkPrint(page, info, "partial-impl-fr", "2+");
   const impl = await page.locator("#scan-print .crp-impl").textContent(); // headings print uppercase
-  expect(impl).toContain("Page de mise en œuvre");
-  expect(impl).toMatch(/Score\s*Non noté/); // null score is never shown as a number
+  expect(impl).toContain("Plan d’action");
+  expect(impl).not.toContain("Score 0/100"); // null score is never shown as a number
   expect(impl).toMatch(/Couverture\s*40 %/);
-  for (const label of ["Éléments", "Correction", "Responsable", "Le retest est réussi si", "Liens", "Annexe technique", "Contrôles du moteur d’audit", "Constats du moteur d’audit"]) expect(impl).toContain(label);
+  for (const label of ["Corrections prioritaires", "Données & mesure", "Annexe technique", "Contrôles du moteur d’audit", "Constats du moteur d’audit"]) expect(impl).toContain(label);
   expect(impl).toContain("Reject stops optional storage");
   expect(impl).toContain("Échec");
-  expect(impl).toContain("Responsable analytics, avec le référent données personnelles");
+  expect(impl).toContain("Rattacher les autres au bouton Statistiques");
   expect(impl).toContain("DDDD → —");
   expect(impl).not.toMatch(/\bOwner\b|Retest passes|Evidence\b/);
 });
@@ -319,6 +318,7 @@ test("implementation page keeps cookie writes apart from cookies kept unchanged,
         recordedChoice: { reject: "necessary-only", withdraw: "necessary-only", partial: "analytics-only", accept: "all" }[step],
         observations: { storage: action ? [{ vendor: "Meta Pixel", action }] : [] },
         storage: ["Meta Pixel"],
+        followUp: {observed:true,persisted:step==="reject"?null:step==="withdraw"?false:true},
       });
     }),
   };
@@ -333,17 +333,21 @@ test("implementation page keeps cookie writes apart from cookies kept unchanged,
   await choose(page, { impl: true });
   await checkPrint(page, info, "cookies-en-2", 2);
   let impl = await page.locator("#scan-print .crp-impl").innerText();
-  expect(impl).toContain("cookie created: Meta Pixel");
-  expect(impl).toContain("cookie refreshed: Meta Pixel");
-  expect(impl).toContain("cookie kept unchanged (not a new write): Meta Pixel");
-  expect(impl).toContain("that alone does not show new tracking");
+  expect(impl).toContain("Meta Pixel · new");
+  expect(impl).toContain("Meta Pixel · refreshed");
+  expect(impl).toContain("Unchanged cookies are excluded");
+  expect(impl).toContain("4/6");
+  expect(impl).toMatch(/2 unread/i);
+  expect(impl).toContain("Restore the saved choice");
   await page.emulateMedia({ media: "screen" });
   await choose(page, { lang: "fr" });
   await checkPrint(page, info, "cookies-fr-2", 2);
   impl = await page.locator("#scan-print .crp-impl").innerText();
-  expect(impl).toContain("cookie créé : Meta Pixel");
-  expect(impl).toContain("cookie rafraîchi : Meta Pixel");
-  expect(impl).toContain("cookie conservé inchangé (pas une nouvelle écriture) : Meta Pixel");
+  expect(impl).toContain("Meta Pixel · nouveau");
+  expect(impl).toContain("Meta Pixel · rafraîchi");
+  expect(impl).toContain("Les cookies inchangés sont exclus");
+  expect(impl).toContain("4/6");
+  expect(impl).toMatch(/2 non lus/i);
   await page.emulateMedia({ media: "screen" });
   await choose(page, { impl: false });
   const fr = await checkPrint(page, info, "cookies-fr-1");
