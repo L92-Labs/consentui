@@ -233,6 +233,76 @@ function evidence(report) {
       };
     });
 }
+
+function allowed(xs, options) {
+  return Array.isArray(xs) &&
+    xs.length <= 5 &&
+    new Set(xs).size === xs.length &&
+    xs.every((x) => options.includes(x));
+}
+
+// A second opinion can only corroborate a manual check. A grant or a write
+// may predate the saved choice, so none of these are compliance verdicts.
+function contradictsChoice(row) {
+  const necessary = row.recordedChoice === "necessary-only";
+  if (!necessary && !["analytics-only", "audience-only"].includes(row.recordedChoice))
+    return false;
+  const wrote = (purpose) => row.lifecycle?.created?.[purpose] || row.lifecycle?.renewed?.[purpose];
+  return row.adGrantPings > 0 || row.updates.slice(1).includes("G") ||
+    wrote("marketing") || wrote("replay") || wrote("preferences") ||
+    (necessary && (row.analyticsGrantPings > 0 || row.updates[0] === "G" || wrote("analytics")));
+}
+
+async function reviewAdvice(env, client, model, advice, rows) {
+  const reliable = rows.filter((row) =>
+    row.observed && !row.signalsTruncated && !row.truncated &&
+    !row.lifecycle?.possiblyTruncated &&
+    rows.filter((other) => other.scenario === row.scenario).length === 1);
+  const pairs = compareDevices(reliable).filter((pair) =>
+    (pair.differentSavedChoices || pair.writesSeenDesktopOnly || pair.writesSeenPhoneOnly) &&
+    (advice.actions.includes(pair.desktop) || advice.actions.includes(pair.phone)));
+  const relevant = new Set(pairs.flatMap((pair) => [pair.desktop, pair.phone]));
+  for (const row of reliable)
+    if (advice.actions.includes(row.scenario) && contradictsChoice(row))
+      relevant.add(row.scenario);
+  const reviewedScenarios = advice.actions.filter((id) => relevant.has(id));
+  if (!reviewedScenarios.length) return advice;
+
+  const prompt =
+    "Independently verify which candidates merit a manual consent check. " +
+    "Require a device difference by purpose or saved choice, or a saved choice inconsistent with a creation, renewal, Google update or grant ping. " +
+    "Updates encode analytics, ad storage, ad user data and personalization (G granted, D denied, - unseen). Audience-only allows measurement for this comparison. " +
+    "Missing or truncated evidence is unknown. A difference does not prove absence. Timing cannot establish a violation. " +
+    'Return only {"actions":[]} with distinct supported candidate IDs. Omit uncertain cases. ' +
+    JSON.stringify({
+      candidates: reviewedScenarios,
+      rows: reliable.filter((row) => relevant.has(row.scenario)).map((row) => ({
+        scenario: row.scenario,
+        recordedChoice: row.recordedChoice,
+        created: row.lifecycle?.created,
+        renewed: row.lifecycle?.renewed,
+        adGrantPings: row.adGrantPings,
+        analyticsGrantPings: row.analyticsGrantPings,
+        updates: row.updates,
+      })),
+      comparisons: pairs,
+    });
+  try {
+    const { value } = await infer(client, meter(env), model, prompt, model === "auto" ? 1024 : 384, 6000);
+    if (!allowed(value?.actions, reviewedScenarios) || Object.keys(value).length !== 1)
+      return { ...advice, review: "unavailable" };
+    const actions = advice.actions.filter((id) => !relevant.has(id) || value.actions.includes(id));
+    return {
+      ...advice,
+      actions,
+      review: actions.length === advice.actions.length ? "agreed" : "disputed",
+      reviewedScenarios,
+    };
+  } catch {
+    return { ...advice, review: "unavailable" };
+  }
+}
+
 export async function guidance(env, report, controls) {
   const client = createClient(env);
   const empty = {
@@ -272,11 +342,6 @@ export async function guidance(env, report, controls) {
       model === "auto" ? 1536 : 640,
       35000,
     );
-    const allowed = (xs, options) =>
-      Array.isArray(xs) &&
-      xs.length <= 5 &&
-      new Set(xs).size === xs.length &&
-      xs.every((x) => options.includes(x));
     if (
       !allowed(
         value?.actions,
@@ -286,7 +351,10 @@ export async function guidance(env, report, controls) {
       Object.keys(value).length !== 2
     )
       return empty;
-    return { ...empty, ...value, status: "assisted" };
+    const advice = { ...empty, ...value, status: "assisted" };
+    return env.AI_CHECK_REVIEW === "true"
+      ? reviewAdvice(env, client, model, advice, rows)
+      : advice;
   } catch {
     return empty;
   }

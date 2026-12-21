@@ -7,6 +7,7 @@
     "PUBLIC_URL": "https://consentui-alpha.loiu92.workers.dev",
     "AI_PROVIDER": "l92",
     "AI_L92_MODEL_CHECKER": "auto",
+    "AI_CHECK_REVIEW": "true",
     "PUBLIC_SIGNUP": "true"
   },
   "browser": {

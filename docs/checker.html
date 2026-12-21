@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="checker-report.css" />
   <link rel="stylesheet" href="checker-evidence.css" />
   <script src="checker-evidence.js" defer></script>
+  <script src="checker-audit.js" defer></script>
+  <script src="checker-markets.js" defer></script>
   <script src="checker-vendors.js" defer></script>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="checker-print.css" />
@@ -107,6 +109,8 @@
               ><input type="checkbox" id="scan-approved" required />I operate
               this site or have written approval to scan it.</label
             >
+            <label class="cs-line"><input type="checkbox" id="scan-extended" aria-describedby="extended-help" />Test return visits and another page</label>
+            <p id="extended-help" class="cs-ai-help">Adds scrolling, reloading, return visits and a same-site page when available. Allow extra time. No bookings or form submissions.</p>
             <div class="cs-ai" id="scan-ai-box">
               <label class="cs-line cs-ai-opt"
                 ><input type="checkbox" id="scan-ai" aria-describedby="scan-ai-help" />Add optional AI guidance
@@ -116,7 +120,7 @@
                 Off unless you tick it. Hosted scans use the L92 Labs AI Smart Router. Self-hosters can choose another provider. The scanner sends only
                 fixed labels describing the banner's controls (control types and position buckets), scenario counts and aggregate request, storage and consent signals.
                 On the automatic runner, AI can suggest a fallback for recognized consent controls. Browser checks verify the result.
-                It never sends the address, screenshots, page text, identifiers or cookies. Guidance is advisory, shown apart from the
+                It never sends the address, screenshots, page text, identifiers or cookies. A second AI review may compare conflicting evidence. Guidance is advisory, shown apart from the
                 evidence, and never changes the score. If no provider is set up, the standard checks run alone.
               </p>
             </div>
@@ -134,7 +138,7 @@
                   events can be missed.</li>
                 <li>The scanner checks cookie changes and looks for possible identifier field names in URLs and supported POST bodies before blocking delivery of those POSTs. It reports field categories without their values.</li>
                 <li>Only recognized consent banners are clicked (ConsentUI,
-                  OneTrust, Didomi, Cookiebot, Complianz, Cookie Consent, DataGuard and the Woptimo banner).</li>
+                  OneTrust, Didomi, Cookiebot, Axeptio, Usercentrics, CookieYes, iubenda, Complianz, Cookie Consent, DataGuard and the Woptimo banner).</li>
                 <li>A match tells you what to investigate. It does not prove that
                   a visitor was tracked or that consent was legally required.</li>
               </ul>

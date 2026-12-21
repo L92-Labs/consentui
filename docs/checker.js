@@ -724,6 +724,9 @@ import { profiles } from "./check-profiles.js";
     return {
       provider: cfg.ai.provider,
       status: ai.status,
+      ...(assisted && ["agreed","disputed","unavailable"].includes(ai.review) ? {
+        review: ai.review, reviewedScenarios: pick(ai.reviewedScenarios, v => ids.has(v))
+      } : {}),
       actions: assisted ? pick(ai.actions, (v) => ids.has(v)) : [],
       tips: assisted ? pick(ai.tips, (v) => AI_TIPS.includes(v)) : [],
     };
@@ -1006,6 +1009,7 @@ import { profiles } from "./check-profiles.js";
     });
     window.renderCheckerEvidence?.({root, data});
     window.renderCheckerVendors?.({root, data});
+    window.renderCheckerMarkets?.({root,data});
     window.renderCheckerPrint?.({root, data, sample, recs, ai});
     scan = sample ? null : data;
     root.hidden = false;
@@ -1125,6 +1129,7 @@ import { profiles } from "./check-profiles.js";
     $("scan-region").disabled = on;
     $("scan-runner").disabled = on;
     $("scan-gpc").disabled = on;
+    $("scan-extended").disabled = on;
     $("scan-ai").disabled = on;
     $("scan-share").disabled = on;
     $("scan-url").readOnly = on;
@@ -1152,6 +1157,7 @@ import { profiles } from "./check-profiles.js";
     controller?.abort();
     if (uuid.test(location.pathname.split("/").pop())) history.replaceState(null,"","/checker/");
     const share = $("scan-share").checked;
+    const extended = $("scan-extended").checked;
     const wantAi = $("scan-ai").checked;
     controller = new AbortController();
     const { signal } = controller;
@@ -1175,7 +1181,7 @@ import { profiles } from "./check-profiles.js";
         method: "POST",
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
+        body: JSON.stringify({ url, approved: true, token, region, runner, gpc, journey: true, ...(extended ? {extended:true} : {}), ...(share ? {share:true} : {}), ...(wantAi && cfg.ai ? { ai: true } : {}) }),
         signal,
       });
       const data = await res.json().catch(() => null);

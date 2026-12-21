@@ -445,7 +445,7 @@
   // screenshots, request URLs, storage names or finding text.
   function comparisonKey(data, profile) {
     const route = data.network;
-    return profileKey(profile) + (route ? "|" + route.runner + "|" + (route.colo || "unknown") : "");
+    return profileKey(profile) + (data.results?.some(r => r.followUp) ? "|extended" : "") + (route ? "|" + route.runner + "|" + (route.colo || "unknown") : "");
   }
   function baselineOf(data, profile, score) {
     return {
@@ -454,6 +454,7 @@
       origin: originOf(data.origin),
       profile: comparisonKey(data, profile),
       savedAt: new Date().toISOString(),
+      audit: window.auditBaseline9?.(data),
       scored: score.scored,
       total: score.total,
       coverage: score.coverage,
@@ -475,7 +476,7 @@
     if (!raw || typeof raw !== "object" || raw.kind !== "consentui-baseline" || raw.version !== 2 || !Array.isArray(raw.devices))
       return { ok: false, error: "Use a ConsentUI baseline from the current scoring version." };
     if (originOf(raw.origin) !== origin) return { ok: false, error: "The baseline is for a different origin. Compare scans of the same origin." };
-    if (raw.profile !== profile) return { ok: false, error: "The baseline used a different browser profile. Compare scans with the same profile and network runner." };
+    if (raw.profile !== profile) return { ok: false, error: "The baseline used a different browser profile. Compare scans with the same profile, follow-up setting and network runner." };
     const invalid = { ok: false, error: "Inconsistent baseline. Download a new baseline from the original report." };
     if (raw.origin !== origin || raw.devices.length !== DEVICES.length || raw.scored !== true) return invalid;
     const devices = [];
@@ -502,7 +503,7 @@
     const score = summarize(devices);
     if (!score.scored || raw.total !== score.total || raw.coverage !== score.coverage) return invalid;
     const savedAt = typeof raw.savedAt === "string" && !Number.isNaN(Date.parse(raw.savedAt)) ? new Date(raw.savedAt) : null;
-    return { ok: true, base: { ...score, savedAt } };
+    return { ok: true, base: { ...score, savedAt, audit: raw.audit } };
   }
 
   // ---------- service evidence ----------
@@ -913,6 +914,8 @@
         const res = readBaseline(await f.text(), origin, pkey);
         if (!res.ok) return void (compareMsg.textContent = res.error);
         compareOut.replaceChildren(...compareView(res.base, score));
+        const delta = window.auditDelta9?.(data,res.base.audit);
+        if (delta) compareOut.append(el("p",null,delta));
         compareOut.hidden = false;
         compareMsg.textContent = "Page paths are omitted. Confirm both checks used the same page. Compared with the baseline" + (res.base.savedAt ? " saved " + res.base.savedAt.toISOString().slice(0, 10) : "") + ".";
       });
@@ -1235,7 +1238,8 @@
     const sampleNote = sample && el("p", { class: "cr-samplenote", id: "scan-sample-note", role: "note" },
       el("b", null, "Static sample report. "),
       "Follow the analytics cookie before consent and the advertising cookie that remains after withdrawal.");
-    const sections = [[scoreSec,"Score"],[evSec,"Services"],[matrix,"Journeys"],[findings,"Findings"],[fixSec,"Fixes"],[aiSec,"AI guidance"],[shotSec,"Screenshots"],[sugSec,"Notice"]];
+    const diagnostics = window.renderConsentAudit9?.(data,ai);
+    const sections = [[scoreSec,"Score"],[diagnostics,"Diagnostics"],[evSec,"Services"],[matrix,"Journeys"],[findings,"Findings"],[fixSec,"Fixes"],[aiSec,"AI guidance"],[shotSec,"Screenshots"],[sugSec,"Notice"]];
     const shortcuts = el("nav", { class:"cr-jump", "aria-label":"Report sections" });
     for (const [section, label] of sections) {
       if (!section) continue;
@@ -1252,7 +1256,7 @@
       section?.scrollIntoView({block:"start"});
     };
     shortcuts.append(jump);
-    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, sampleNote, head, verdict, shortcuts, scoreSec, evSec, matrix, findings, fixSec, aiSec, shotSec, manual, sugSec, zoom.node);
+    const wrap = el("div", { class: "cr" + (sample ? " cr-is-sample" : "") }, printHead, sampleNote, head, verdict, shortcuts, scoreSec, diagnostics, evSec, matrix, findings, fixSec, aiSec, shotSec, manual, sugSec, zoom.node);
     root.replaceChildren(wrap);
     if (tabOrder.length) {
       const first = tabOrder.find((r) => rowState(r)[0] === "review") || tabOrder[0];

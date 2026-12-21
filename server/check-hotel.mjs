@@ -295,3 +295,13 @@ export async function hotelAction(page, action, onSaved) {
     return false;
   }
 }
+
+// Re-read only the narrowly validated preference flags. A visible fresh
+// prompt or an unrecognized cookie cannot establish a changed decision.
+export async function hotelPersistence(page, choice) {
+  if (!await marked(page) || await conflicting(page) || !await closed(page)) return null;
+  const p = await saved(page);
+  if (!p || !["all", "analytics-and-ads", "necessary-only", "analytics-only"].includes(choice)) return null;
+  return p.analytics === (choice !== "necessary-only") &&
+    p.ads === (choice === "analytics-and-ads" || choice === "all");
+}

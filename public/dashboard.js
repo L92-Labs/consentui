@@ -17,6 +17,7 @@ import { install } from "./install.js";
 import { passkey } from "./access.js";
 import { renderChecks } from "./monitor.js";
 import { mountAssistant } from "./assistant.js";
+import { scanDraft } from "./scan-draft.js";
 import {
   mountConsent,
   contrastWithWhite,
@@ -1862,6 +1863,7 @@ function reviewScan(origin, suggestions) {
     !Array.isArray(suggestions.cookies)
   )
     throw Error("Expected an HTTPS site scan.");
+  $("scanDraft")?.remove();
 
   const seen = vendors.filter((v) =>
     suggestions.vendors.some((s) => s?.name === v.name),
@@ -1974,6 +1976,45 @@ function readHandoff() {
   }
 }
 let handoff = readHandoff();
+// Owner-reviewed scan-to-banner draft: only validated catalog names, local
+// EN/FR wording, explicit selection and review. Copies into the unsaved form;
+// never saves, publishes or calls AI on its own.
+function mountScanDraft(pending) {
+  const generation = workspaceGeneration;
+  const catalog = pending.names
+    .map((name) => vendors.find((v) => v.name === name))
+    .filter(Boolean)
+    .map((v) => ({ name: v.name, purpose: v.purpose }));
+  const canAi = () =>
+    !!current?.id && !!key && !workspace && !sample && role === "owner";
+  $("suggestions").append(
+    scanDraft({
+      catalog,
+      known: purposes,
+      locale: uiLang,
+      aiAvailable: canAi,
+      openAi: () => canAi() && tab("monitor"),
+      apply: ({ text, purposes: chosen }) => {
+        if (generation !== workspaceGeneration) return;
+        const origin = field("origin").value;
+        if (origin && new URL(origin).origin !== pending.origin)
+          return status("This draft belongs to another site.", "warn");
+        if (
+          field("vendors").value &&
+          !confirm("Replace the vendor disclosure and purposes?")
+        )
+          return;
+        field("vendors").value = text;
+        for (const p of purposes) field(p).checked = chosen.includes(p);
+        field("vendors").dispatchEvent(new Event("change", { bubbles: true }));
+        setDirty(true);
+        status(
+          "Draft copied into the form. Review the preview, then save when ready. Nothing is published.",
+        );
+      },
+    }),
+  );
+}
 async function applyHandoff(generation) {
   const pending = handoff;
   if (!pending || role === "viewer" || $("new").disabled) return;
@@ -1988,6 +2029,7 @@ async function applyHandoff(generation) {
       vendors: pending.names.map((name) => ({ name })),
       cookies: [],
     });
+    mountScanDraft(pending);
     setDirty(true);
     status("Check the suggestions before applying them. Nothing is published.");
   } catch (error) {

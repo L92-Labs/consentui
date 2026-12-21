@@ -77,6 +77,31 @@ for (const [language, html] of [
     },
   );
 }
+test("custom dialogs use accessible titles and precise bilingual control labels", async ({ page }) => {
+  await load(page, `
+    <h2 id="title">Paramètres des cookies</h2>
+    <section role="dialog" aria-labelledby="title">
+      <button>Refuser tous les cookies</button>
+      <button>Gérer mes choix</button>
+      <button>Tout accepter</button>
+      <button>Do something else</button>
+      <form><button>Reject all</button></form>
+      <a href="/"><span role="button">Accept all</span></a>
+    </section>
+    <div role="dialog" aria-label="Cookie preferences">
+      <button>Only essential cookies</button>
+      <button>Manage cookie preferences</button>
+      <button disabled>Accept</button>
+    </div>
+    <div role="dialog" aria-label="Account preferences"><button>Accept</button></div>
+  `);
+  expect((await summarizeControls(page)).map(c => c.intent)).toEqual([
+    "reject", "settings", "accept", "other", "reject", "settings",
+  ]);
+  await page.locator("#title").evaluate(e => { e.textContent = "Cookie settings and age verification"; });
+  expect(await summarizeControls(page)).toEqual([]);
+});
+
 test("reject arbitrary control labels, geometry and oversized payloads", async () => {
   const page = {
     evaluate: async () => [

@@ -123,7 +123,7 @@ test("independent scanner serves the local checker with no cloud binding", async
 
 test("invalid profile values are refused before reserving a browser", async () => {
   let reserved = false;
-  for (const props of [{region: "constructor"}, {region: []}, {region: "not-a-market"}, {gpc: "false"}, {journey: 1}]) {
+  for (const props of [{region: "constructor"}, {region: []}, {region: "not-a-market"}, {gpc: "false"}, {journey: 1},{extended: "true"},{extended:true,journey:false}]) {
     const res = await checker(post({...valid, ...props}), {}, {reserve() { reserved = true; return false; }});
     expect(res.status).toBe(400);
   }
@@ -155,9 +155,9 @@ test("Regional checks require approval, reserve centrally and forward only the s
   expect((await run({runner:"constructor"})).status).toBe(400);
   expect((await run({approved:false})).ok).toBe(false);
   expect(reservations).toBe(0);
-  const reply = await run({url: valid.url + "test?discard=1#private", token:"private", region:"fr", journey:true});
+  const reply = await run({url: valid.url + "test?discard=1#private", token:"private", region:"fr", extended:true, journey:true});
   expect((await reply.json()).network.colo).toBe("DUB");
-  expect(calls).toEqual([{url:valid.url + "test",journey:true,profile:{
+  expect(calls).toEqual([{url:valid.url + "test",extended:true,journey:true,profile:{
     id:"fr",label:"France",locale:"fr-FR",timezoneId:"Europe/Paris",gpc:false,
   }}]);
   expect((await run({})).status).toBe(429);

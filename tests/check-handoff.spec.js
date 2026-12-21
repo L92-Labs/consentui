@@ -100,3 +100,41 @@ test("invalid handoffs are ignored but fragment is cleared", async ({
   await page.goto(base + "/#scan=%E0%A4%A");
   expect(await page.evaluate(() => location.hash)).toBe("");
 });
+
+test("scan draft needs explicit selection and review, copies EN/FR without saving", async ({
+  page,
+}) => {
+  const writes = [];
+  page.on("request", (r) => {
+    const api = new URL(r.url()).pathname.startsWith("/api/");
+    if (api && (r.method() !== "GET" || /\/assistant$/.test(r.url())) && !/\/api\/auth\//.test(r.url()))
+      writes.push(r.method() + " " + new URL(r.url()).pathname);
+  });
+  await page.goto(base + frag(handoff));
+  await page.fill("#token", token);
+  await page.click("#login button");
+  await expectDraft(page);
+  const draft = page.locator("#scanDraft");
+  await expect(draft).toBeVisible();
+  await expect(draft).not.toContainText("Not In Catalog");
+  await expect(draft).not.toContainText("_ga");
+  await expect(draft.locator("input[type=checkbox]:checked")).toHaveCount(0);
+  await expect(page.locator("#scanDraftApply")).toBeDisabled();
+  await expect(page.locator("#scanDraftAi")).toContainText("after you save");
+
+  await draft.getByLabel(/^PostHog/).check();
+  await expect(page.locator("#scanDraftPurposes")).toContainText("Analytics");
+  await expect(page.locator("#scanDraftApply")).toBeDisabled();
+  await page.selectOption("#scanDraftLang", "fr");
+  await expect(page.locator("#scanDraftPreview")).toHaveValue(/PostHog — mesure les visites/);
+  await expect(page.locator("#scanDraftPreview")).not.toHaveValue(/Google Analytics/);
+  await page.selectOption("#scanDraftLang", "both");
+  await expect(page.locator("#scanDraftPreview")).toHaveValue(/With your consent[\s\S]*Avec votre accord/);
+  await page.check("#scanDraftReviewed");
+  await page.click("#scanDraftApply");
+
+  await expect(page.locator("[name=vendors]")).toHaveValue(/PostHog — measures visits[\s\S]*PostHog — mesure/);
+  await expect(page.locator("[name=analytics]")).toBeChecked();
+  await expect(page.locator("[name=marketing]")).not.toBeChecked();
+  expect(writes).toEqual([]);
+});

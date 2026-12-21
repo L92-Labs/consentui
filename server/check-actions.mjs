@@ -1,26 +1,32 @@
 // Only real buttons are eligible. Never execute a model-supplied selector or label.
-export const controls = {
+import { cmpControls, cmpRoots, shadowHosts } from "./check-cmp.mjs";
+
+const cui = {
   accept:
-    ".consentui .cu-actions:not(:has(.cu-accept)) > button:nth-child(2),.consentui .cu-accept,#onetrust-accept-btn-handler,#didomi-notice-agree-button,#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll,.cmplz-accept,.cc-allow",
-  reject:
-    ".consentui .cu-actions > button:first-child,#onetrust-reject-all-handler,#didomi-notice-disagree-button,#CybotCookiebotDialogBodyButtonDecline,.cmplz-deny,.cc-deny",
-  reopen:
-    ".consentui > button,.ot-sdk-show-settings,.didomi-popup-open,.cmplz-manage-consent,#CookiebotWidget .CookiebotWidget-logo",
-  withdraw:
-    ".consentui .cu-actions > button:first-child,#reject-all-handler,.didomi-components-button--secondary[data-testid=disagree-button],#didomi-notice-disagree-button,.cmplz-deny,#CybotCookiebotDialogBodyButtonDecline",
+    ".consentui .cu-actions:not(:has(.cu-accept)) > button:nth-child(2),.consentui .cu-accept",
+  reject: ".consentui .cu-actions > button:first-child",
+  reopen: ".consentui > button",
+  withdraw: ".consentui .cu-actions > button:first-child",
 };
+const legacy = {
+  accept: ".cc-allow",
+  reject: ".cc-deny",
+  reopen: "",
+  withdraw: "#reject-all-handler",
+};
+export const controls = Object.fromEntries(
+  Object.keys(cui).map((k) => [
+    k,
+    [cui[k], cmpControls(k), legacy[k]].filter(Boolean).join(","),
+  ]),
+);
 
 const containers = [
   "dialog[open]",
   '[role="dialog"]',
   '[role="alertdialog"]',
   '[aria-modal="true"]',
-  "#onetrust-banner-sdk",
-  "#onetrust-pc-sdk",
-  "#didomi-notice",
-  ".didomi-popup-container",
-  "#CybotCookiebotDialog",
-  ".cmplz-cookiebanner",
+  cmpRoots,
   ".cc-window",
   "#ppms_cm_consent_popup",
   ".ppms_cm_popup",
@@ -33,7 +39,17 @@ const containers = [
 // The browser returns a handle to exactly one vetted button, never page text.
 // The planner can recommend the short-label strategy. Its output alone cannot
 // identify a button and an absent plan leaves the explicit-label path intact.
-function findButton({ key, short, controls, containers }) {
+function findButton({ key, short, controls, containers, hosts }) {
+  // Light DOM plus the open shadow roots of known CMP hosts only.
+  const roots = [
+    document,
+    ...hosts.flatMap((h) =>
+      Array.from(document.querySelectorAll(h))
+        .map((e) => e.shadowRoot)
+        .filter(Boolean),
+    ),
+  ];
+  const all = (sel) => roots.flatMap((r) => Array.from(r.querySelectorAll(sel)));
   const norm = (s) =>
     s
       .normalize("NFD")
@@ -56,9 +72,7 @@ function findButton({ key, short, controls, containers }) {
     !e.hasAttribute("formaction") &&
     !e.hasAttribute("popovertarget") &&
     visible(e);
-  const notices = Array.from(document.querySelectorAll(containers)).filter(
-    visible,
-  );
+  const notices = all(containers).filter(visible);
   if (
     notices.some(
       (box) =>
@@ -78,7 +92,7 @@ function findButton({ key, short, controls, containers }) {
   const reopen =
     /^(?:manage cookies|cookie settings|cookie preferences|gerer les cookies|gestion des cookies|parametres des cookies|preferences cookies|modifier mes choix cookies)$/;
   const requested = key === "withdraw" ? "reject" : key;
-  const buttons = Array.from(document.querySelectorAll("button")).filter(safe);
+  const buttons = all("button").filter(safe);
   if (buttons.length > 500) return null;
   const choices = new Set();
   for (const button of buttons) {
@@ -138,6 +152,7 @@ async function candidate(page, key, plan) {
     short,
     controls,
     containers,
+    hosts: shadowHosts,
   });
   const button = handle.asElement();
   if (!button) await handle.dispose();
@@ -171,7 +186,7 @@ export async function click(page, key, plan = []) {
     // Disappearance is evidence of UI completion only. Recording consent,
     // Google state and network behavior are independent checks.
     return await button.evaluate(
-      (b, { root, containers }) => {
+      (b, { root, containers, hosts }) => {
         const gone = (e) =>
           !e ||
           !e.isConnected ||
@@ -180,7 +195,15 @@ export async function click(page, key, plan = []) {
         if (!gone(b) || !gone(root)) return false;
         // A CMP can replace the whole dialog to ask for confirmation. The
         // original button disappearing in that transition is not a decision.
-        return !Array.from(document.querySelectorAll(containers)).some(
+        const roots = [
+          document,
+          ...hosts.flatMap((h) =>
+            Array.from(document.querySelectorAll(h))
+              .map((e) => e.shadowRoot)
+              .filter(Boolean),
+          ),
+        ];
+        return !roots.flatMap((r) => Array.from(r.querySelectorAll(containers))).some(
           (node) =>
             !gone(node) &&
             /\b(?:cookies?|consent|consentement|traceurs?|temoins?)\b/i.test(
@@ -188,7 +211,7 @@ export async function click(page, key, plan = []) {
             ),
         );
       },
-      { root: box, containers },
+      { root: box, containers, hosts: shadowHosts },
     );
   } catch {
     return false;

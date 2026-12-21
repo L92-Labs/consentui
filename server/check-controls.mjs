@@ -67,6 +67,8 @@ function inPage() {
       "only necessary",
       "essential only",
       "only essential",
+      "only essential cookies",
+      "essential cookies only",
       "necessary cookies only",
       "use necessary cookies only",
       "accept only necessary",
@@ -75,6 +77,7 @@ function inPage() {
       "tout refuser",
       "refuser tout",
       "refuser les cookies",
+      "refuser tous les cookies",
       "je refuse",
       "continuer sans accepter",
       "necessaires uniquement",
@@ -87,6 +90,7 @@ function inPage() {
       "cookies settings",
       "manage cookies",
       "manage preferences",
+      "manage cookie preferences",
       "manage options",
       "manage settings",
       "customize",
@@ -100,6 +104,7 @@ function inPage() {
       "parametres des cookies",
       "gerer les cookies",
       "gerer mes preferences",
+      "gerer mes choix",
       "gerer les preferences",
       "preferences cookies",
       "choisir",
@@ -237,7 +242,7 @@ function inPage() {
     (e.tagName === "BUTTON" ||
       (e.tagName === "INPUT" && e.type === "button") ||
       e.getAttribute("role") === "button");
-  const ownText = (e) => {
+  const accessibleTitle = (e) => {
     const root = e.getRootNode();
     const by = e.getAttribute("aria-labelledby");
     if (by && root.getElementById) {
@@ -247,7 +252,12 @@ function inPage() {
         .join(" ");
       if (norm(t)) return t;
     }
-    if (e.getAttribute("aria-label")) return e.getAttribute("aria-label");
+    return e.getAttribute("aria-label") || "";
+  };
+  const ownText = (e) => {
+    const title = accessibleTitle(e);
+    if (title) return title;
+    const root = e.getRootNode();
     if (isToggle(e)) {
       if (e.id && root.querySelector) {
         const l = root.querySelector(`label[for="${CSS.escape(e.id)}"]`);
@@ -280,8 +290,9 @@ function inPage() {
       `${e.id} ${typeof e.className === "string" ? e.className : ""} ${e.getAttribute("aria-label") || ""}`,
     );
   };
+  const contextText = (e) => norm(accessibleTitle(e) + " " + e.textContent);
   const consentContext = (e) => {
-    const text = norm(e.textContent).slice(0, 20000);
+    const text = contextText(e).slice(0, 20000);
     return CONSENT.test(text) && !AGE.test(text);
   };
   // Outermost visible consent container holding `e`, or null.
@@ -294,7 +305,7 @@ function inPage() {
   };
   const agePage = () =>
     allElements(document).some(
-      (e) => containerish(e) && shown(e) && AGE.test(norm(e.textContent)),
+      (e) => containerish(e) && shown(e) && AGE.test(contextText(e)),
     );
   const classify = (e) => {
     if (!shown(e) || unsafe(e) || !(isButton(e) || isToggle(e))) return null;

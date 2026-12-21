@@ -15,7 +15,7 @@ const html = readFileSync(root + "docs/checker.html", "utf8")
 writeFileSync(site + "/checker/index.html", html);
 for (const asset of ["style.css", "demo.css", "detectors.css", "mark.svg", "theme.js",
   "checker-print.css", "checker-print.js", "checker-demo.json", "checker.js", "checker.css", "checker-report.js", "checker-report.css",
-  "checker-vendors.js", "checker-evidence.js", "checker-evidence.css",
+  "checker-audit.js", "checker-markets.js", "checker-vendors.js", "checker-evidence.js", "checker-evidence.css",
   "checker-shell.js", "checker-shell.css", "check-profiles.js", "checker.openapi.json", "detectors.json",
   "schibsted.woff2", "schibsted-license.txt"]) {
   cpSync(site + "/docs/" + asset, site + "/checker/" + asset);

@@ -104,7 +104,8 @@ export async function checker(req, env, adapter) {
     if (data.ai !== undefined && typeof data.ai !== "boolean") return fail("Invalid AI option.",400);
     if (data.runner !== undefined && !runners.includes(data.runner))
       return fail("Choose an available network runner.", 400);
-    if ((data.journey !== undefined && typeof data.journey !== "boolean") ||
+    if ((data.extended !== undefined && (typeof data.extended !== "boolean" || (data.extended && data.journey !== true))) ||
+        (data.journey !== undefined && typeof data.journey !== "boolean") ||
         (data.gpc !== undefined && typeof data.gpc !== "boolean") ||
         (data.region !== undefined && (typeof data.region !== "string" || !Object.hasOwn(profiles, data.region))))
       return fail("Choose a supported browser profile.", 400);
@@ -158,11 +159,11 @@ export async function checker(req, env, adapter) {
   try {
     const report = await Promise.race([
       data.runner ? adapter.runners[data.runner]({
-        url: url.href, journey: data.journey === true, profile,
+        url: url.href, journey: data.journey === true, ...(data.extended ? {extended:true} : {}), profile,
       }, controller.signal) : inspectSite(url, {
         ...adapter, controlSummary: controls,
         planControls: controls ? (summary) => planControls(env, summary) : undefined,
-        journey: data.journey === true,
+        journey: data.journey === true, ...(data.extended ? {extended:true} : {}),
         profile,
         signal: controller.signal,
       }),
@@ -170,7 +171,7 @@ export async function checker(req, env, adapter) {
         timer = setTimeout(() => {
           controller.abort();
           reject(Error("timeout"));
-        }, data.journey === true ? 90000 : 60000);
+        }, data.extended ? 118000 : data.journey === true ? 90000 : 60000);
       }),
     ]);
     if (profile) report.profile = profile;

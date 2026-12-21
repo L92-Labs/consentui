@@ -20,6 +20,17 @@ const CB_CATEGORIES = ["Statistics", "Preferences", "Marketing"];
 const CB_CUSTOMIZE = "#CybotCookiebotDialogBodyLevelButtonCustomize";
 const CB_SAVE = "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowallSelection";
 
+// CookieYes and Complianz: fixed category ids, verified through the CMP's own
+// consent cookie, which states each category explicitly.
+const CKY = ".cky-consent-container,.cky-preference-center,.cky-modal";
+const CKY_CUSTOMIZE = ".cky-consent-container .cky-btn-customize";
+const CKY_SAVE = ".cky-preference-center .cky-btn-preferences,.cky-modal .cky-btn-preferences";
+const CKY_CATS = { analytics: true, advertisement: false, functional: false, performance: false };
+const CMPLZ = ".cmplz-cookiebanner";
+const CMPLZ_VIEW = ".cmplz-cookiebanner .cmplz-view-preferences";
+const CMPLZ_SAVE = ".cmplz-cookiebanner .cmplz-save-preferences";
+const CMPLZ_CATS = { statistics: true, preferences: false, marketing: false };
+
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const attr = (v) => JSON.stringify(String(v));
 
@@ -57,11 +68,13 @@ async function detect(page) {
   for (;;) {
     const roots = await page.locator(`${CUI}:has(> dialog)`).count();
     const cb = (await visible(page.locator(CB))).count;
-    if (roots > 1 || cb > 1) return null;
+    const cky = (await visible(page.locator(CKY))).count;
+    const cmplz = (await visible(page.locator(CMPLZ))).count;
+    if (roots > 1 || cb > 1 || cmplz > 1) return null;
     const open = (await visible(page.locator(`${CUI} > dialog[open]`))).count;
-    if (open && cb) return null;
-    if (open) return "consentui";
-    if (cb) return "cookiebot";
+    const kinds = [open && "consentui", cb && "cookiebot", cky && "cookieyes", cmplz && "complianz"].filter(Boolean);
+    if (kinds.length > 1) return null;
+    if (kinds.length) return kinds[0];
     if (Date.now() >= end) {
       // Choice already stored: only the launcher shows.
       const launcher = (await visible(page.locator(`${CUI}:has(> dialog) > button`))).count;
@@ -175,6 +188,62 @@ async function cookiebot(page) {
   return !!consent && consent.s === true && consent.p !== true && consent.m !== true;
 }
 
+async function cookieValue(page, name) {
+  const all = await page.context().cookies(page.url());
+  const hit = all.filter((c) => c.name === name);
+  return hit.length === 1 ? decodeURIComponent(hit[0].value) : null;
+}
+
+// Every listed category must exist exactly once; analytics plus one other.
+async function setCategories(page, cats, id) {
+  const present = [];
+  for (const [cat, want] of Object.entries(cats)) {
+    const { all, count } = await visible(page.locator(id(cat)));
+    if (count > 1) return null;
+    if (!count) continue;
+    if (!(await setBox(all, want))) return null;
+    present.push(cat);
+  }
+  return present;
+}
+
+async function cookieyes(page) {
+  const id = (c) => `#ckySwitch${c}`;
+  if (!(await visible(page.locator(id("analytics")))).count) {
+    const customize = await visible(page.locator(CKY_CUSTOMIZE));
+    if (customize.count !== 1 || !(await press(customize.all))) return false;
+    await sleep(page, 500);
+  }
+  const present = await setCategories(page, CKY_CATS, id);
+  if (!present?.includes("analytics") || present.length < 2) return false;
+  const save = await visible(page.locator(CKY_SAVE));
+  if (save.count !== 1 || !(await press(save.all))) return false;
+  await sleep(page, SETTLE);
+  if ((await visible(page.locator(CKY))).count) return false;
+  const v = await cookieValue(page, "cookieyes-consent");
+  if (!v) return false;
+  const map = Object.fromEntries(v.split(",").map((kv) => kv.split(":")));
+  return present.every((c) => map[c] === (CKY_CATS[c] ? "yes" : "no"));
+}
+
+async function complianz(page) {
+  const id = (c) => `${CMPLZ} input.cmplz-consent-checkbox.cmplz-${c}`;
+  if (!(await visible(page.locator(id("statistics")))).count) {
+    const view = await visible(page.locator(CMPLZ_VIEW));
+    if (view.count !== 1 || !(await press(view.all))) return false;
+    await sleep(page, 500);
+  }
+  const present = await setCategories(page, CMPLZ_CATS, id);
+  if (!present?.includes("statistics") || present.length < 2) return false;
+  const save = await visible(page.locator(CMPLZ_SAVE));
+  if (save.count !== 1 || !(await press(save.all))) return false;
+  await sleep(page, SETTLE);
+  if ((await visible(page.locator(CMPLZ))).count) return false;
+  for (const c of present)
+    if ((await cookieValue(page, `cmplz_${c}`)) !== (CMPLZ_CATS[c] ? "allow" : "deny")) return false;
+  return true;
+}
+
 /**
  * Grant analytics only and refuse every other optional purpose using the
  * page's own consent UI. Returns true only when the split was saved and
@@ -188,6 +257,8 @@ export async function choosePartial(page) {
     const kind = await detect(page);
     if (kind === "consentui") return await consentui(page);
     if (kind === "cookiebot") return await cookiebot(page);
+    if (kind === "cookieyes") return await cookieyes(page);
+    if (kind === "complianz") return await complianz(page);
     return false;
   } catch {
     return false;

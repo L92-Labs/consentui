@@ -61,6 +61,7 @@ const schemas = {
       approved: { const: true },
       ai: bool,
       journey: bool,
+      extended: bool,
       share: bool,
       runner: oneOf(["eu","asia","us"]),
       region: oneOf(Object.keys(profiles)),
@@ -74,11 +75,17 @@ const schemas = {
       scenario: str,
       replay: ref("Replay"),
       observed: bool,
+      followUp: object({
+        kind:oneOf(["reload","navigate","scroll","return"]), observed:bool,
+        requests:array(str),storage:array(str),widgets:array(oneOf(["video","map","booking"])),
+        persisted:{type:["boolean","null"]},
+      }),
       observations: object({
-        storage: array(object({vendor:str, action:oneOf(["created","renewed","deleted","retained","read","jar-read"])})),
+        indicators: array(oneOf(["duplicate-config","gtm","first-party-relay","enhanced-conversion-fields","advertising-fields"])),
+        storage: array(object({vendor:str, action:oneOf(["created","renewed","deleted","retained","read","jar-read"]),writer:str,ms:{type:"integer",minimum:0,maximum:3600000}},["vendor","action"])),
         fields: array(object({vendor:str, kind:oneOf(["user_id","uid","email","custom_dimension"])})),
         commands: array(object({kind:oneOf(["default","update","request"]), ms:{type:"integer",minimum:0}, vendor:str}, ["kind","ms"])),
-      }),
+      },["storage","fields","commands"]),
       recordedChoice: oneOf(["all", "audience-only", "analytics-and-ads", "analytics-only", "necessary-only"]),
       requests: array(str),
       storage: array(str),
@@ -98,7 +105,7 @@ const schemas = {
     {
       origin: str,
       share: {oneOf:[object({id:{...str,format:"uuid"},created:{type:"integer"},expires:{type:"integer"}}),{type:"null"}]},
-      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str)}),
+      ai: object({provider:str,status:oneOf(["assisted","unavailable","unused"]),actions:array(str),tips:array(str),review:oneOf(["agreed","disputed","unavailable"]),reviewedScenarios:array(str)},["provider","status","actions","tips"]),
       results: array(ref("Observation")),
       skipped: { type: "integer" },
       network: object({ runner: oneOf(["eu","asia","us"]), colo: nullable }),
@@ -195,8 +202,8 @@ export function checkSite(input: CheckInput, signal?: AbortSignal) {
   if (url.protocol !== "https:" || url.port || url.username || url.password)
     throw new Error("Expected a public HTTPS site");
   url.search = url.hash = "";
-  const { approved, region, runner, gpc, token, ai, share, journey = true } = input;
-  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, journey}, signal);
+  const { approved, region, runner, gpc, token, ai, share, extended, journey = true } = input;
+  return request<CheckReport>({url:url.href, approved, region, runner, gpc, token, ai, share, extended, journey}, signal);
 }
 `;
 for (const [file, source] of [

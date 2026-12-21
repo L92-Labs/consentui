@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { detectHotel, hotelAction } from "../server/check-hotel.mjs";
+import { detectHotel, hotelAction, hotelPersistence } from "../server/check-hotel.mjs";
 
 const origin = "https://site.test";
 
@@ -158,4 +158,12 @@ test("a click that navigates fails closed", async ({ page: p }) => {
     '$("btnBannerRefuseAll").onclick = () => { save(false, false); location.href = "/elsewhere"; };',
   ));
   expect(await hotelAction(p, "reject")).toBe(false);
+});
+
+test("DataGuard persistence needs a closed banner and verified flags",async({page:p})=>{
+  await load(p);
+  expect(await hotelPersistence(p,"analytics-only")).toBeNull();
+  expect(await hotelAction(p,"partial")).toBe(true);
+  expect(await hotelPersistence(p,"analytics-only")).toBe(true);
+  expect(await hotelPersistence(p,"necessary-only")).toBe(false);
 });

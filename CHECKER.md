@@ -3,7 +3,7 @@
 For optional [AI guidance](AI.md), apply [assistant.sql](server/assistant.sql) to D1 after agency19.sql before deploying. Without credentials, guidance stays disabled.
 
 
-Operator guide for the public site checker and the independent scanner image (`Dockerfile.scanner`). Results are observations of one page load, not a compliance verdict.
+Operator guide for the public site checker and the independent scanner image (`Dockerfile.scanner`). Results are observations from isolated browser visits, not a compliance verdict.
 
 ## Static example
 
@@ -36,7 +36,7 @@ Choose a completed step in **Consent evidence**. Recorded events describe the is
 
 Select one region per run. The profile sets the browser language, time zone and HTTP Accept-Language. Optional GPC sets both the Sec-GPC header and navigator.globalPrivacyControl. Profiles come from [the shared catalog](docs/check-profiles.js). They do not change IP geolocation. Repeat checks from an appropriate network for IP-based rules.
 
-The analytics-only flow selects analytics and refuses the remaining optional purposes. It supports recognizable ConsentUI, Cookiebot, Woptimo and API & You DataGuard controls. Missing or ambiguous controls, an age gate or an unconfirmed save produce an incomplete action. A storage match identifies a service by key pattern. Inspect the site by hand to confirm purpose and delivery.
+The analytics-only flow selects analytics and refuses the remaining optional purposes. It supports recognizable ConsentUI, Cookiebot, CookieYes, Complianz, Woptimo and API & You DataGuard controls. Missing or ambiguous controls, an age gate or an unconfirmed save produce an incomplete action. A storage match identifies a service by key pattern. Inspect the site by hand to confirm purpose and delivery.
 
 ## Limits of `server/check-browser.mjs`
 
@@ -44,8 +44,8 @@ The analytics-only flow selects analytics and refuses the remaining optional pur
 - Replay is bounded: 100 requests, 3 MB per resource, about 16 MB total, then extra assets are skipped. Same-origin XHR/fetch only.
 - Non-GET requests, other resource types and tracker-looking paths (`/collect`, `/beacon`, `/track`, `/tr`, `/event(s)`) are aborted and counted in `skipped`. Vendors are still recorded by hostname before the abort.
 - Chromium processes Set-Cookie headers on the replayed document and assets in each isolated context. No browser cookies are forwarded by the fetch adapter.
-- Consent controls are matched by a fixed selector list (ConsentUI, OneTrust, Didomi, Cookiebot, Complianz, CookieConsent, Woptimo and API & You DataGuard). Other banners report "not observed", not "absent". Buttons inside links or forms are never clicked.
-- Not covered: login or geo-gated pages, other pages, bot walls, server-side tagging, timers beyond about 1.4 s plus 0.8 s after each click, redirects across hosts, non-HTML responses.
+- Consent controls are matched by a fixed selector list (ConsentUI, OneTrust, Didomi, Cookiebot, Axeptio, Usercentrics, CookieYes, iubenda, Complianz, CookieConsent, Woptimo and API & You DataGuard). Other banners report "not observed", not "absent". Buttons inside links or forms are never clicked.
+- Not covered: login or geo-gated pages, arbitrary navigation, bot walls, server-side tagging, timers beyond about 1.4 s plus 0.8 s after each click, redirects across hosts, non-HTML responses.
 - Google Consent Mode is read from `dataLayer` and recognized Google request parameters.
 - No per-site authorization is verified. The user ticks `approved` in the UI. Treat the beta as a self-attested tool.
 
@@ -205,3 +205,17 @@ Select **Create a 24-hour report link** before scanning. Sharing is off by defau
 Anyone with `/checker/<uuid>` can view the result until expiry. Treat the URL as private and keep it out of analytics and access logs. The read-only endpoint `GET /api/check/reports/<uuid>` returns the original origin, observations, browser profile, suggestions and optional AI guidance. It excludes screenshots and the submitted URL path. The viewer renders recommendations from these observations without repeating the scan. Local file analysis is never shared.
 
 Apply `server/check-reports.sql` to the alpha D1 database before deploying. Route `/checker/*` through the Worker. The portable scanner uses `CHECK_DB_PATH` or the existing `AI_DB_PATH` for SQLite. Use a persistent volume and a single instance for SQLite. Without a database the scanner still runs but cannot issue links. Reports over 512,000 bytes are skipped. Reads expire after 24 hours, with deletion on the next save or cleanup run (hourly on Node, every six hours on the alpha Worker).
+
+## Alpha.9 diagnostics
+
+Select **Test return visits and another page**, or send `extended:true` with `journey:true`. This is optional. Each initial visit scrolls up to two screen heights, rejection attempts one allowlisted same-origin content link, acceptance reloads before withdrawal, and withdrawal and partial choices return to the page in the same browser context. Only one additional content URL is eligible across both devices. Redirects from it are refused. Widget checks observe video, map and booking elements without playing media, making bookings or submitting forms.
+
+Each `followUp` reports the action, observation status, catalog request attempts, storage matches, widget categories and a nullable persistence result. A failed follow-up is separate from its original action. A missing banner cannot confirm persistence. The checker compares ConsentUI purpose controls, a validated DataGuard preference record or a single complete Woptimo registration in the new document. A same-tab return does not test a browser restart or long-term expiry.
+
+Under **Diagnostics**, consent settings assign 20 points to first load, 25 to rejection, 10 to acceptance, 15 to analytics only, 20 to withdrawal and 10 to persistence. The separate Google check weights each of the five signal stages equally. Neither replaces the saved-choice counts or cookie matrix. Both devices must match to pass a category. An explicit mismatch on either device fails it. Unknown evidence is omitted from the denominator. A score appears from 70% assessed weight and equals 100 × matched weight / assessed weight, rounded to the nearest whole point. These thresholds are product heuristics. A baseline comparison requires the same assessed categories and matching origin, profile and runner.
+
+A denied ping alone cannot prove anonymity or a default command. Audience-only settings after refusal or withdrawal require separate review, including the [CNIL conditions for France](https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience). Market notes cover France, Germany, Italy, Spain, the UK, California, Quebec and Brazil. They prompt a review and never modify scores. Check current official sources before relying on them.
+
+Cookie history shows a writer only for an observed script assignment with attributable source. Inline and same-origin scripts appear as first party. Ambiguous writers stay unknown. A GTM request alone cannot identify which tag wrote a cookie. A matching path, repeated configuration or advertising field name is a diagnostic clue. Confirm its meaning and sequence in [Tag Assistant](https://developers.google.com/tag-platform/security/guides/consent-debugging) and the server container. Field values are excluded.
+
+Print in English or French. The default is a one-page brief. Enable the implementation page for the top three actions, responsible teams and retest criteria. Enable the technical appendix for journey details. The dashboard handoff offers reviewed English or French copy for selected services in a draft. It never publishes automatically.

@@ -190,3 +190,12 @@ export async function woptimoAction(page, action, onSaved) {
     return false;
   }
 }
+
+// Require a single, complete registration from the new document. A hidden
+// banner alone is not proof the previous preference was restored.
+export async function wallPersistence(page, choice) {
+  if (!["all", "audience-only"].includes(choice) || (await state(page))?.stage !== "closed") return null;
+  const loaded = await state(page, 0);
+  if (!["all", "audience"].includes(loaded?.stage)) return null;
+  return loaded.stage === (choice === "all" ? "all" : "audience");
+}

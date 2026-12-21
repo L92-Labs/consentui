@@ -1,8 +1,8 @@
 import { installObserver, observations, storageLabel } from "./check-observations.mjs";
-import { detectHotel, hotelAction } from "./check-hotel.mjs";
-import { detectWoptimo, woptimoAction } from "./check-woptimo.mjs";
+import { detectHotel, hotelAction, hotelPersistence } from "./check-hotel.mjs";
+import { detectWoptimo, woptimoAction, wallPersistence } from "./check-woptimo.mjs";
 import { controls, click, recommend, scopedHints } from "./check-actions.mjs";
-import { scanVendors, requestVendor, fromKey } from "../public/signals.js";
+import { scanVendors, requestVendor, fromKey, detectorGroups } from "../public/signals.js";
 import { summarizeControls } from "./check-controls.mjs";
 import { choosePartial } from "./check-partial.mjs";
 
@@ -104,11 +104,76 @@ async function partial(page) {
   }
 }
 
+// Inspect a bounded sample of public content links. Validate outside the
+// page and never click links, run their event handlers or follow redirects.
+async function contentLink(page, home) {
+  const links = await page.evaluate(() =>
+    Array.from(document.links).slice(0, 60)
+      .filter(a => a.matches("a[href]:not([download])") && !a.closest("form"))
+      .map(a => a.href).filter(h => h.length <= 2048),
+  );
+  if (!Array.isArray(links)) return;
+  for (const href of links.slice(0, 60)) {
+    if (typeof href !== "string" || /[?#]/.test(href)) continue;
+    let url;
+    try { url = target(href); } catch { continue; }
+    if (url.origin !== home.origin || url.pathname === home.pathname) continue;
+    if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:about(?:-us)?|contact|services|rooms|chambres|blog|news|faq|privacy(?:-policy)?|legal|mentions-legales|a-propos|confidentialite|page-?2)\/?$/i.test(url.pathname))
+      return url;
+  }
+}
+
+// A widget can be present even when the sandbox blocks its frame or
+// the site defers loading until interaction. Never play or submit it.
+async function passiveWidgets(page, names) {
+  const { video, sources } = await page.evaluate(() => ({
+    video: !!document.querySelector("video"),
+    sources: Array.from(document.querySelectorAll("iframe,script[data-src]"))
+      .slice(0, 60).map(e => e.getAttribute("data-src") || e.src)
+      .filter(s => s && s.length <= 2048),
+  }));
+  const vendors = new Set(names);
+  if (Array.isArray(sources))
+    for (const source of sources.slice(0, 60)) {
+      try { vendors.add(requestVendor(target(source))); } catch { /* local embed */ }
+    }
+  const labels = [];
+  if (video === true || vendors.has("YouTube") || vendors.has("Vimeo")) labels.push("video");
+  if (vendors.has("Google Maps")) labels.push("map");
+  if (vendors.has("Calendly") || detectorGroups.booking.some(v => vendors.has(v))) labels.push("booking");
+  return labels;
+}
+
+// Compare explicit purpose switches on a verified reopen. A hidden banner,
+// retained storage key or lack of tracking alone says nothing about consent.
+async function purposeState(page, choice, reopened = false) {
+  return page.evaluate(({ choice, reopened }) => {
+    const roots = document.querySelectorAll(".consentui > dialog .cu-fields");
+    if (roots.length !== 1 || (reopened &&
+        (!roots[0].closest("dialog[open]") || !roots[0].getClientRects().length))) return null;
+    const inputs = [...roots[0].querySelectorAll("input")];
+    if (!inputs.length || new Set(inputs.map(i => i.name)).size !== inputs.length ||
+        inputs.some(i => i.type !== "checkbox" || i.disabled ||
+          !["analytics", "marketing", "replay", "preferences"].includes(i.name))) return null;
+    if (choice === "partial" && (inputs.length < 2 || !inputs.some(i => i.name === "analytics"))) return null;
+    return {
+      scope: inputs.map(i => i.name).sort().join(","),
+      matches: inputs.every(i => i.checked === (choice === "accept" || (choice === "partial" && i.name === "analytics"))),
+    };
+  }, { choice, reopened });
+}
+
+async function remembered(page, choice, scope) {
+  if (!scope) return null;
+  const state = await purposeState(page, choice, true);
+  return state?.scope === scope && typeof state.matches === "boolean" ? state.matches : null;
+}
+
 // No browser network access. Only bounded HTTPS reads are replayed into the
 // isolated context. Record attempted calls even when no data is forwarded.
 export async function inspectSite(
   site,
-  { launch, read, signal, journey, profile, device, controlSummary, planControls, revisit = false, scroll = false },
+  { launch, read, signal, journey, profile, device, controlSummary, planControls, revisit = false, scroll = false, extended = false },
 ) {
   const { gpc, ...visitor } = visitorProfile(profile);
   if (
@@ -190,7 +255,7 @@ export async function inspectSite(
     )
       throw Error("page");
     origin = home.origin;
-    let plan;
+    let plan, nextPage;
     async function visit(mobile, choice) {
       if (signal.aborted) throw Error("timeout");
       const ctx = await browser.newContext({
@@ -238,7 +303,7 @@ export async function inspectSite(
         hitsTruncated = false,
         unknown = new Set(),
         proxyHints = new Set(),
-        first = true;
+        pending = { url: home, document: html };
       try {
         await ctx.route("**/*", async (route) => {
           try {
@@ -246,7 +311,9 @@ export async function inspectSite(
               u = target(req.url()),
               kind = req.resourceType();
             const vendor = requestVendor(u);
-            observer.request(vendor, u.searchParams, req.method() === "POST" ? req.postData() : null);
+            observer.request(vendor, u.searchParams, req.method() === "POST" ? req.postData() : null, {
+              host: u.hostname, path: u.pathname, firstParty: u.origin === origin, kind,
+            });
             const attempt = vendor
               ? emit({
                   kind: "request",
@@ -298,12 +365,14 @@ export async function inspectSite(
               if (/^G1[01-]{2}$/.test(gcs))
                 emit({ kind: "signal", signal: "google-gcs", gcs, basis: "observed" });
             }
-            if (first && kind === "document" && u.href === home.href) {
-              first = false;
+            if (kind === "document" && pending?.url.href === u.href &&
+                req.method() === "GET" && req.frame() === page.mainFrame()) {
+              const { document } = pending;
+              pending = null;
               return await route.fulfill({
                 status: 200,
-                headers: html.headers,
-                body: html.body,
+                headers: document.headers,
+                body: document.body,
               });
             }
             if (
@@ -358,7 +427,7 @@ export async function inspectSite(
         // inside click() would misattribute pre-choice requests to the action.
         if (!custom && choice) {
           const waitingFor = choice === "partial"
-            ? ".consentui > dialog[open],#CybotCookiebotDialog"
+            ? ".consentui > dialog[open],#CybotCookiebotDialog,.cky-consent-container,.cmplz-cookiebanner"
             : controls[choice];
           await page.locator(waitingFor + ",#ckieBnr_banner,#dataguardBanner button#btnBannerCustomize").filter({ visible: true }).first()
             .waitFor({ state: "visible", timeout: 1600 })
@@ -366,7 +435,7 @@ export async function inspectSite(
         }
         if (choice && !custom) custom = await adapter();
         let scrollCheck;
-        if (scroll && (!choice || choice === "reject")) {
+        if (scroll && extended !== true && (!choice || choice === "reject")) {
           const before = new Set(names);
           const moved = await page.evaluate(() => {
             const y = window.scrollY;
@@ -544,16 +613,81 @@ export async function inspectSite(
           names = new Set();
           hits = [];
           hitsTruncated = false;
+          return results.at(-1);
+        };
+        let scope;
+        const follow = async (row, kind, decision) => {
+          if (extended !== true) return;
+          const evidence = row.followUp = {
+            kind, observed: false, requests: [], storage: [], widgets: [], persisted: null,
+          };
+          if (!row.observed) return;
+          try {
+            scope = decision && !custom ? (await purposeState(page, decision))?.scope : null;
+            let url = home, document = html;
+            if (kind === "navigate") {
+              url = await contentLink(page, home);
+              if (!url || (nextPage && nextPage.href !== url.href)) return;
+              nextPage = url;
+              if (!cache.has(url.href)) cache.set(url.href, resource(url));
+              document = await cache.get(url.href);
+              if (document.status !== 200 || !/^text\/html(?:;|$)/i.test(document.headers["content-type"])) return;
+            }
+            names.clear();
+            if (kind === "scroll") {
+              const moved = await page.evaluate(() => {
+                const y = window.scrollY;
+                window.scrollBy({ top: Math.min(2 * innerHeight, 1800), behavior: "instant" });
+                return window.scrollY > y;
+              });
+              if (!moved) return;
+            } else {
+              const options = { waitUntil: "domcontentloaded", timeout: 5000 };
+              if (kind === "return") await page.goto("about:blank", options);
+              pending = { url, document };
+              if (kind === "reload") await page.reload(options);
+              else await page.goto(url.href, options);
+              if (pending) return;
+            }
+            await page.waitForTimeout(900);
+            if (page.url() !== url.href) return;
+            const widgets = await passiveWidgets(page, names);
+            await record(null, false);
+            Object.assign(evidence, {
+              observed: true, requests: [...names], widgets,
+              storage: [...new Set(Object.values(lastStores).flat())],
+            });
+            // Acceptance is reopened by the existing withdrawal journey below.
+            if (row.recordedChoice && custom === hotelAction)
+              evidence.persisted = await hotelPersistence(page, row.recordedChoice);
+            if (row.recordedChoice && custom === woptimoAction)
+              evidence.persisted = await wallPersistence(page, row.recordedChoice);
+            if (scope && decision !== "accept" &&
+                await page.locator(".consentui > button").count() === 1 &&
+                await click(page, "reopen"))
+              evidence.persisted = await remembered(page, decision, scope);
+          } catch (error) {
+            if (signal.aborted) throw error;
+            // A failed optional visit is unobserved, not a clean result.
+          } finally {
+            pending = null;
+          }
         };
         // Initial rows and screenshots come only from the reject visit (or
         // the legacy mobile load), each in a fresh context.
         if (!choice || choice === "reject") {
-          await record(mobile ? "mobile" : "initial", true);
+          const initial = await record(mobile ? "mobile" : "initial", true);
           if (!device)
             screenshots[mobile ? "mobile" : "desktop"] = await page
               .screenshot({ type: "jpeg", quality: 55, timeout: 5000 })
               .then((b) => b.toString("base64"))
               .catch(() => null);
+          await follow(initial, "scroll");
+          if (scroll && initial.followUp)
+            initial.afterScroll = {
+              scrolled: initial.followUp.observed,
+              vendors: initial.followUp.requests.filter(v => !initial.requests.includes(v)),
+            };
         }
         if (!choice) return;
         // Snapshot first. Model latency must not change first-load evidence.
@@ -593,7 +727,7 @@ export async function inspectSite(
         // measures state only, not whether a specific decision was remembered.
         const recheck = async (key, observed) => {
           if (!device || !revisit || !observed) return;
-          first = true;
+          pending = { url: home, document: html };
           await act("reload", async () => {
             await page.reload({ waitUntil: "domcontentloaded", timeout: 15000 });
             return true;
@@ -603,8 +737,9 @@ export async function inspectSite(
         };
         if (choice === "partial") {
           const applied = await act("partial", () => perform("partial"));
-          await record(prefix + "partial", applied);
+          const row = await record(prefix + "partial", applied);
           await recheck(choice, applied);
+          await follow(row, "return", choice);
           return;
         }
         const currentHints = async () => plan?.mobile === mobile && plan.hints.length
@@ -612,11 +747,14 @@ export async function inspectSite(
           : [];
         const hints = await currentHints();
         const clicked = await act(choice, () => perform(choice, hints));
-        await record(prefix + choice, clicked);
+        const row = await record(prefix + choice, clicked);
         await recheck(choice, clicked);
+        await follow(row, choice === "accept" ? "reload" : "navigate", choice);
         if (choice === "accept") {
           const opened = clicked && (await act("reopen", () => perform("reopen")));
           if (opened) {
+            if (row.followUp?.observed && !custom)
+              row.followUp.persisted = await remembered(page, choice, scope).catch(() => null);
             // Exclude reopening from the withdrawal sample without moving
             // the legacy replay baseline away from acceptance.
             const sample = await page.evaluate(() => window.__consentObservation?.());
@@ -631,8 +769,9 @@ export async function inspectSite(
           eventsTruncated = false;
           const withdrawalHints = opened ? await currentHints() : [];
           const withdrawn = opened && (await act("withdraw", () => perform("withdraw", withdrawalHints)));
-          await record(prefix + "withdraw", withdrawn);
+          const withdrawal = await record(prefix + "withdraw", withdrawn);
           await recheck("withdraw", withdrawn);
+          await follow(withdrawal, "return", "withdraw");
         }
       } finally {
         await ctx.close().catch(() => {});

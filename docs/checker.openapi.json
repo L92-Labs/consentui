@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ConsentUI browser checker",
-    "version": "2.0.0-alpha.8"
+    "version": "2.0.0-alpha.9"
   },
   "paths": {
     "/api/check/reports/{id}": {
@@ -531,6 +531,9 @@
           "journey": {
             "type": "boolean"
           },
+          "extended": {
+            "type": "boolean"
+          },
           "share": {
             "type": "boolean"
           },
@@ -603,9 +606,76 @@
           "observed": {
             "type": "boolean"
           },
+          "followUp": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reload",
+                  "navigate",
+                  "scroll",
+                  "return"
+                ]
+              },
+              "observed": {
+                "type": "boolean"
+              },
+              "requests": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "storage": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "widgets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "video",
+                    "map",
+                    "booking"
+                  ]
+                }
+              },
+              "persisted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "observed",
+              "requests",
+              "storage",
+              "widgets",
+              "persisted"
+            ]
+          },
           "observations": {
             "type": "object",
             "properties": {
+              "indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "duplicate-config",
+                    "gtm",
+                    "first-party-relay",
+                    "enhanced-conversion-fields",
+                    "advertising-fields"
+                  ]
+                }
+              },
               "storage": {
                 "type": "array",
                 "items": {
@@ -624,6 +694,14 @@
                         "read",
                         "jar-read"
                       ]
+                    },
+                    "writer": {
+                      "type": "string"
+                    },
+                    "ms": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3600000
                     }
                   },
                   "required": [
@@ -916,6 +994,20 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "review": {
+                "type": "string",
+                "enum": [
+                  "agreed",
+                  "disputed",
+                  "unavailable"
+                ]
+              },
+              "reviewedScenarios": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -1101,6 +1193,20 @@
                 }
               },
               "tips": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "review": {
+                "type": "string",
+                "enum": [
+                  "agreed",
+                  "disputed",
+                  "unavailable"
+                ]
+              },
+              "reviewedScenarios": {
                 "type": "array",
                 "items": {
                   "type": "string"

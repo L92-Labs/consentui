@@ -1184,3 +1184,14 @@ html.night .cr .cr-btn-pri:hover {
   .cr .cr-jump,.cr .cr-evpicker {display:none}
   .cr .cr-evtable tbody th[scope="row"] {min-width:0}
 }
+
+.cr :is(#scan-audit9,#scan-markets) { min-width:0; overflow-wrap:anywhere; }
+.cr #scan-audit9 details {border-top:1px solid var(--cr-line);padding:0 0 8px}
+.cr #scan-audit9 summary {cursor:pointer;padding:14px 0 8px;font-weight:650;min-height:44px}
+.cr #scan-audit9 .cr-table {overflow:auto;max-width:100%}
+.cr #scan-audit9 table {width:100%;min-width:540px;border-collapse:collapse;font-size:14px}
+.cr #scan-audit9 :is(th,td) {text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--cr-line);min-width:75px}
+.cr #scan-audit9 th {font-weight:650}
+.cr #scan-markets select {max-width:100%;width:auto;min-height:44px;padding-inline:10px 30px}
+.cr #scan-markets :is(h5,h6) {font-size:1rem;margin:18px 0 8px}
+.cr #scan-markets li {line-height:1.55;margin-block:6px}

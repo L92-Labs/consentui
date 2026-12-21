@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { detectWoptimo, woptimoAction } from "../server/check-woptimo.mjs";
+import { detectWoptimo, woptimoAction, wallPersistence } from "../server/check-woptimo.mjs";
 
 async function wall(page) {
   await page.setContent(`
@@ -123,4 +123,14 @@ test("age gates, duplicate controls, forms, links and unknown controls fail clos
     expect(await page.evaluate(() => dataLayer.length)).toBe(0);
     await page.goto("about:blank");
   }
+});
+
+test("cookie wall persistence needs one complete registration on return",async({page})=>{
+  await wall(page);
+  expect(await wallPersistence(page,"all")).toBeNull();
+  expect(await woptimoAction(page,"reject")).toBe(true);
+  expect(await wallPersistence(page,"audience-only")).toBe(true);
+  expect(await wallPersistence(page,"all")).toBe(false);
+  await page.evaluate(()=>window.dataLayer.push(window.dataLayer[0]));
+  expect(await wallPersistence(page,"all")).toBeNull();
 });

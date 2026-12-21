@@ -95,6 +95,128 @@ async function mocked(body) {
     sqlite.close();
   }
 }
+const conflicting = {
+  suggestions: input.suggestions,
+  results: [
+    { scenario: "initial", observed: true, observations: { storage: [] } },
+    { scenario: "mobile", observed: true, observations: {
+      storage: [{ vendor: "private", action: "renewed", value: "sensitive" }],
+    } },
+    { scenario: "reject", observed: true, recordedChoice: "necessary-only", hits: [{ gcs: "G101" }] },
+    { scenario: "accept", observed: true, recordedChoice: "all" },
+    { scenario: "withdraw", observed: false },
+  ],
+};
+
+test("review intersects evidence-backed choices and preserves the original order and checks", async () => {
+  await mocked(async ({ env, calls, replies, usage }) => {
+    const before = structuredClone(conflicting);
+    const first = { ...advice, actions: ["reject", "accept", "mobile", "initial", "withdraw"] };
+    env.AI_CHECK_REVIEW = "true";
+    replies.push(first, { actions: ["initial", "reject"] });
+    expect(await guidance(env, conflicting, [{ controls }])).toMatchObject({
+      status: "assisted",
+      review: "disputed",
+      reviewedScenarios: ["reject", "mobile", "initial"],
+      actions: ["reject", "accept", "initial", "withdraw"],
+      tips: first.tips,
+    });
+    expect(conflicting).toEqual(before);
+    expect(usage()).toMatchObject({ calls: 2, micros: 2000, pending: 0 });
+    expect(calls[1]).toMatchObject({ model: "auto", router: { pool: "hybrid" } });
+    const prompt = calls[1].messages[0].content;
+    expect(prompt).not.toMatch(/private|sensitive|G101|https:|mock-only|controls|"accept"|"withdraw"/);
+    expect(prompt).toContain("writesSeenPhoneOnly");
+    expect(prompt).toContain("analyticsGrantPings");
+    replies.push(advice, { actions: ["initial", "reject"] });
+    expect(await guidance(env, conflicting, [])).toMatchObject({
+      ...advice, review: "agreed", reviewedScenarios: advice.actions,
+    });
+  });
+});
+
+test("review requires explicit opt-in, a disputed action and reliable paired evidence", async () => {
+  await mocked(async ({ env, calls, replies }) => {
+    for (const setting of [undefined, false, true, "false"]) {
+      env.AI_CHECK_REVIEW = setting;
+      replies.push(advice);
+      expect(await guidance(env, conflicting, [])).not.toHaveProperty("review");
+    }
+    env.AI_CHECK_REVIEW = "true";
+    const write = { vendor: "private", action: "created" };
+    for (const [left, right] of [
+      [[write], [write]],
+      [Array(200).fill(write), []],
+      [[write], undefined],
+    ]) {
+      replies.push(advice);
+      const report = { suggestions: input.suggestions, results: [
+        { scenario: "initial", observed: true, observations: { storage: left } },
+        { scenario: "mobile", observed: true, observations: { storage: right } },
+        { scenario: "reject", observed: true, recordedChoice: "audience-only", hits: [{ gcs: "G101" }] },
+      ] };
+      expect(await guidance(env, report, [])).not.toHaveProperty("review");
+    }
+    replies.push({ ...advice, actions: ["accept", "withdraw"] });
+    expect(await guidance(env, conflicting, [])).not.toHaveProperty("review");
+    expect(calls).toHaveLength(8);
+  });
+});
+
+test("review links each candidate to a saved choice or device comparison", async () => {
+  await mocked(async ({ env, calls, replies }) => {
+    env.AI_CHECK_REVIEW = "true";
+    const row = (scenario, extras) => ({ scenario, observed: true, recordedChoice: "analytics-only", ...extras });
+    const storage = [{ action: "created", vendor: "private" }];
+    const results = [
+      row("initial", { observations: { storage } }),
+      row("partial", { google: { update: { ad_storage: "granted" } } }),
+      row("reject", { recordedChoice: "necessary-only" }),
+      row("mobile-reject"),
+      row("withdraw", { hits: [{ gcs: "G110" }], evidence: { truncated: true } }),
+      row("accept", { observations: { storage } }),
+      row("mobile-accept", { observations: { storage: [] }, evidence: { truncated: true } }),
+    ];
+    const first = { ...advice, actions: ["initial", "partial", "reject", "withdraw", "mobile-accept"] };
+    replies.push(first, { actions: [] });
+    expect(await guidance(env, { results, suggestions: input.suggestions }, [])).toMatchObject({
+      review: "disputed",
+      reviewedScenarios: ["initial", "partial", "reject"],
+      actions: ["withdraw", "mobile-accept"],
+    });
+    const prompt = calls[1].messages[0].content;
+    expect(prompt).toContain("differentSavedChoices");
+    expect(prompt).not.toMatch(/withdraw|mobile-accept|private/);
+
+    replies.push(advice);
+    const ambiguous = [row("initial", { observations: { storage } }), row("initial"), row("reject")];
+    expect(await guidance(env, { results: ambiguous, suggestions: input.suggestions }, [])).not.toHaveProperty("review");
+    expect(calls).toHaveLength(3);
+  });
+});
+
+test("invalid, unavailable or over-quota review leaves first-pass advice intact", async () => {
+  await mocked(async ({ env, calls, replies, usage }) => {
+    env.AI_CHECK_REVIEW = "true";
+    const original = { ...advice, status: "assisted", review: "unavailable" };
+    for (const invalid of [
+      { actions: ["accept"] },
+      { actions: ["mobile"] }, // observed counterpart, absent from the ranking
+      { actions: ["reject", "reject"] },
+      { actions: ["initial"], note: "sensitive" },
+      new Error("provider unavailable"),
+    ]) {
+      replies.push(advice, invalid);
+      expect(await guidance(env, conflicting, [])).toMatchObject(original);
+    }
+    env.AI_CHECK_DAILY_LIMIT = 11;
+    replies.push(advice);
+    expect(await guidance(env, conflicting, [])).toMatchObject(original);
+    expect(calls).toHaveLength(11);
+    expect(usage()).toMatchObject({ calls: 11, pending: 0, unpriced: 1 });
+  });
+});
+
 test("only unique observed intents can be ranked, with public quota shared across planning and advice", async () => {
   await mocked(async ({ env, calls, replies, usage }) => {
     env.AI_CHECK_DAILY_LIMIT = 2;
