@@ -155,7 +155,7 @@ export function budget(db, tenant, env) {
   };
 }
 
-export async function infer(client, meter, model, prompt, maxTokens, timeout) {
+export async function infer(client, meter, model, prompt, maxTokens, timeout, checker = false) {
   if (model !== "auto" && !(await client.models()).includes(model))
     throw Error("Model unavailable");
   await meter.reserve();
@@ -166,6 +166,7 @@ export async function infer(client, meter, model, prompt, maxTokens, timeout) {
       [{ role: "user", content: prompt }],
       maxTokens,
       timeout,
+      checker,
     );
   } finally {
     await meter.settle(result ?? { cost: null, estimated: false });
@@ -175,6 +176,7 @@ export async function infer(client, meter, model, prompt, maxTokens, timeout) {
     throw Error("AI output");
   return {
     model: result.model,
+    reportCheck: result.reportCheck,
     value: JSON.parse(
       result.answer.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1"),
     ),
