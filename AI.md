@@ -51,3 +51,26 @@ Set `AI_CHECK_REVIEW=true` to review evidence-backed manual checks. The analyst 
 `AI_MODEL_REVIEWER` defaults to the checker model. Set `AI_MODEL_REVIEWER_FALLBACK` to allow one further attempt with a different model selection on the same provider. For example, configure `AI_L92_MODEL_REVIEWER=gpt-6-luna` and `AI_L92_MODEL_REVIEWER_FALLBACK=auto` when the router permits this alias. Auto may resolve to the same underlying model. A missing model, transient service failure, timeout, malformed reply or token limit may trigger fallback when time remains. Rate limits, authorization errors and exhausted quota stop the review. Each attempted inference is metered independently, including replies discarded after validation. Catalog lookups consume no inference quota.
 
 `reason` describes unavailable analysis. `reviewReason` describes an unavailable review. When the fallback path is selected, `reviewFallback` is true and `reviewFallbackReason` records the first failure, even if the fallback succeeds. Codes are limited to `timeout`, `quota`, `provider`, `rate-limit`, `model`, `invalid-output`, `truncated` and `metering`. No provider error details or generated prose are included.
+
+## Optional checker feedback
+
+Create a dedicated `consentui-checks` workload on the L92 project first.
+Allow the hybrid pool, enable verified outcomes and keep automatic model
+changes off while assessing coverage. An unknown workload can break ranking.
+Set `SMART_ROUTER_FEEDBACK_KEY` to a separate server secret with the feedback
+role for that project. Enable `AI_CHECK_FEEDBACK=true` only after setup.
+Disable the flag before removing the workload.
+
+Only automatic checker ranking uses this workload. The checker asks for
+evidence-backed actions and verifies each selected scenario against its
+local eligibility rules. A nonempty selection of reliable observations passes
+when every selection has supporting evidence. Any unsupported selection in
+that set fails. Missing, ambiguous or truncated observations, empty selections
+and incomplete or invalid replies abstain. This measures evidence support.
+Legal correctness, usefulness, human acceptance and reviewer agreement remain
+unlabeled.
+
+The server sends only the original router request ID and the versioned
+boolean check to the outcomes endpoint. A 403 can trigger one retry while
+the router records activity. Reporting can add up to about 1.35 seconds
+within the checker deadline. Failures do not repeat inference or discard advice.

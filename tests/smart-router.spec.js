@@ -544,3 +544,48 @@ test("four simultaneous connections keep credential, model selection and billing
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("opt-in checker reports evidence support only, using original request and separate credential", async () => {
+  const original = globalThis.fetch;
+  const env = {
+    SMART_ROUTER_API_KEY: "inference", SMART_ROUTER_FEEDBACK_KEY: "feedback", AI_CHECK_FEEDBACK: "true",
+    DB: { prepare: () => ({ bind: () => ({ first: () => ({ calls: 1 }), run: () => ({}) }) }) },
+  };
+  const row = { scenario: "reject", observed: true, hits: [], storage: [], requests: [] };
+  const report = { results: [row] };
+  const calls = [];
+  let actions = ["reject"];
+  try {
+    globalThis.fetch = async (url, opts) => {
+      calls.push({ url, ...opts, body: JSON.parse(opts.body) });
+      if (url.endsWith("/outcomes")) return new Response(null, { status: calls.length === 2 ? 403 : 202 });
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ actions, tips: [] }) } }] },
+        { headers: { "x-router-request-id": "replay", "x-router-dedup-source": "source" } });
+    };
+    const check = () => guidance(env, report, []);
+    const advice = await check();
+    expect(advice.status).toBe("assisted");
+    expect(JSON.stringify(advice)).not.toMatch(/source|feedback|replay/);
+    expect(calls).toHaveLength(3);
+    expect(calls[0].body.router.workload).toBe("consentui-checks");
+    expect(calls[0].headers.authorization).toBe("Bearer inference");
+    expect(calls[1].url).toBe("https://router-api.l92-labs.com/v1/router/outcomes");
+    expect(calls[1].redirect).toBe("manual");
+    expect(calls[1].headers.authorization).toBe("Bearer feedback");
+    expect(calls[1].body).toEqual({ request_id: "source", verification: { validator_version: "consentui-evidence-v1", passed: false } });
+    expect(calls[2].body).toEqual(calls[1].body);
+    row.observations = { commands: [{kind: "request", ms: 10}, {kind: "default", ms: 200}] };
+    await check();
+    expect(calls.at(-1).body.verification.passed).toBe(true);
+    row.evidence = { truncated: true };
+    await check();
+    actions = [];
+    await check();
+    env.AI_CHECK_FEEDBACK = "false";
+    await check();
+    expect(calls).toHaveLength(8);
+    expect(calls.at(-1).body.router).toEqual({ pool: "hybrid" });
+  } finally {
+    globalThis.fetch = original;
+  }
+});

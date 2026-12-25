@@ -565,9 +565,16 @@ export async function guidance(env, report, controls, deadline = Date.now() + 50
     const prefix = "AI_" + (env.AI_PROVIDER || "l92").toUpperCase() + "_MODEL_";
     const backup = env[prefix + "CHECKER_FALLBACK"] || env.AI_MODEL_CHECKER_FALLBACK;
     const rank = async (model) => {
-      const {value} = await infer(client, meter(env), model, prompt, 4096, 34000);
+      const instruction = client.verifyChecks && model === "auto"
+        ? "For actions select only scenarios listed in eligible. If none qualify use an empty array.\n"
+        : "";
+      const {value, reportCheck} = await infer(client, meter(env), model, instruction + prompt, 4096, 34000, true);
       if (!allowed(value?.actions, rows.map(r=>r.scenario)) || !allowed(value.tips,tips) ||
           Object.keys(value).length !== 2) throw Error("AI output");
+      if (reportCheck && value.actions.length && value.actions.every(id => facts.reliable.some(row => row.scenario === id))) {
+        const supported = facts.eligible.map(item => item.scenario);
+        await reportCheck(value.actions.every(id => supported.includes(id)));
+      }
       return { ...empty, ...value, status: "assisted" };
     };
     let advice;

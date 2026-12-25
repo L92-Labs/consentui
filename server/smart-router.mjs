@@ -126,14 +126,39 @@ export function createClient(
           defaultModel ||
           "auto";
   }
-  async function chat(model, messages, maxTokens = 1000, timeout = 18000) {
+  const feedbackKey = env.SMART_ROUTER_FEEDBACK_KEY;
+  const verifyChecks = id === "l92" && env.AI_CHECK_FEEDBACK === "true" &&
+    typeof feedbackKey === "string" && feedbackKey.trim() && feedbackKey.trim() !== key.trim();
+  async function report(headers, passed) {
+    const request_id = headers.get("x-router-dedup-source") ?? headers.get("x-router-request-id");
+    if (!/^[a-zA-Z0-9_.:-]{1,128}$/.test(request_id ?? "") || typeof passed !== "boolean") return;
+    const body = JSON.stringify({
+      request_id,
+      verification: { validator_version: "consentui-evidence-v1", passed },
+    });
+    // Activity is written asynchronously. Only retry a possible visibility race.
+    try {
+      for (const delay of [0, 150]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        const remaining = Math.min(600, deadline - Date.now());
+        if (remaining <= 0) return;
+        const response = await transport(base + "/router/outcomes", {
+          method: "POST", redirect: "manual", body, signal: AbortSignal.timeout(remaining),
+          headers: { "content-type": "application/json", authorization: "Bearer " + feedbackKey },
+        });
+        if (response.status !== 403) return;
+      }
+    } catch { /* Reporting is best effort. Never discard guidance or repeat chat. */ }
+  }
+  async function chat(model, messages, maxTokens = 1000, timeout = 18000, checker = false) {
+    const tracked = checker && verifyChecks && model === "auto";
     if (model !== "auto" && !(await models()).includes(model)) throw failure();
     if (model === "auto" && id !== "l92") throw failure("model");
     const body = {
       model,
       messages,
       ...(id === "openai" ? { response_format: { type: "json_object" } } : {}),
-      ...(model === "auto" ? { router: { pool: "hybrid" } } : {}),
+      ...(model === "auto" ? { router: { pool: "hybrid", ...(tracked ? { workload: "consentui-checks" } : {}) } } : {}),
       ...(id === "openai"
         ? { max_completion_tokens: maxTokens }
         : { max_tokens: maxTokens }),
@@ -180,6 +205,9 @@ export function createClient(
     return {
       answer:
         typeof answer === "string" && !answer.includes(key) ? answer : null,
+      ...(tracked && data?.choices?.length === 1 && data.choices[0]?.finish_reason === "stop" &&
+        !data.choices[0]?.message?.refusal && !data.choices[0]?.message?.tool_calls?.length
+        ? { reportCheck: passed => report(h, passed) } : {}),
       model: actual,
       truncated: anthropic
         ? data?.stop_reason === "max_tokens"
@@ -188,5 +216,5 @@ export function createClient(
       cost: Number.isFinite(cost) && cost >= 0 && cost < 10000 ? cost : null,
     };
   }
-  return { provider, models, select, chat };
+  return { provider, models, select, chat, verifyChecks: Boolean(verifyChecks) };
 }
